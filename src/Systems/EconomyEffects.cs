@@ -47,7 +47,7 @@ namespace KingdomRogue.Systems
             {
                 foreach (var player in GameAccess.ActivePlayers())
                 {
-                    var coins = player.wallet?.Coins ?? 0;
+                    var coins = SynergyEffects.InterestBase(player); // main purse (+ spare purse at level III+)
                     var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
                     if (interest <= 0)
                         continue;

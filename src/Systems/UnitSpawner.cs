@@ -16,6 +16,7 @@ namespace KingdomRogue.Systems
             public GameObject Go;
             public string Tag;
             public float At;
+            public Action<Character> OnPromoted;
         }
 
         private static readonly List<PendingPromotion> Pending = new();
@@ -47,7 +48,8 @@ namespace KingdomRogue.Systems
             SpawnAt(tag, player.transform.position.x, count);
         }
 
-        public static void SpawnAt(string tag, float x, int count)
+        /// <param name="onPromoted">Called (0.6s+ later) with the promoted character, e.g. to attach the unit to a knight squad.</param>
+        public static void SpawnAt(string tag, float x, int count, Action<Character> onPromoted = null)
         {
             var prefab = PeasantPrefab;
             if (prefab == null)
@@ -64,7 +66,7 @@ namespace KingdomRogue.Systems
                     if (parent != null)
                         go.transform.SetParent(parent, true);
                     if (tag != "Peasant")
-                        Pending.Add(new PendingPromotion { Go = go, Tag = tag, At = Time.time + 0.6f + i * 0.2f });
+                        Pending.Add(new PendingPromotion { Go = go, Tag = tag, At = Time.time + 0.6f + i * 0.2f, OnPromoted = onPromoted });
                 }
                 catch (Exception ex)
                 {
@@ -89,6 +91,8 @@ namespace KingdomRogue.Systems
                     var promoted = character != null ? character.Promote(p.Tag, null) : null;
                     if (promoted == null)
                         RogueLog.Warn($"Promote to {p.Tag} returned null");
+                    else
+                        p.OnPromoted?.Invoke(promoted);
                 }
                 catch (Exception ex)
                 {

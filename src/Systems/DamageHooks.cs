@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using KingdomRogue.Core;
+using KingdomRogue.Data;
 using KingdomRogue.Run;
 using UnityEngine;
 
@@ -73,8 +74,13 @@ namespace KingdomRogue.Systems
                             mult *= RunManager.Stats.WildlifeDamageMult;
                         __0 = Scale(__0, mult);
                         var s = RunManager.Stats;
-                        if (arrow && s.FireArrowChance > 0f && UnityEngine.Random.value < s.FireArrowChance)
+                        // Fire arrows are rolled once per shot in SynergyEffects (vanilla fire-arrow asset: visuals + burning). Only archers
+                        // without such an asset (vanilla Norse archers) keep the old damage-only extra point, rolled here at hit time.
+                        if (arrow && s.FireArrowChance > 0f && SynergyEffects.LacksFireArrow(__1) && UnityEngine.Random.value < Mathf.Clamp01(s.FireArrowChance))
                             __0 += Scale(1, s.FireDamageMult);
+                        // 烈焰弹 (siege bond II): a catapult hit ignites the enemies around the impact.
+                        if (s.FlameShot && (__2 & DamageSource.BoulderFriendly) != 0 && MapUnits.Has(UnitKind.Catapult))
+                            SynergyEffects.CatapultFlame(victim, __1);
                     }
                     if (arrow)
                         __0 = Scale(__0, testMult);
@@ -123,6 +129,11 @@ namespace KingdomRogue.Systems
                             KnightThornsHit(__1, victim);
                         if (s.KnightUndying && __0 > 0 && KingdomEffects.TryUndyingKnight(__instance, __0))
                             return false;
+                    }
+                    else if (RunManager.Stats.SquadShare && RunManager.Stats.KnightThorns > 0 && IsMeleeHit(__2) && EliteUnits.IsSquadSpecial(victim))
+                    {
+                        // 百战之师: the squad specials share half of the knight's thorns.
+                        KnightThornsHit(__1, victim, half: true);
                     }
                 }
                 return __0 > 0;
@@ -271,12 +282,14 @@ namespace KingdomRogue.Systems
         public static int KnightThornsDamage(Data.RogueStats s) =>
             s.KnightThorns <= 0 ? 0 : Math.Max(1, (int)Math.Round(s.KnightThorns * s.KnightThornsMult, MidpointRounding.AwayFromZero));
 
-        private static void KnightThornsHit(GameObject damager, GameObject knight)
+        private static void KnightThornsHit(GameObject damager, GameObject knight, bool half = false)
         {
             var d = damager != null ? damager.GetComponent<Damageable>() : null;
             if (d == null || d.isDead)
                 return;
             var dmg = KnightThornsDamage(RunManager.Stats);
+            if (half && dmg > 0)
+                dmg = Math.Max(1, (int)Math.Round(dmg / 2.0, MidpointRounding.AwayFromZero));
             if (dmg <= 0)
                 return;
             _thornsKnight = true;
@@ -358,6 +371,21 @@ namespace KingdomRogue.Systems
                     mult *= s.GhostDamageMult;
             }
 
+            // 熟练工兵 / 烈焰弹 (siege bond): the engineering units that exist on this map hit harder.
+            if (s.EngineerBonus > 0f)
+            {
+                var eng = 1f + s.EngineerBonus;
+                if ((source & DamageSource.BoulderFriendly) != 0 && MapUnits.Has(UnitKind.Catapult))
+                    mult *= eng;
+                if ((source & DamageSource.Bolt) != 0 && MapUnits.Has(UnitKind.Ballista))
+                    mult *= eng;
+                if ((source & DamageSource.Pike) != 0 && MapUnits.Has(UnitKind.Pikeman))
+                    mult *= eng;
+                if (origin != null && (origin.GetComponentInParent<Ninja>() != null || origin.GetComponentInParent<Berserker>() != null
+                                       || origin.GetComponentInParent<HelsGhost>() != null))
+                    mult *= eng;
+            }
+
             if ((source & DamageSource.Arrow) != 0)
             {
                 mult *= s.ArrowDamageMult;
@@ -424,6 +452,8 @@ namespace KingdomRogue.Systems
             var knight = victim.GetComponent<Knight>();
             if (knight != null)
                 mult *= s.KnightTakenMult;
+            else if (s.SquadShare && EliteUnits.IsSquadSpecial(victim))
+                mult *= 1f - (1f - s.KnightTakenMult) * 0.5f; // 百战之师: half of the knight's damage reduction
             if (s.NinjaTakenMult != 1f && victim.GetComponentInParent<Ninja>() != null)
                 mult *= s.NinjaTakenMult;
 

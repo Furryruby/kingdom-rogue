@@ -50,6 +50,12 @@ namespace KingdomRogue.Run
         /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
         public Dictionary<string, int> Backpack { get; set; } = new();
 
+        // ───────────── Spare purse (H2, economy bond level II+) ─────────────
+        /// <summary>Coins in the spare purse (the only bond state that is saved: it is not derivable from the cards).</summary>
+        public int SpareCoins { get; set; }
+        /// <summary>SpareCoins at the last game save (IslandSaveData.SerializeObjects); restored when the game loads from a save.</summary>
+        public int SpareCoinsAtSave { get; set; }
+
         // ───────────── Legacy shop (F) ─────────────
         /// <summary>The legacy panel is waiting for this new dynasty (game paused, no draft is generated until confirmed).</summary>
         public bool LegacyOpen { get; set; }

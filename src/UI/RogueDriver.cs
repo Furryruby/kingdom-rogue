@@ -17,6 +17,8 @@ namespace KingdomRogue.UI
         private bool _showDetails;
         private bool _draftCollapsed;
         private int _detailsLine;
+        private bool _bondPage; // F6 + Tab: "流派羁绊" page instead of the card list
+        private GUIStyle _badge;
 
         private Font _font;
         private bool _fontTried;
@@ -49,6 +51,7 @@ namespace KingdomRogue.UI
                 KingdomEffects.Tick();
                 VoyageEffects.Tick();
                 HuntEffects.Tick();
+                SynergyEffects.Tick();
                 HandleInput();
             }
             catch (Exception ex)
@@ -80,7 +83,13 @@ namespace KingdomRogue.UI
             {
                 var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                if (ctrl && shift)
+                var altF10 = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                if (altF10)
+                {
+                    // Alt+F10: give the nearest knight its bond squad specials right now (berserker on Norse, marksman archer elsewhere).
+                    SynergyEffects.DebugSquad();
+                }
+                else if (ctrl && shift)
                 {
                     var n = 0;
                     var found = 0;
@@ -135,6 +144,11 @@ namespace KingdomRogue.UI
             }
             if (_showDetails)
             {
+                if (Input.GetKeyDown(KeyCode.Tab))
+                {
+                    _bondPage = !_bondPage;
+                    _detailsLine = 0;
+                }
                 if (Input.GetKeyDown(KeyCode.PageDown))
                     _detailsLine += 10;
                 if (Input.GetKeyDown(KeyCode.PageUp))
@@ -177,7 +191,8 @@ namespace KingdomRogue.UI
             var contractOpen = RunManager.ContractOpen;
             if (contractOpen)
                 _draftCollapsed = false;
-            else if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+            else if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
+                     && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
                 _draftCollapsed = !_draftCollapsed;
 
             if (RunManager.OfferOpen && !_draftCollapsed)
@@ -243,6 +258,8 @@ namespace KingdomRogue.UI
                     VoyageEffects.DebugSimulateLanding();
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
                     RogueDebug.ToggleFastClock();
+                if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
+                    SynergyEffects.DebugAddSpare(50); // Alt+F7: +50 coins in the spare purse (needs purse level II+)
                 if (shift && !ctrl && !alt && Input.GetKeyDown(KeyCode.F9))
                     HuntEffects.SpawnRabbits(RunManager.Stats, true);
                 if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
@@ -420,6 +437,7 @@ namespace KingdomRogue.UI
             _cardName = Make(21, FontStyle.Bold, TextAnchor.UpperLeft, true);
             _body = Make(16, FontStyle.Normal, TextAnchor.UpperLeft, true);
             _small = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, true);
+            _badge = Make(14, FontStyle.Bold, TextAnchor.UpperRight, false);
             _hud = Make(15, FontStyle.Bold, TextAnchor.UpperLeft, false);
             _toast = Make(17, FontStyle.Bold, TextAnchor.MiddleRight, false);
             _detailsStyle = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, false);
@@ -548,6 +566,9 @@ namespace KingdomRogue.UI
                 sb.Append($"  <color=#E57373>血月存活 {run.RedMoonsSurvived}</color>");
             if (RunManager.WardCharges > 0)
                 sb.Append($"  <color=#C9B6FF>护符 {RunManager.WardCharges}</color>");
+            var purseHud = SynergyEffects.PurseHud();
+            if (!string.IsNullOrEmpty(purseHud))
+                sb.Append($"  <color=#FFE082>{purseHud}</color>");
             sb.Append("   <color=#9E9E9E>F6 详情</color>");
 
             var rect = new Rect(Px(12), Px(10), Px(900), Px(26));
@@ -667,6 +688,9 @@ namespace KingdomRogue.UI
             var inner = new Rect(rect.x + pad, rect.y + Px(14), rect.width - pad * 2, rect.height - Px(20));
 
             GUI.Label(new Rect(inner.x, inner.y, inner.width, Px(30)), $"<color=#{Hex(branchColor)}>[{index + 1}] {def.Name}</color>", _cardName);
+            var badge = def.PointText;
+            if (!string.IsNullOrEmpty(badge))
+                GUI.Label(new Rect(inner.x, inner.y + Px(2), inner.width, Px(22)), $"<color=#FFE082>{badge}</color>", _badge);
 
             var rarityColor = def.Rarity switch { Rarity.Epic => "#E1A0FF", Rarity.Rare => "#80CFFF", _ => "#BDBDBD" };
             var level = def.IsRepeatable ? (have > 0 ? $"已获得 ×{have}" : "可重复") : def.MaxStacks > 1 ? $"Lv {have} → {next} / {def.MaxStacks}" : "唯一";
@@ -698,7 +722,7 @@ namespace KingdomRogue.UI
             Fill(rect, _fillPanel);
 
             var sb = new StringBuilder();
-            sb.AppendLine("<b><color=#FFD54F>本局强化</color></b>");
+            sb.AppendLine("<b><color=#FFD54F>本局强化</color></b>　<color=#9E9E9E>Tab 切换到「流派羁绊」页</color>");
             void AppendCard(UpgradeDef def, int stacks)
             {
                 var lv = def.IsRepeatable ? $"×{stacks}" : def.MaxStacks > 1 ? $"Lv{stacks}" : "";
@@ -763,7 +787,13 @@ namespace KingdomRogue.UI
             }
             sb.AppendLine($"<b>击杀</b>：{run.Kills}");
 
-            var lines = sb.ToString().Replace("\r", "").TrimEnd().Split('\n');
+            var pageText = sb.ToString();
+            if (_bondPage)
+            {
+                try { pageText = "<color=#9E9E9E>Tab 切换回「本局强化」页</color>\n" + SynergyEffects.PageText(run, RunManager.Stats); }
+                catch (Exception ex) { pageText = "流派羁绊页出错：" + ex.Message; }
+            }
+            var lines = pageText.Replace("\r", "").TrimEnd().Split('\n');
             var lineH = Px(20);
             var visible = Math.Max(1, (int)((rect.height - Px(44)) / lineH));
             _detailsLine = Mathf.Clamp(_detailsLine, 0, Math.Max(0, lines.Length - visible));

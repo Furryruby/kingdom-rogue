@@ -9,7 +9,8 @@ namespace KingdomRogue.Data
     internal static class CardRules
     {
         /// <summary>Kings a run may hold: the base cap plus 王冠扩容 (legacy). TODO difficulty manager: crown level 17 subtracts 1 here (min 1).</summary>
-        public static int KingCap => Math.Max(1, UpgradeCatalog.MaxKingCards + Run.LegacyShop.KingCapBonus);
+        public static int KingCap => Math.Max(1, UpgradeCatalog.MaxKingCards + Run.LegacyShop.KingCapBonus
+                                                 + Systems.SynergyEffects.KingCapBonus(Run.RunManager.Run?.Picks)); // 王冠威仪 (crown bond, 6 points)
 
         private static IEnumerable<UpgradeDef> Owned(IReadOnlyDictionary<string, int> picks) =>
             picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null && !d.IsContract);
@@ -37,6 +38,9 @@ namespace KingdomRogue.Data
                 return false;
             }
             if (def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r == 0))
+                return false;
+            // 赫尔墨斯钱袋 = purse level +1: pointless once the purse is already level IV.
+            if (def.Id == Systems.SynergyEffects.HermesCardId && Systems.SynergyEffects.PurseLevelOf(picks) >= 4)
                 return false;
 
             switch (def.Tier)

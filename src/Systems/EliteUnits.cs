@@ -6,13 +6,15 @@ using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
-    internal enum EliteKind { None = 0, Marksman = 1, Paladin = 2 }
+    internal enum EliteKind { None = 0, Marksman = 1, Paladin = 2, SquadBerserker = 3 }
 
     /// <summary>Marks a vanilla unit as one of the mod's special units and shows a star above its head.</summary>
     [RegisterTypeInIl2Cpp]
     public class RogueUnitTag : MonoBehaviour
     {
         public int Kind;
+        /// <summary>1 = a knight-squad special (H4): never promoted/demoted by <see cref="EliteUnits.Balance{T}"/>.</summary>
+        public int Pinned;
         private GameObject _marker;
         private SpriteRenderer _unitRenderer;
         private float _bob;
@@ -29,7 +31,8 @@ namespace KingdomRogue.Systems
                 _marker = new GameObject("RogueEliteMarker");
                 _marker.transform.SetParent(transform, false);
                 var sr = _marker.AddComponent<SpriteRenderer>();
-                sr.sprite = PixelArt.Star(kind == EliteKind.Marksman ? new Color32(255, 214, 64, 255) : new Color32(235, 245, 255, 255));
+                sr.sprite = PixelArt.Star(kind == EliteKind.Marksman ? new Color32(255, 214, 64, 255)
+                    : kind == EliteKind.SquadBerserker ? new Color32(255, 140, 40, 255) : new Color32(235, 245, 255, 255));
                 sr.material = PixelArt.SpriteMaterial;
                 if (_unitRenderer != null)
                 {
@@ -80,6 +83,34 @@ namespace KingdomRogue.Systems
             return tag != null && tag.Kind == (int)kind;
         }
 
+        /// <summary>True for the extra unit a knight squad carries because of the knight bond.</summary>
+        public static bool IsSquadSpecial(GameObject go)
+        {
+            if (go == null)
+                return false;
+            var tag = go.GetComponent<RogueUnitTag>();
+            return tag != null && tag.Pinned != 0;
+        }
+
+        /// <summary>Tags a unit as a squad special (pinned, so the marksman balancing leaves it alone).</summary>
+        public static bool TagSquadSpecial(GameObject go, EliteKind kind)
+        {
+            if (go == null)
+                return false;
+            try
+            {
+                var tag = go.GetComponent<RogueUnitTag>() ?? go.AddComponent<RogueUnitTag>();
+                tag.Pinned = 1;
+                tag.Setup(kind);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("TagSquadSpecial: " + ex.Message);
+                return false;
+            }
+        }
+
         public static EliteKind KindOf(GameObject go)
         {
             if (go == null)
@@ -98,6 +129,8 @@ namespace KingdomRogue.Systems
                 if (u == null)
                     continue;
                 var tag = u.GetComponent<RogueUnitTag>();
+                if (tag != null && tag.Pinned != 0)
+                    continue;
                 if (tag != null && tag.Kind == (int)kind)
                     tagged.Add(tag);
                 else if (tag == null)

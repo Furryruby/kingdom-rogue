@@ -35,6 +35,9 @@ namespace KingdomRogue.Data
         /// <summary>For the card list export: maps (static table) on which the card can appear; empty = every map.</summary>
         public string MapNote => RequiresUnits == UnitKind.None ? "" : MapUnits.Describe(RequiresUnits);
 
+        /// <summary>School-point badge for the card face ("+1 骑士", fusions list both schools, kings give 2).</summary>
+        public string PointText => SynergyEffects.PointBadge(this);
+
         public bool IsRepeatable => MaxStacks >= 99;
         public bool IsKing => Tier == Tier.King || Tier == Tier.KingAdvanced;
         public bool IsContract => Tier == Tier.Contract;
@@ -150,8 +153,7 @@ namespace KingdomRogue.Data
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",
                 "在城堡附近的空位自动建造铸币所：每天黎明产出 2 枚金币");
             AddCard("eco_hermes", School.Treasury, Tier.Basic, Rarity.Rare, 1, "赫尔墨斯钱袋",
-                _ => "钱袋换成奥林匹斯的赫尔墨斯钱袋，能装下更多金币（多出的金币不再从袋口掉出）",
-                (s, _) => s.HermesPurse = true);
+                _ => "钱袋等级 +1（不计经济点数）：Ⅰ 级换成赫尔墨斯钱袋，Ⅱ 级起增加备用钱袋，多出的金币不再从袋口掉出（钱袋达到 Ⅳ 级后不再出现）");
             AddCard("eco_compound", School.Treasury, Tier.Advanced, Rarity.Epic, 1, "复利契据",
                 _ => "利息比例 +5%，利息上限 ×3（需要已拥有皇家银行；皇家银行被夺走后失效）",
                 (s, _) => { s.InterestPct += 0.05f; s.InterestCapMult *= 3f; }, requires: "eco_interest");
@@ -567,7 +569,7 @@ namespace KingdomRogue.Data
                 "农民与工人受到的伤害 -30%，攻击力 +1",
                 s => { s.CivilianDamageTakenMult *= 0.7f; s.MilitiaAttackBonus += 1; });
             AddFusion("fus_firerain", School.Archery, School.Siege, "火焰箭雨",
-                "弓箭命中时 30% 概率追加 1 点灼烧伤害",
+                "弓手每次射击有 30% 概率射出火箭（原版火箭：命中后灼烧，吃火油桶、焦土加成）；与箭雨流派羁绊的火箭概率相加，同一支箭只算一次",
                 s => s.FireArrowChance += 0.3f);
             AddFusion("fus_sniper", School.Archery, School.Crown, "狙击小队",
                 "神射手伤害 ×3，射程再 +30%；若还没有神射手，每 4 名弓手中有 1 名成为神射手",

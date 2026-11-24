@@ -70,6 +70,7 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Warn("Suspend: save failed: " + ex.Message); }
             _dirtySaveAt = -1f;
             Run = null;
+            Systems.SynergyEffects.Reset();
             Stats = new RogueStats();
             WardCharges = 0;
             DebugLegacyPanel = false;
@@ -248,6 +249,8 @@ namespace KingdomRogue.Run
                 }
                 try { Systems.VoyageEffects.OnLanding(Run, Stats, newLand); }
                 catch (Exception ex) { RogueLog.Error("VoyageEffects.OnLanding: " + ex); }
+                try { Systems.SynergyEffects.OnLanding(Run, Stats, newLand); }
+                catch (Exception ex) { RogueLog.Error("SynergyEffects.OnLanding: " + ex); }
                 RebuildStats();
             }
             MarkDirty();
@@ -297,6 +300,8 @@ namespace KingdomRogue.Run
             {
                 Run.RedMoonTonight = true;
                 RogueLog.Info("Red moon detected tonight");
+                try { Systems.SynergyEffects.OnRedMoonStart(Run, Stats); }
+                catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonStart: " + ex); }
                 MarkDirty();
             }
         }
@@ -308,6 +313,8 @@ namespace KingdomRogue.Run
             if (WardCharges > 0)
                 Push($"王冠护符已充能（{WardCharges} 次）", new Color(0.8f, 0.7f, 1f));
             KingdomEffects.OnNightfall();
+            try { Systems.SynergyEffects.OnNightfall(); }
+            catch (Exception ex) { RogueLog.Error("SynergyEffects.OnNightfall: " + ex); }
         }
 
         private static void OnDawn()
@@ -336,6 +343,8 @@ namespace KingdomRogue.Run
                 Run.PendingDrafts++;
                 Push($"熬过了血月！获得 1 次额外抽卡（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
                 RogueLog.Info($"Red moon survived: total {Run.RedMoonsSurvived}");
+                try { Systems.SynergyEffects.OnRedMoonSurvived(Run, Stats); }
+                catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonSurvived: " + ex); }
             }
             if (Run.GreedNightsLeft > 0)
                 Run.GreedNightsLeft--;
@@ -353,6 +362,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Error("StructureManager.OnDawn: " + ex); }
             try { HuntEffects.OnDawn(Stats); }
             catch (Exception ex) { RogueLog.Error("HuntEffects.OnDawn: " + ex); }
+            try { Systems.SynergyEffects.OnDawn(Run, Stats); }
+            catch (Exception ex) { RogueLog.Error("SynergyEffects.OnDawn: " + ex); }
 
             Push($"第 {Run.DawnCount} 个黎明：王国存活！", new Color(1f, 0.95f, 0.6f));
             MarkDirty();
@@ -379,6 +390,7 @@ namespace KingdomRogue.Run
             RunStore.ArchiveRun(Run);
             RogueLog.Info($"Run ended: dawns={Run.DawnCount} picks={picks} legacy+{gained} ({result.Describe()}) total={Meta.Legacy} available={LegacyShop.Available}");
             Run = null;
+            Systems.SynergyEffects.Reset();
             Stats = new RogueStats();
             StatsChanged?.Invoke();
         }
@@ -390,6 +402,7 @@ namespace KingdomRogue.Run
             Run.Ended = true;
             RunStore.SaveRun(Run);
             Run = null;
+            Systems.SynergyEffects.Reset();
             DebugLegacyPanel = false;
             Stats = new RogueStats();
             StatsChanged?.Invoke();
@@ -484,11 +497,13 @@ namespace KingdomRogue.Run
                 return;
             var neutral = new RogueStats();
             var diffs = typeof(RogueStats).GetFields()
+                .Where(f => !f.FieldType.IsArray) // SchoolPoints: printed by SynergyEffects.Dump
                 .Select(f => (f.Name, Now: f.GetValue(Stats), Base: f.GetValue(neutral)))
                 .Where(x => !Equals(x.Now, x.Base))
                 .Select(x => $"{x.Name}={x.Now}");
             RogueLog.Info($"[stats] dawn={Run.DawnCount} picks={Run.PickOrder.Count} drafts={Run.PendingDrafts} contracts={Run.PendingContracts} " +
                           $"redMoons={Run.RedMoonsSurvived} loan={Run.LoanDawnsLeft} greed={Run.GreedNightsLeft} night={IsNight} redMoon={IsRedMoon} " +
+                          $"econPoints={Stats.EconPoints} purseLevel={Stats.PurseLevel} spare={Run.SpareCoins} " +
                           $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
             RogueLog.Info("[stats] " + string.Join(" ", diffs));
             RogueLog.Info("[stats] picks: " + string.Join(",", Run.PickOrder));
@@ -499,6 +514,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Warn("DumpWalls: " + ex.Message); }
             try { Systems.VoyageEffects.Dump(); }
             catch (Exception ex) { RogueLog.Warn("VoyageDump: " + ex.Message); }
+            try { Systems.SynergyEffects.Dump(); }
+            catch (Exception ex) { RogueLog.Warn("SynergyDump: " + ex.Message); }
             try { Systems.RogueDebug.DumpNear(); Systems.RogueDebug.DumpFarms(); Systems.RogueDebug.DumpUnits(); }
             catch (Exception ex) { RogueLog.Warn("DebugTools dump: " + ex.Message); }
             Push("调试：属性已写入日志", Color.cyan);
@@ -843,6 +860,9 @@ namespace KingdomRogue.Run
                 }
             }
 
+            // School bonds first: they set the veteran cap read by ApplyVeterans below.
+            if (Run != null)
+                Systems.SynergyEffects.Apply(Run, stats);
             if (Run != null)
                 Systems.VoyageEffects.ApplyVeterans(Run, stats);
             stats.InterestCap = Mathf.RoundToInt(stats.InterestCap * stats.InterestCapMult);

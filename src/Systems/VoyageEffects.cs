@@ -12,7 +12,7 @@ namespace KingdomRogue.Systems
     /// <summary>Voyage school: boat capacity, wharf parts, landing rewards, veterans and the Hermes purse.</summary>
     internal static class VoyageEffects
     {
-        internal const int VeteranCap = 15;
+        internal static int VeteranCap => SynergyEffects.VeteranCap; // 15; 25 with the voyage bond II
         internal static readonly string[] VeteranKinds = { "Archer", "Knight", "Worker", "Pikeman", "Farmer" };
         private const float TickInterval = 2f;
 

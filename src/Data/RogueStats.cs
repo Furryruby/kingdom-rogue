@@ -26,7 +26,7 @@ namespace KingdomRogue.Data
         public int RabbitCoinBonus;
         public float RabbitCoinMult = 1f;
         public bool RabbitSnare;
-        // Deer: only fusion/king cards add coins now; the dawn count comes from the H3 bonds (not built yet).
+        // Deer: only fusion/king cards add coins; the dawn count and +coins also come from the hunt bond (H3, see SynergyEffects).
         public int DeerPerDawn = 0;
         public int DeerCoinBonus;
         public float DeerCoinMult = 1f;
@@ -161,6 +161,29 @@ namespace KingdomRogue.Data
         public float VeteranPikemanPct;
         public bool VeteranFarmers;
         public bool HermesPurse;
+
+        // ───────────── School bonds (H1–H4, H6) — all derived from the held cards in SynergyEffects.Apply ─────────────
+        /// <summary>School points (index = (int)School). Derived from the picks, never saved.</summary>
+        public int[] SchoolPoints = new int[10];
+        /// <summary>Treasury + Harvest + Hunt points together (one shared line that upgrades the purse).</summary>
+        public int EconPoints;
+        /// <summary>0..4: 大钱袋 / 双钱袋 / 三钱袋 / 金库 (economy points, plus +1 per 赫尔墨斯钱袋 card, max 4).</summary>
+        public int PurseLevel;
+        /// <summary>Squad specials per knight squad: 0 / 1 (3 points) / 2 (6 points).</summary>
+        public int SquadSpecials;
+        /// <summary>Squad specials share half of the knight's damage reduction and thorns (knight 6 points).</summary>
+        public bool SquadShare;
+        public bool MasonSong;
+        public bool NightFortify;
+        /// <summary>Extra damage for the engineering units that exist on this map: +20% (3 points), +50% (6 points).</summary>
+        public float EngineerBonus;
+        public bool FlameShot;
+        public int CrownKingCapBonus;
+        public bool CrimsonOmen;
+        public bool BloodGift;
+        public bool LandingBless;
+        /// <summary>Veterans per kind: 15, or 25 with the voyage bond (6 points).</summary>
+        public int VeteranCap = 15;
 
         // Contracts
         public float ContractOutgoingMult = 1f;
