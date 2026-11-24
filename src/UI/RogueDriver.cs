@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Text;
 using Il2CppInterop.Runtime.Attributes;
@@ -17,6 +17,8 @@ namespace KingdomRogue.UI
         private bool _showDetails;
         private bool _draftCollapsed;
         private int _detailsLine;
+        private bool _bondPage; // F6 + Tab: "流派羁绊" page instead of the card list
+        private GUIStyle _badge;
 
         private Font _font;
         private bool _fontTried;
@@ -36,7 +38,10 @@ namespace KingdomRogue.UI
                     ToggleMod();
 
                 if (!Plugin.ModEnabled.Value)
+                {
+                    ContractPause.Sync(false);
                     return;
+                }
 
                 RunManager.Tick();
                 StatApplier.Tick();
@@ -45,13 +50,27 @@ namespace KingdomRogue.UI
                 UnitSpawner.Tick();
                 KingdomEffects.Tick();
                 VoyageEffects.Tick();
+                HuntEffects.Tick();
+                SynergyEffects.Tick();
+                DifficultyManager.Tick();
+                DifficultyHooks.Tick();
                 HandleInput();
             }
             catch (Exception ex)
             {
                 RogueLog.Error("RogueDriver.Update: " + ex);
             }
+            finally
+            {
+                // Whatever happened above, the pause always follows the real contract state (or is released).
+                try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.WantsPause); }
+                catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
+            }
         }
+
+        private void OnDestroy() => ContractPause.ForceRelease();
+
+        private void OnApplicationQuit() => ContractPause.ForceRelease();
 
         private void LateUpdate()
         {
@@ -66,7 +85,13 @@ namespace KingdomRogue.UI
             {
                 var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                if (ctrl && shift)
+                var altF10 = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                if (altF10)
+                {
+                    // Alt+F10: give the nearest knight its bond squad specials right now (berserker on Norse, marksman archer elsewhere).
+                    SynergyEffects.DebugSquad();
+                }
+                else if (ctrl && shift)
                 {
                     var n = 0;
                     var found = 0;
@@ -110,13 +135,22 @@ namespace KingdomRogue.UI
                 && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))
                 DebugEnemies(redMoon: true);
 
-            if (Input.GetKeyDown(KeyCode.F6))
+            var f6Ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            var f6Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && Input.GetKeyDown(KeyCode.F6))
+                RunManager.DebugSimulateDrafts(200);
+            else if (Input.GetKeyDown(KeyCode.F6))
             {
                 _showDetails = !_showDetails;
                 _detailsLine = 0;
             }
             if (_showDetails)
             {
+                if (Input.GetKeyDown(KeyCode.Tab))
+                {
+                    _bondPage = !_bondPage;
+                    _detailsLine = 0;
+                }
                 if (Input.GetKeyDown(KeyCode.PageDown))
                     _detailsLine += 10;
                 if (Input.GetKeyDown(KeyCode.PageUp))
@@ -125,7 +159,60 @@ namespace KingdomRogue.UI
             if (!RunManager.HasRun)
                 return;
 
-            if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+            if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F5))
+            {
+                // Shift+F5 opens/closes the legacy shop mid-run, Ctrl+F5 gives 100 legacy points (plain F5 stays "unlocked fusion/king cards").
+                // Alt+F5 family = crown-level (difficulty) debug; F3 is reserved for the voyage debug keys of main.
+                var ctrl5 = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                var shift5 = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                var alt5 = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                if (alt5)
+                {
+                    if (!ctrl5 && !shift5)
+                        DifficultyManager.DebugSetLevel(1);            // Alt+F5: crown level +1
+                    else if (shift5 && !ctrl5)
+                        DifficultyManager.DebugSetLevel(-1);           // Alt+Shift+F5: crown level -1
+                    else if (ctrl5 && !shift5)
+                        DifficultyManager.Dump("Alt+Ctrl+F5");         // Alt+Ctrl+F5: dump applied difficulty + blood-moon table
+                    else
+                        DifficultyManager.DebugUnlockAll();            // Alt+Ctrl+Shift+F5: unlock all crown levels
+                }
+                else if (shift5 && !ctrl5)
+                    RunManager.DebugOpenLegacy();
+                else if (ctrl5 && !shift5)
+                    RunManager.DebugGrantLegacy(100);
+            }
+
+            // The legacy shop owns the keyboard while it is open (the game is paused): no draft, details or building keys.
+            if (RunManager.LegacyPanelOpen)
+            {
+                LegacyPanel.HandleKeys();
+                if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F11) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                    && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+                    RunManager.DumpLegacy();
+                return;
+            }
+
+            // The crown selection owns the keyboard while it is open (the game is paused).
+            CrownPanel.HandleKeys();
+            if (RunManager.CrownPanelOpen)
+                return;
+
+            if (GameAccess.IsPlaying && !RunManager.ContractOpen && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
+                && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift) && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
+            {
+                if (Input.GetKeyDown(RogueKeys.BackpackCycle))
+                    StructureManager.CycleBackpack();
+                if (Input.GetKeyDown(RogueKeys.BackpackPlace))
+                    StructureManager.TryPlaceFromBackpack();
+            }
+
+            // A contract is mandatory: it cannot be collapsed (F7), declined (X) or rerolled (R).
+            var contractOpen = RunManager.ContractOpen;
+            if (contractOpen)
+                _draftCollapsed = false;
+            else if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
+                     && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
                 _draftCollapsed = !_draftCollapsed;
 
             if (RunManager.OfferOpen && !_draftCollapsed)
@@ -139,9 +226,7 @@ namespace KingdomRogue.UI
                         return;
                     }
                 }
-                if (RunManager.ContractOpen && Input.GetKeyDown(KeyCode.X))
-                    RunManager.SkipContract();
-                else if (Input.GetKeyDown(KeyCode.R))
+                if (!contractOpen && Input.GetKeyDown(KeyCode.R))
                     RunManager.Reroll();
             }
 
@@ -165,7 +250,8 @@ namespace KingdomRogue.UI
                     else
                         RunManager.DebugGrantDraft();
                 }
-                if (Input.GetKeyDown(KeyCode.F5))
+                if (Input.GetKeyDown(KeyCode.F5) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl) && !shiftDown
+                    && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
                     RunManager.DebugOfferHighTier();
                 if (Input.GetKeyDown(KeyCode.F11))
                 {
@@ -181,7 +267,8 @@ namespace KingdomRogue.UI
                 }
                 var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
+                var alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                if (!ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F9))
                     RunManager.DebugOfferConfigured();
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F9))
                 {
@@ -205,7 +292,11 @@ namespace KingdomRogue.UI
                     VoyageEffects.DebugSimulateLanding();
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
                     RogueDebug.ToggleFastClock();
-                if (shift && !ctrl && Input.GetKeyDown(KeyCode.F9))
+                if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
+                    SynergyEffects.DebugAddSpare(50); // Alt+F7: +50 coins in the spare purse (needs purse level II+)
+                if (shift && !ctrl && !alt && Input.GetKeyDown(KeyCode.F9))
+                    HuntEffects.SpawnRabbits(RunManager.Stats, true);
+                if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
                     HuntEffects.SpawnDeer(RunManager.Stats, true);
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
                 {
@@ -355,7 +446,10 @@ namespace KingdomRogue.UI
             }
 
             if (_title != null && _title.fontSize == Px(22))
+            {
+                SyncKit();
                 return;
+            }
 
             GUIStyle Make(int size, FontStyle style, TextAnchor anchor, bool wrap)
             {
@@ -377,9 +471,26 @@ namespace KingdomRogue.UI
             _cardName = Make(21, FontStyle.Bold, TextAnchor.UpperLeft, true);
             _body = Make(16, FontStyle.Normal, TextAnchor.UpperLeft, true);
             _small = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, true);
+            _badge = Make(14, FontStyle.Bold, TextAnchor.UpperRight, false);
             _hud = Make(15, FontStyle.Bold, TextAnchor.UpperLeft, false);
             _toast = Make(17, FontStyle.Bold, TextAnchor.MiddleRight, false);
             _detailsStyle = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, false);
+            SyncKit();
+        }
+
+        /// <summary>Hands the styles to the static panel classes (<see cref="LegacyPanel"/>).</summary>
+        private void SyncKit()
+        {
+            UiKit.Scale = _scale;
+            UiKit.Title = _title;
+            UiKit.Body = _body;
+            UiKit.Small = _small;
+            UiKit.CardName = _cardName;
+            UiKit.Hud = _hud;
+            UiKit.FillPanel = _fillPanel;
+            UiKit.FillCard = _fillCard;
+            UiKit.FillCardHover = _fillCardHover;
+            UiKit.FillSolid = _fillSolid;
         }
 
         private int Px(float v) => Mathf.RoundToInt(v * _scale);
@@ -402,6 +513,12 @@ namespace KingdomRogue.UI
                     EnsureStyles();
                     DrawModSwitch();
                 }
+                // The points summary of the run that just ended stays up (even on the game's loss screen) until clicked.
+                if (Plugin.ModEnabled.Value && RunManager.LastResult != null)
+                {
+                    EnsureStyles();
+                    LegacyPanel.DrawResult();
+                }
                 if (!Plugin.ModEnabled.Value || !GameAccess.IsPlaying)
                     return;
                 EnsureStyles();
@@ -409,9 +526,24 @@ namespace KingdomRogue.UI
                 if (!RunManager.HasRun)
                     return;
                 DrawHud();
-                if (RunManager.OfferOpen && !_draftCollapsed)
+                // The legacy shop covers everything else while it is open.
+                if (RunManager.LegacyPanelOpen)
+                {
+                    LegacyPanel.Draw();
+                    return;
+                }
+                // The crown selection (after the legacy shop, before the first draft) covers everything too.
+                if (RunManager.CrownPanelOpen)
+                {
+                    CrownPanel.Draw();
+                    return;
+                }
+                // The details panel never covers a mandatory contract.
+                if (_showDetails && RunManager.ContractOpen)
+                    DrawDetails();
+                if (RunManager.OfferOpen && (!_draftCollapsed || RunManager.ContractOpen))
                     DrawDraft();
-                if (_showDetails)
+                if (_showDetails && !RunManager.ContractOpen)
                     DrawDetails();
             }
             catch (Exception ex)
@@ -456,7 +588,7 @@ namespace KingdomRogue.UI
             var sb = new StringBuilder();
             var owned = run.Picks.Keys.Select(UpgradeCatalog.Get).Where(d => d != null).ToList();
             sb.Append($"<color=#FFD54F>王国 Rogue</color>  黎明 {run.DawnCount}  强化 {run.PickOrder.Count}" +
-                      $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡 {owned.Count(d => d.IsKing)}/{UpgradeCatalog.MaxKingCards}");
+                      $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡 {owned.Count(d => d.IsKing)}/{CardRules.KingCap}");
             if (run.PendingDrafts > 0 || RunManager.OfferOpen)
             {
                 var waiting = run.PendingDrafts + (RunManager.OfferOpen && !run.OfferIsContract ? 1 : 0);
@@ -468,12 +600,20 @@ namespace KingdomRogue.UI
             var contracts = run.PendingContracts + (RunManager.ContractOpen ? 1 : 0);
             if (contracts > 0)
                 sb.Append($"  <color=#F06292>契约 {contracts}</color>");
+            var crownText = DifficultyManager.HudText();
+            if (crownText.Length > 0)
+                sb.Append("  " + crownText);
+            if (DifficultyManager.EliteTonight && RunManager.IsNight)
+                sb.Append("  <color=#FF9E40>精英之夜</color>");
             if (RunManager.IsRedMoon)
                 sb.Append("  <color=#FF5252>血月</color>");
             if (run.RedMoonsSurvived > 0)
                 sb.Append($"  <color=#E57373>血月存活 {run.RedMoonsSurvived}</color>");
             if (RunManager.WardCharges > 0)
                 sb.Append($"  <color=#C9B6FF>护符 {RunManager.WardCharges}</color>");
+            var purseHud = SynergyEffects.PurseHud();
+            if (!string.IsNullOrEmpty(purseHud))
+                sb.Append($"  <color=#FFE082>{purseHud}</color>");
             sb.Append("   <color=#9E9E9E>F6 详情</color>");
 
             var rect = new Rect(Px(12), Px(10), Px(900), Px(26));
@@ -481,6 +621,23 @@ namespace KingdomRogue.UI
             GUI.Label(new Rect(rect.x + 1, rect.y + 1, rect.width, rect.height), StripColor(sb.ToString()), _hud);
             GUI.color = Color.white;
             GUI.Label(rect, sb.ToString(), _hud);
+
+            if (StructureManager.BackpackTotal > 0)
+            {
+                var bp = new StringBuilder("背包：");
+                var sel = StructureManager.Selected;
+                foreach (var kind in StructureManager.BackpackOrder)
+                {
+                    var text = $"{StructureManager.KindNameCn(kind)} ×{StructureManager.BackpackCount(kind)}";
+                    bp.Append(kind == sel ? $"<color=#FFD54F>[{text}]</color>  " : $"<color=#BDBDBD>{text}</color>  ");
+                }
+                bp.Append($"<color=#9E9E9E>[{RogueKeys.Label(RogueKeys.BackpackCycle)} 切换 / {RogueKeys.Label(RogueKeys.BackpackPlace)} 放下]</color>");
+                var rect2 = new Rect(Px(12), Px(34), Px(900), Px(26));
+                GUI.color = new Color(0, 0, 0, 0.7f);
+                GUI.Label(new Rect(rect2.x + 1, rect2.y + 1, rect2.width, rect2.height), StripColor(bp.ToString()), _hud);
+                GUI.color = Color.white;
+                GUI.Label(rect2, bp.ToString(), _hud);
+            }
         }
 
         private static string StripColor(string s) => System.Text.RegularExpressions.Regex.Replace(s, "<.*?>", "");
@@ -519,7 +676,11 @@ namespace KingdomRogue.UI
             string title;
             if (run.OfferIsContract)
             {
-                title = $"<color=#F06292>恶魔契约：按 1-{n} 签订</color>　｜　X 拒绝　｜　F7 稍后再选";
+                title = $"<color=#F06292>恶魔契约：必须做出选择（游戏已暂停）</color>　｜　按 1-{n} 或点击卡片签订";
+            }
+            else if (run.OfferIsHeirloom)
+            {
+                title = $"<color=#FFD54F>传家宝：从 {n} 张基础卡中选 1 张</color>　｜　按 1-{n} 或点击卡片　｜　不能重抽";
             }
             else
             {
@@ -538,7 +699,11 @@ namespace KingdomRogue.UI
             }
 
             GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
-                "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
+                run.OfferIsContract
+                    ? "<color=#9E9E9E>契约必须签订一份：不能拒绝、收起或重抽。选择后游戏自动恢复。</color>"
+                    : run.OfferIsHeirloom
+                        ? "<color=#9E9E9E>来自传承「传家宝」的额外选择，选完后才进入第一次正常抽卡。抽卡不会暂停游戏。</color>"
+                        : "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
         }
 
         [HideFromIl2Cpp]
@@ -568,6 +733,9 @@ namespace KingdomRogue.UI
             var inner = new Rect(rect.x + pad, rect.y + Px(14), rect.width - pad * 2, rect.height - Px(20));
 
             GUI.Label(new Rect(inner.x, inner.y, inner.width, Px(30)), $"<color=#{Hex(branchColor)}>[{index + 1}] {def.Name}</color>", _cardName);
+            var badge = def.PointText;
+            if (!string.IsNullOrEmpty(badge))
+                GUI.Label(new Rect(inner.x, inner.y + Px(2), inner.width, Px(22)), $"<color=#FFE082>{badge}</color>", _badge);
 
             var rarityColor = def.Rarity switch { Rarity.Epic => "#E1A0FF", Rarity.Rare => "#80CFFF", _ => "#BDBDBD" };
             var level = def.IsRepeatable ? (have > 0 ? $"已获得 ×{have}" : "可重复") : def.MaxStacks > 1 ? $"Lv {have} → {next} / {def.MaxStacks}" : "唯一";
@@ -599,10 +767,23 @@ namespace KingdomRogue.UI
             Fill(rect, _fillPanel);
 
             var sb = new StringBuilder();
-            sb.AppendLine("<b><color=#FFD54F>本局强化</color></b>");
+            sb.AppendLine("<b><color=#FFD54F>本局强化</color></b>　<color=#9E9E9E>Tab 切换到「流派羁绊」页</color>");
             void AppendCard(UpgradeDef def, int stacks)
             {
                 var lv = def.IsRepeatable ? $"×{stacks}" : def.MaxStacks > 1 ? $"Lv{stacks}" : "";
+                if (CardRules.IsDormant(def, run.Picks))
+                {
+                    var req = UpgradeCatalog.Get(def.Requires)?.Name ?? def.Requires;
+                    sb.AppendLine($"  <color=#616161>{def.Name} {lv}  {UpgradeCatalog.TierName(def.Tier)}　（已失效：需要「{req}」）</color>");
+                    sb.AppendLine($"      <color=#616161>{def.Desc(stacks).Replace("\n", "　")}</color>");
+                    return;
+                }
+                if (CardRules.IsMapInvalid(def))
+                {
+                    sb.AppendLine($"  <color=#616161>{def.Name} {lv}  {UpgradeCatalog.TierName(def.Tier)}　（本岛无效：本岛没有「{MapUnits.NamesOf(def.RequiresUnits)}」，仍计流派点数）</color>");
+                    sb.AppendLine($"      <color=#616161>{def.Desc(stacks).Replace("\n", "　")}</color>");
+                    return;
+                }
                 sb.AppendLine($"  {def.Name} {lv}  <color=#757575>{UpgradeCatalog.TierName(def.Tier)}</color>");
                 sb.AppendLine($"      <color=#9E9E9E>{def.Desc(stacks).Replace("\n", "　")}</color>");
             }
@@ -620,7 +801,7 @@ namespace KingdomRogue.UI
             if (owned.Count == 0)
                 sb.AppendLine("  <color=#757575>—</color>");
 
-            foreach (var (title, tiers) in new[] { ("融合", new[] { Tier.Fusion }), ("王卡", new[] { Tier.King, Tier.KingAdvanced }), ("契约", new[] { Tier.Contract }) })
+            foreach (var (title, tiers) in new[] { ("融合", new[] { Tier.Fusion }), ("王卡", new[] { Tier.King, Tier.KingAdvanced }), ("契约", new[] { Tier.Contract }), ("诅咒", new[] { Tier.Curse }) })
             {
                 var mine = owned.Where(p => tiers.Contains(p.def.Tier)).ToList();
                 if (mine.Count == 0)
@@ -639,12 +820,27 @@ namespace KingdomRogue.UI
             var here = StructureManager.RecordsHere().GroupBy(r => r.Kind).Select(g => $"{KindName(g.Key)}×{g.Count()}").ToList();
             sb.AppendLine();
             sb.AppendLine($"<b>本岛特殊建筑</b>：{(here.Count > 0 ? string.Join("，", here) : "无")}");
+            sb.AppendLine($"<b>背包</b>：{(StructureManager.BackpackTotal > 0 ? string.Join("，", StructureManager.BackpackOrder.Where(k => StructureManager.BackpackCount(k) > 0).Select(k => $"{StructureManager.KindNameCn(k)}×{StructureManager.BackpackCount(k)}")) : "空")}");
             var meta = RunManager.Meta;
             if (meta != null)
-                sb.AppendLine($"<b>传承</b>：{meta.Legacy} 点　已结束 {meta.RunsFinished} 局　最佳 {meta.BestDawns} 个黎明");
+            {
+                sb.AppendLine($"<b>传承</b>：可用 {LegacyShop.Available} 点（累计 {meta.Legacy}，已花 {meta.LegacySpent}）　已结束 {meta.RunsFinished} 局　最佳 {meta.BestDawns} 个黎明");
+                var owned2 = LegacyShop.OwnedSummary();
+                sb.AppendLine($"      <color=#9E9E9E>已购：{(owned2.Count > 0 ? string.Join("，", owned2) : "无")}（只读，传承商店只在新王朝开始时开放）</color>");
+                if (!string.IsNullOrEmpty(run.PreferredSchool))
+                    sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{(Enum.TryParse<School>(run.PreferredSchool, out var ps) ? UpgradeCatalog.SchoolName(ps) : run.PreferredSchool)}　王卡上限 {CardRules.KingCap}</color>");
+            }
+            foreach (var line in DifficultyManager.DetailLines())
+                sb.AppendLine(line);
             sb.AppendLine($"<b>击杀</b>：{run.Kills}");
 
-            var lines = sb.ToString().Replace("\r", "").TrimEnd().Split('\n');
+            var pageText = sb.ToString();
+            if (_bondPage)
+            {
+                try { pageText = "<color=#9E9E9E>Tab 切换回「本局强化」页</color>\n" + SynergyEffects.PageText(run, RunManager.Stats); }
+                catch (Exception ex) { pageText = "流派羁绊页出错：" + ex.Message; }
+            }
+            var lines = pageText.Replace("\r", "").TrimEnd().Split('\n');
             var lineH = Px(20);
             var visible = Math.Max(1, (int)((rect.height - Px(44)) / lineH));
             _detailsLine = Mathf.Clamp(_detailsLine, 0, Math.Max(0, lines.Length - visible));

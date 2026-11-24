@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -47,17 +47,71 @@ namespace KingdomRogue.Run
         public Dictionary<string, int> Veterans { get; set; } = new();
         public int Voyages { get; set; }
         public HashSet<int> VisitedLands { get; set; } = new();
+        /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
+        public Dictionary<string, int> Backpack { get; set; } = new();
+
+        // ───────────── Spare purse (H2, economy bond level II+) ─────────────
+        /// <summary>Coins in the spare purse (the only bond state that is saved: it is not derivable from the cards).</summary>
+        public int SpareCoins { get; set; }
+        /// <summary>SpareCoins at the last game save (IslandSaveData.SerializeObjects); restored when the game loads from a save.</summary>
+        public int SpareCoinsAtSave { get; set; }
+
+        // ───────────── Legacy shop (F) ─────────────
+        /// <summary>The legacy panel is waiting for this new dynasty (game paused, no draft is generated until confirmed).</summary>
+        public bool LegacyOpen { get; set; }
+        /// <summary>Start-of-run legacy effects were handed out once; never again (also not after reloading the save).</summary>
+        public bool LegacyApplied { get; set; }
+        /// <summary>Heirloom offers (3 random basic cards, pick 1) still to show.</summary>
+        public int PendingHeirloom { get; set; }
+        /// <summary>The open offer is an heirloom offer (not rerollable).</summary>
+        public bool OfferIsHeirloom { get; set; }
+        /// <summary>Consecutive picked drafts whose offer held no Epic card (for the 史诗保底 legacy item).</summary>
+        public int PityMisses { get; set; }
+        /// <summary>School id (School enum name) with ×1.5 draft weight this dynasty; empty = none.</summary>
+        public string PreferredSchool { get; set; } = "";
+
+        // ───────────── Difficulty manager (王冠等级) ─────────────
+        /// <summary>The crown-level selection panel is waiting (opens after the legacy shop; no draft is generated until confirmed).</summary>
+        public bool CrownOpen { get; set; }
+        /// <summary>The crown level of this run was chosen (or this is an old run, treated as level 0); it never changes afterwards.</summary>
+        public bool CrownLocked { get; set; }
+        /// <summary>Crown level of this run (0 = vanilla 非常困难). Practice mode ignores it, see <see cref="DifficultyManager.Level"/>.</summary>
+        public int CrownLevel { get; set; }
+        /// <summary>The three start blessings on offer (ids), rolled once when the panel first opens.</summary>
+        public List<string> BlessingOffer { get; set; } = new();
+        /// <summary>Chosen start blessing id; empty = none yet.</summary>
+        public string BlessingId { get; set; } = "";
+        /// <summary>Shuffled start-penalty ids rolled once; the first N (N = penalties of the crown level) are active.</summary>
+        public List<string> PenaltyPool { get; set; } = new();
+        /// <summary>The one-shot start effects of blessing/penalties were handed out (never twice).</summary>
+        public bool CrownApplied { get; set; }
+        /// <summary>The campaign was won (Game.DefeatGreed) and the points were settled.</summary>
+        public bool Won { get; set; }
 
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }
 
     internal sealed class MetaState
     {
+        /// <summary>Total legacy points earned so far (spent points are tracked separately, available = Legacy - LegacySpent).</summary>
         public int Legacy { get; set; }
+        /// <summary>Legacy shop purchases: item id -> level. Missing in old meta.json = empty.</summary>
+        public Dictionary<string, int> LegacyUpgrades { get; set; } = new();
+        public int LegacySpent { get; set; }
+        /// <summary>Last school picked for 流派偏好 (default for the next dynasty).</summary>
+        public string LegacySchool { get; set; } = "";
         public int RunsFinished { get; set; }
         public int BestDawns { get; set; }
         public int BestPicks { get; set; }
         public HashSet<string> HermesForcedCampaigns { get; set; } = new();
+
+        // ───────────── Difficulty manager (§4): highest unlocked crown level and wins per level ─────────────
+        /// <summary>Highest unlocked crown level (0 = only the baseline). Missing in old meta.json = 0.</summary>
+        public int HighestCrown { get; set; }
+        /// <summary>Wins per crown level (key = level as text).</summary>
+        public Dictionary<string, int> CrownWins { get; set; } = new();
+        /// <summary>Level picked last time (the default of the next selection).</summary>
+        public int SelectedCrown { get; set; }
     }
 
     internal static class RunStore
@@ -88,6 +142,11 @@ namespace KingdomRogue.Run
                     if (run != null)
                     {
                         run.CampaignKey = key;
+                        run.PreferredSchool ??= "";
+                        run.BlessingOffer ??= new List<string>();
+                        run.PenaltyPool ??= new List<string>();
+                        run.BlessingId ??= "";
+                        run.CrownLevel = DifficultyRules.Clamp(run.CrownLevel);
                         return run;
                     }
                 }
@@ -138,13 +197,23 @@ namespace KingdomRogue.Run
             try
             {
                 if (File.Exists(MetaPath))
-                    return JsonSerializer.Deserialize<MetaState>(File.ReadAllText(MetaPath), Json) ?? new MetaState();
+                {
+                    // Old meta.json files have no legacy-shop fields: the property initialisers give empty/0 defaults.
+                    var meta = JsonSerializer.Deserialize<MetaState>(File.ReadAllText(MetaPath), Json) ?? new MetaState();
+                    LegacyShop.Sanitize(meta);
+                    meta.CrownWins ??= new Dictionary<string, int>();
+                    meta.HighestCrown = DifficultyRules.Clamp(meta.HighestCrown);
+                    meta.SelectedCrown = Math.Max(0, Math.Min(meta.HighestCrown, meta.SelectedCrown));
+                    return meta;
+                }
             }
             catch (Exception ex)
             {
                 RogueLog.Warn("LoadMeta failed: " + ex.Message);
             }
-            return new MetaState();
+            var fresh = new MetaState();
+            LegacyShop.Sanitize(fresh);
+            return fresh;
         }
 
         public static void SaveMeta(MetaState meta)

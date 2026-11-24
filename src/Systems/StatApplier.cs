@@ -30,6 +30,8 @@ namespace KingdomRogue.Systems
             public bool Eligible;
             public bool Shop;
             public bool Shield;
+            /// <summary>Bomb flag/purchase: only 爆破专家 discounts it, none of the general discounts apply.</summary>
+            public bool Bomb;
             public int Original;
             public int LastSet = int.MinValue;
         }
@@ -63,6 +65,7 @@ namespace KingdomRogue.Systems
             try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
             try { ApplySteeds(s); } catch (Exception ex) { RogueLog.Debug("ApplySteeds: " + ex.Message); }
             try { ApplyWildlife(s); } catch (Exception ex) { RogueLog.Debug("ApplyWildlife: " + ex.Message); }
+            try { ApplyMapUnits(s); } catch (Exception ex) { RogueLog.Debug("ApplyMapUnits: " + ex.Message); }
             try { ApplyPrices(s); } catch (Exception ex) { RogueLog.Debug("ApplyPrices: " + ex.Message); }
             Prune();
         }
@@ -175,7 +178,10 @@ namespace KingdomRogue.Systems
                     continue;
                 FarmlandCount++;
                 var b = GetBase(f, () => new float[] { f.coinYield });
-                f.coinYield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
+                var yield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
+                if (s.FarmYieldBonus < 0)
+                    yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
+                f.coinYield = DifficultyManager.CutDrop(yield);
             }
             foreach (var h in GameAccess.FindAll<Farmhouse>())
             {
@@ -205,12 +211,59 @@ namespace KingdomRogue.Systems
                     _vanillaDeerCoins = d.numCoinsDropped;
                     return new float[] { d.numCoinsDropped };
                 });
-                var coins = Mathf.RoundToInt(((int)b[0] + s.WildlifeCoinBonus) * s.WildlifeCoinMult);
+                var coins = DifficultyManager.CutDrop(Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult));
                 if (d.numCoinsDropped != coins)
                 {
                     RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {(int)b[0]})");
                     d.numCoinsDropped = coins;
                 }
+            }
+        }
+
+        /// <summary>Field-based effects of the map-bound siege cards: berserker health, ghost lifetime, bomb rolling speed.</summary>
+        private static void ApplyMapUnits(RogueStats s)
+        {
+            foreach (var b in GameAccess.FindAll<Berserker>())
+            {
+                if (b == null)
+                    continue;
+                var d = b.damageable != null ? b.damageable : b.GetComponent<Damageable>();
+                if (d == null || d.isDead)
+                    continue;
+                // base[0] = vanilla max HP, base[1] = max HP currently applied (so the delta can be healed in / clamped out).
+                var v = GetBase(b, () => new float[] { d.initialHitPoints, d.initialHitPoints });
+                var target = Mathf.Max(1, Mathf.RoundToInt(v[0] * s.BerserkerHpMult));
+                var applied = (int)v[1];
+                if (target == applied)
+                    continue;
+                d.initialHitPoints = target;
+                d.hitPoints = target > applied ? d.hitPoints + (target - applied) : Mathf.Min(d.hitPoints, target);
+                v[1] = target;
+                RogueLog.Info($"Berserker {b.name} max HP {applied} -> {target} (base {(int)v[0]})");
+            }
+
+            foreach (var h in GameAccess.FindAll<HelsHead>(true))
+            {
+                if (h == null)
+                    continue;
+                var v = GetBase(h, () => new float[] { h._ghostDuration });
+                if (v[0] <= 0f)
+                    continue;
+                var target = Mathf.Max(1, Mathf.RoundToInt(v[0] * s.GhostDurationMult));
+                if (h._ghostDuration != target)
+                {
+                    RogueLog.Info($"HelsHead ghost duration {h._ghostDuration} -> {target} (base {(int)v[0]})");
+                    h._ghostDuration = target;
+                }
+            }
+
+            foreach (var bomb in GameAccess.FindAll<Bomb>())
+            {
+                if (bomb == null)
+                    continue;
+                var v = GetBase(bomb, () => new[] { bomb.perWorkerRollSpeed, bomb.perWorkerRollSpeedCave });
+                bomb.perWorkerRollSpeed = v[0] * s.BombRollSpeedMult;
+                bomb.perWorkerRollSpeedCave = v[1] * s.BombRollSpeedMult;
             }
         }
 
@@ -259,11 +312,14 @@ namespace KingdomRogue.Systems
             {
                 var shield = p.TryCast<PayableShield>() != null;
                 var shop = shield || p.TryCast<PayableShop>() != null || p.TryCast<PayableWorkshop>() != null;
+                var bomb = p.TryCast<PayableBombPurchase>() != null;
                 entry = new PriceEntry
                 {
                     Shop = shop,
                     Shield = shield,
+                    Bomb = bomb,
                     Eligible = shop
+                               || bomb
                                || p.TryCast<PayableUpgrade>() != null
                                || p.TryCast<CitizenHousePayable>() != null
                                || p.TryCast<PayableWorkshopBarrel>() != null,
@@ -284,6 +340,8 @@ namespace KingdomRogue.Systems
                 discount += s.ShopDiscount;
             if (IsCastlePayable(p))
                 discount += s.CastleDiscount;
+            if (entry.Bomb)
+                discount = s.NoDiscounts ? 0f : s.BombPriceCut;
             discount = Mathf.Clamp(discount, -0.5f, 0.75f);
             var cut = entry.Shield ? s.ShieldPriceCut : 0;
             var target = Mathf.Abs(discount) > 0.001f || cut > 0

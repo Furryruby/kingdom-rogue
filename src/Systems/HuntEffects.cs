@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using KingdomRogue.Core;
 using KingdomRogue.Data;
 using KingdomRogue.Run;
@@ -7,14 +9,155 @@ using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
-    /// <summary>Hunt school: extra deer at dawn and wildlife kill rewards.</summary>
+    /// <summary>
+    /// Hunt school. Common cards act on rabbits (<see cref="Critter"/>: extra rabbits at dawn, extra coins, archers never miss with
+    /// 猎兔陷阱); deer only get coin bonuses from fusion/king cards (the dawn deer count belongs to the future H3 bonds).
+    /// </summary>
     internal static class HuntEffects
     {
         private const int MaxDeer = 24;
+        public const int MaxRabbits = 30;
+        private const int DoublingCap = 10;
 
-        public static bool IsWildlife(GameObject go) => go.GetComponent<Deer>() != null || go.GetComponent<Boar>() != null;
+        public static bool IsRabbit(GameObject go) => go.GetComponent<Critter>() != null;
 
-        public static void OnDawn(RogueStats stats) => SpawnDeer(stats, false);
+        public static bool IsWildlife(GameObject go) => go.GetComponent<Deer>() != null || go.GetComponent<Boar>() != null || IsRabbit(go);
+
+        public static void OnDawn(RogueStats stats)
+        {
+            try { SpawnRabbits(stats, false); }
+            catch (Exception ex) { RogueLog.Error("SpawnRabbits: " + ex); }
+            SpawnDeer(stats, false);
+        }
+
+        // ───────────── Rabbits ─────────────
+
+        private static bool IsWinter()
+        {
+            try { return GameAccess.Mgr?.world != null && GameAccess.Mgr.world.IsWinter; }
+            catch { return false; }
+        }
+
+        private static List<Critter> AliveRabbits() =>
+            GameAccess.FindAll<Critter>().Where(c => c != null && (c._damageable == null || !c._damageable.isDead)).ToList();
+
+        /// <summary>Clones living rabbits; with none on the map, spawns from the critter prefab near a beggar camp. Skipped in winter.</summary>
+        public static int SpawnRabbits(RogueStats stats, bool debug)
+        {
+            var perDawn = stats.RabbitsPerDawn;
+            if (!debug && perDawn <= 0 && !stats.RabbitDoubling)
+                return 0;
+            if (IsWinter())
+            {
+                RogueLog.Info("Rabbits skipped (winter)");
+                if (debug)
+                    RunManager.Push("调试：冬天不生成兔子", Color.cyan);
+                return 0;
+            }
+
+            var alive = AliveRabbits();
+            var want = debug ? Math.Max(2, perDawn) : perDawn;
+            if (stats.RabbitDoubling)
+                want = Math.Max(want, Math.Min(DoublingCap, alive.Count));
+            want = Math.Min(want, MaxRabbits - alive.Count);
+            if (want <= 0)
+                return 0;
+
+            var spawned = 0;
+            if (alive.Count > 0)
+            {
+                for (var i = 0; i < want; i++)
+                {
+                    var source = alive[UnityEngine.Random.Range(0, alive.Count)];
+                    try
+                    {
+                        var t = source.transform;
+                        var pos = t.position + new Vector3(UnityEngine.Random.Range(-3f, 3f), 0f, 0f);
+                        UnityEngine.Object.Instantiate(source.gameObject, pos, t.rotation, t.parent);
+                        spawned++;
+                    }
+                    catch (Exception ex)
+                    {
+                        RogueLog.Warn("Clone rabbit failed: " + ex.Message);
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                spawned = SpawnFromPrefab(want);
+            }
+
+            if (spawned > 0)
+            {
+                RunManager.Push($"兔群繁衍：{spawned} 只兔子出现在草地上", RunManager.SchoolColor(School.Hunt));
+                RogueLog.Info($"Rabbits spawned +{spawned} (total {alive.Count + spawned})");
+            }
+            else if (debug)
+            {
+                RunManager.Push("调试：没有活兔子，也找不到兔子预制体/流民营地", Color.cyan);
+            }
+            return spawned;
+        }
+
+        private static GameObject FindCritterPrefab()
+        {
+            try
+            {
+                foreach (var pc in GameAccess.FindAll<PopulationController>(true))
+                    if (pc != null && pc.prefab != null && pc.prefab.GetComponent<Critter>() != null)
+                        return pc.prefab;
+            }
+            catch (Exception ex) { RogueLog.Debug("PopulationController prefab: " + ex.Message); }
+            try
+            {
+                foreach (var c in Resources.FindObjectsOfTypeAll<Critter>())
+                    if (c != null && !c.gameObject.scene.IsValid())
+                        return c.gameObject;
+            }
+            catch (Exception ex) { RogueLog.Debug("FindObjectsOfTypeAll<Critter>: " + ex.Message); }
+            return null;
+        }
+
+        /// <summary>No rabbit alive: instantiate the critter prefab on the grass around the beggar camps.</summary>
+        private static int SpawnFromPrefab(int want)
+        {
+            var prefab = FindCritterPrefab();
+            if (prefab == null)
+            {
+                RogueLog.Warn("Rabbit spawn: no critter prefab found");
+                return 0;
+            }
+            var camps = GameAccess.FindAll<BeggarCamp>().Where(c => c != null).ToList();
+            if (camps.Count == 0)
+            {
+                RogueLog.Warn("Rabbit spawn: no beggar camp to spawn near");
+                return 0;
+            }
+            var parent = GameAccess.GameLayer();
+            var spawned = 0;
+            for (var i = 0; i < want; i++)
+            {
+                try
+                {
+                    var camp = camps[UnityEngine.Random.Range(0, camps.Count)];
+                    var cp = camp.transform.position;
+                    var pos = new Vector3(cp.x + UnityEngine.Random.Range(-6f, 6f), cp.y, cp.z);
+                    UnityEngine.Object.Instantiate(prefab, pos, Quaternion.identity, parent);
+                    spawned++;
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Warn("Spawn rabbit from prefab failed: " + ex.Message);
+                    break;
+                }
+            }
+            if (spawned > 0)
+                RogueLog.Info($"Rabbits spawned from prefab {prefab.name} near beggar camps: {spawned}");
+            return spawned;
+        }
+
+        // ───────────── Deer (count bonuses come with the H3 bonds) ─────────────
 
         /// <summary>Clones living deer next to themselves; vanilla has no public deer spawner to call.</summary>
         public static int SpawnDeer(RogueStats stats, bool debug)
@@ -28,8 +171,6 @@ namespace KingdomRogue.Systems
             }
 
             var want = debug ? Math.Max(1, stats.DeerPerDawn) : stats.DeerPerDawn;
-            if (stats.DeerDoubling)
-                want = Math.Max(want, Math.Min(6, alive.Count));
             want = Math.Min(want, MaxDeer - alive.Count);
             if (want <= 0)
                 return 0;
@@ -59,13 +200,21 @@ namespace KingdomRogue.Systems
             return spawned;
         }
 
+        // ───────────── Kill rewards ─────────────
+
         public static void OnWildlifeKilled(Damageable victim, RunState run, RogueStats stats)
         {
-            var pos = victim.transform.position;
-            if (stats.BoarKillCoins > 0 && victim.GetComponent<Boar>() != null)
+            // Vanilla drops exactly one coin per rabbit; the bonus is dropped on top ((1 + bonus) x mult in total).
+            if (IsRabbit(victim.gameObject))
             {
-                GameAccess.DropCoin(pos, stats.BoarKillCoins);
-                RunManager.Push($"猎王：猎杀野猪，额外 {stats.BoarKillCoins} 枚金币", RunManager.SchoolColor(School.Hunt));
+                // Crown level 12+ cuts every prey drop by 1 (min 1): the vanilla coin is never cut away, only the bonus pile shrinks.
+                var total = DifficultyManager.CutDrop(Mathf.RoundToInt((1 + stats.RabbitCoinBonus) * stats.RabbitCoinMult));
+                var extra = total - 1;
+                if (extra > 0)
+                {
+                    GameAccess.DropCoin(victim.transform.position, extra);
+                    RogueLog.Info($"Rabbit killed: +{extra} coins (total {total})");
+                }
             }
 
             if (stats.GemShardChance > 0f && UnityEngine.Random.value < stats.GemShardChance)
@@ -83,6 +232,76 @@ namespace KingdomRogue.Systems
                     RunManager.Push($"宝石碎片 {run.GemShards}/{stats.GemShardsPerGem}", RunManager.SchoolColor(School.Hunt));
                 }
                 RunManager.MarkDirty();
+            }
+        }
+
+        // ───────────── 猎兔陷阱: archers never miss rabbits ─────────────
+
+        private sealed class PendingHit
+        {
+            public Damageable Target;
+            public GameObject Source;
+            public float At;
+        }
+
+        private static readonly List<PendingHit> Pending = new();
+        private const float HitDelay = 0.25f;
+
+        public static void Patch(Harmony harmony)
+        {
+            var m = AccessTools.Method(typeof(Archer), nameof(Archer.FireArrow), new[] { typeof(int), typeof(bool) });
+            if (m == null)
+            {
+                RogueLog.Warn("Archer.FireArrow not found — 猎兔陷阱 disabled");
+                return;
+            }
+            harmony.Patch(m, postfix: new HarmonyMethod(typeof(HuntEffects), nameof(FireArrow_Postfix)));
+        }
+
+        private static void FireArrow_Postfix(Archer __instance)
+        {
+            try
+            {
+                if (!RunManager.HasRun || !RunManager.Stats.RabbitSnare || __instance == null)
+                    return;
+                var target = __instance._shootingTarget;
+                if (target == null || !IsRabbit(target))
+                    return;
+                var d = target.GetComponent<Damageable>();
+                if (d == null || d.isDead)
+                    return;
+                // The arrow still flies for the visuals; the hit lands shortly after (see Tick).
+                Pending.Add(new PendingHit { Target = d, Source = __instance.gameObject, At = Time.time + HitDelay });
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("FireArrow_Postfix: " + ex.Message);
+            }
+        }
+
+        public static void Tick()
+        {
+            if (Pending.Count == 0)
+                return;
+            var now = Time.time;
+            for (var i = Pending.Count - 1; i >= 0; i--)
+            {
+                var p = Pending[i];
+                if (p.At > now)
+                    continue;
+                Pending.RemoveAt(i);
+                try
+                {
+                    if (p.Target != null && !p.Target.isDead)
+                    {
+                        RogueLog.Debug("Snare: forced arrow hit on rabbit");
+                        p.Target.ReceiveDamage(1, p.Source, DamageSource.Arrow);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Debug("Snare hit failed: " + ex.Message);
+                }
             }
         }
     }

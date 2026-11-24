@@ -43,11 +43,25 @@ namespace KingdomRogue.Systems
 
         public static void OnDawn(RunState run, RogueStats stats)
         {
-            if (stats.InterestPct > 0f)
+            // 诅咒「漏底钱袋」: lose a share of the purse before any dawn income.
+            if (stats.DawnPurseLossPct > 0f)
             {
                 foreach (var player in GameAccess.ActivePlayers())
                 {
                     var coins = player.wallet?.Coins ?? 0;
+                    var loss = Mathf.FloorToInt(coins * Mathf.Min(0.9f, stats.DawnPurseLossPct));
+                    if (loss <= 0)
+                        continue;
+                    var paid = GameAccess.TakeCoins(player, loss);
+                    RunManager.Push($"漏底钱袋：流失 {paid} 金币", RunManager.SchoolColor(School.Blood));
+                }
+            }
+
+            if (stats.InterestPct > 0f)
+            {
+                foreach (var player in GameAccess.ActivePlayers())
+                {
+                    var coins = SynergyEffects.InterestBase(player); // main purse (+ spare purse at level III+)
                     var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
                     if (interest <= 0)
                         continue;

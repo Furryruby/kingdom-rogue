@@ -22,6 +22,7 @@ namespace KingdomRogue.Systems
 
         private static readonly List<Zone> Zones = new();
         private static readonly HashSet<IntPtr> UndyingUsed = new();
+        private static readonly HashSet<IntPtr> KnightUndyingUsed = new();
         private static readonly List<float> WallXs = new();
         public static int WallCount => WallXs.Count;
         private static float _nextWallScan;
@@ -157,9 +158,22 @@ namespace KingdomRogue.Systems
             return true;
         }
 
+        /// <summary>王者之剑: a knight about to fall is restored to full health once per night (per knight).</summary>
+        public static bool TryUndyingKnight(Damageable d, int incoming)
+        {
+            if (d == null || d.hitPoints - incoming > 0 || !KnightUndyingUsed.Add(d.Pointer))
+                return false;
+            var full = Math.Max(1, d.initialHitPoints);
+            d.hitPoints = full;
+            RunManager.Push("王者之剑：骑士重新站了起来！", RunManager.SchoolColor(School.Knight));
+            RogueLog.Info($"Undying knight {d.name} restored to {full}");
+            return true;
+        }
+
         public static void OnNightfall()
         {
             UndyingUsed.Clear();
+            KnightUndyingUsed.Clear();
             _loneKingUsed = false;
         }
 

@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using KingdomRogue.Core;
+using KingdomRogue.Data;
 using KingdomRogue.Run;
 using UnityEngine;
 
@@ -68,13 +69,25 @@ namespace KingdomRogue.Systems
                     var mult = 1f;
                     if (RunManager.HasRun)
                     {
-                        mult = OutgoingMultiplier(__1, __2);
+                        mult = OutgoingMultiplier(__1, __2, victim) * DifficultyManager.TerrainBonus;
                         if (arrow && HuntEffects.IsWildlife(victim))
                             mult *= RunManager.Stats.WildlifeDamageMult;
+                        // 难度管理器: enemies have no editable health, so "more health" = the damage they take is divided (portals use DifficultyData instead).
+                        if (victim.GetComponent<Enemy>() != null && !IsPortal(victim) && !HuntEffects.IsWildlife(victim))
+                        {
+                            var hp = DifficultyManager.EnemyHealthMult;
+                            if (hp > 0.01f && !Mathf.Approximately(hp, 1f))
+                                mult /= hp;
+                        }
                         __0 = Scale(__0, mult);
                         var s = RunManager.Stats;
-                        if (arrow && s.FireArrowChance > 0f && UnityEngine.Random.value < s.FireArrowChance)
+                        // Fire arrows are rolled once per shot in SynergyEffects (vanilla fire-arrow asset: visuals + burning). Only archers
+                        // without such an asset (vanilla Norse archers) keep the old damage-only extra point, rolled here at hit time.
+                        if (arrow && s.FireArrowChance > 0f && SynergyEffects.LacksFireArrow(__1) && UnityEngine.Random.value < Mathf.Clamp01(s.FireArrowChance))
                             __0 += Scale(1, s.FireDamageMult);
+                        // 烈焰弹 (siege bond II): a catapult hit ignites the enemies around the impact.
+                        if (s.FlameShot && (__2 & DamageSource.BoulderFriendly) != 0 && MapUnits.Has(UnitKind.Catapult))
+                            SynergyEffects.CatapultFlame(victim, __1);
                     }
                     if (arrow)
                         __0 = Scale(__0, testMult);
@@ -101,7 +114,7 @@ namespace KingdomRogue.Systems
                 }
 
                 var raw = __0;
-                __0 = Scale(__0, IncomingMultiplier(victim, wall));
+                __0 = Scale(__0, IncomingMultiplier(victim, wall) * DifficultyManager.EnemyDamageMult);
                 if (wall != null)
                 {
                     if (Plugin.LogDamage.Value)
@@ -111,6 +124,24 @@ namespace KingdomRogue.Systems
                         Thorns(__1, victim);
                     if (s.WallUndying && __0 > 0 && KingdomEffects.TryUndying(wall, __instance, __0))
                         return false;
+                }
+                else
+                {
+                    var knight = victim.GetComponent<Knight>();
+                    if (knight != null)
+                    {
+                        var s = RunManager.Stats;
+                        // 反伤: any melee hit that was not cancelled by protection reflects, even if the hit itself rounds down to 0.
+                        if (s.KnightThorns > 0 && IsMeleeHit(__2))
+                            KnightThornsHit(__1, victim);
+                        if (s.KnightUndying && __0 > 0 && KingdomEffects.TryUndyingKnight(__instance, __0))
+                            return false;
+                    }
+                    else if (RunManager.Stats.SquadShare && RunManager.Stats.KnightThorns > 0 && IsMeleeHit(__2) && EliteUnits.IsSquadSpecial(victim))
+                    {
+                        // 百战之师: the squad specials share half of the knight's thorns.
+                        KnightThornsHit(__1, victim, half: true);
+                    }
                 }
                 return __0 > 0;
             }
@@ -162,7 +193,7 @@ namespace KingdomRogue.Systems
                 var chance = 0f;
                 if ((__2 & DamageSource.Arrow) != 0)
                     chance += s.ArrowKillCoinChance;
-                if ((__2 & DamageSource.Knight) != 0)
+                if (_thornsKnight)
                     chance += s.KnightKillCoinChance;
                 if (!wildlife && RunManager.IsNight)
                     chance += s.NightKillCoinChance;
@@ -248,6 +279,57 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"Crown sacrifice hit {hit} enemies");
         }
 
+        private static bool IsMeleeHit(DamageSource source) =>
+            (source & (DamageSource.GreedProjectile | DamageSource.BoulderEnemy)) == 0;
+
+        // True only while a knight-thorns hit is being delivered, so its kill is credited to the thorns coin chance.
+        private static bool _thornsKnight;
+
+        /// <summary>Reflected damage = thorns points x thorns multiplier, rounded, at least 1.</summary>
+        public static int KnightThornsDamage(Data.RogueStats s) =>
+            s.KnightThorns <= 0 ? 0 : Math.Max(1, (int)Math.Round(s.KnightThorns * s.KnightThornsMult, MidpointRounding.AwayFromZero));
+
+        private static void KnightThornsHit(GameObject damager, GameObject knight, bool half = false)
+        {
+            var d = damager != null ? damager.GetComponent<Damageable>() : null;
+            if (d == null || d.isDead)
+                return;
+            var dmg = KnightThornsDamage(RunManager.Stats);
+            if (half && dmg > 0)
+                dmg = Math.Max(1, (int)Math.Round(dmg / 2.0, MidpointRounding.AwayFromZero));
+            if (dmg <= 0)
+                return;
+            _thornsKnight = true;
+            try { d.ReceiveDamage(dmg, knight, DamageSource.Trap); }
+            finally { _thornsKnight = false; }
+            if (Plugin.LogDamage.Value)
+                RogueLog.Info($"[dmg] knight thorns {dmg} -> {damager.name} hp={d.hitPoints} dead={d.isDead}");
+        }
+
+        private static readonly System.Collections.Generic.List<float> KnightXs = new();
+        private static float _knightScanAt = -1f;
+
+        /// <summary>True when a living knight stands within <paramref name="range"/> of <paramref name="x"/> (positions cached for 0.5s).</summary>
+        private static bool KnightNear(float x, float range)
+        {
+            var now = Time.realtimeSinceStartup;
+            if (now >= _knightScanAt)
+            {
+                _knightScanAt = now + 0.5f;
+                KnightXs.Clear();
+                foreach (var k in GameAccess.FindAll<Knight>())
+                {
+                    var dmg = k != null ? k._damageable : null;
+                    if (k != null && (dmg == null || !dmg.isDead))
+                        KnightXs.Add(k.transform.position.x);
+                }
+            }
+            foreach (var kx in KnightXs)
+                if (Mathf.Abs(kx - x) <= range)
+                    return true;
+            return false;
+        }
+
         private static void Thorns(GameObject damager, GameObject wall)
         {
             var d = damager != null ? damager.GetComponent<Damageable>() : null;
@@ -260,7 +342,7 @@ namespace KingdomRogue.Systems
 
         private static float _lastKingDist = -1f;
 
-        private static float OutgoingMultiplier(GameObject damager, DamageSource source)
+        private static float OutgoingMultiplier(GameObject damager, DamageSource source, GameObject victim)
         {
             var s = RunManager.Stats;
             var run = RunManager.Run;
@@ -285,6 +367,32 @@ namespace KingdomRogue.Systems
             _lastKingDist = origin != null && player != null ? Mathf.Abs(origin.transform.position.x - player.transform.position.x) : -1f;
             var nearKing = _lastKingDist >= 0f && _lastKingDist <= 8f;
 
+            // Map-bound unit cards: no DamageSource exists for these units, so look at who is attacking (stars/arrows resolve to their shooter).
+            if (origin != null)
+            {
+                if (s.NinjaDamageMult != 1f && origin.GetComponentInParent<Ninja>() != null)
+                    mult *= s.NinjaDamageMult;
+                if (s.BerserkerDamageMult != 1f && origin.GetComponentInParent<Berserker>() != null)
+                    mult *= s.BerserkerDamageMult;
+                if (s.GhostDamageMult != 1f && origin.GetComponentInParent<HelsGhost>() != null)
+                    mult *= s.GhostDamageMult;
+            }
+
+            // 熟练工兵 / 烈焰弹 (siege bond): the engineering units that exist on this map hit harder.
+            if (s.EngineerBonus > 0f)
+            {
+                var eng = 1f + s.EngineerBonus;
+                if ((source & DamageSource.BoulderFriendly) != 0 && MapUnits.Has(UnitKind.Catapult))
+                    mult *= eng;
+                if ((source & DamageSource.Bolt) != 0 && MapUnits.Has(UnitKind.Ballista))
+                    mult *= eng;
+                if ((source & DamageSource.Pike) != 0 && MapUnits.Has(UnitKind.Pikeman))
+                    mult *= eng;
+                if (origin != null && (origin.GetComponentInParent<Ninja>() != null || origin.GetComponentInParent<Berserker>() != null
+                                       || origin.GetComponentInParent<HelsGhost>() != null))
+                    mult *= eng;
+            }
+
             if ((source & DamageSource.Arrow) != 0)
             {
                 mult *= s.ArrowDamageMult;
@@ -292,11 +400,14 @@ namespace KingdomRogue.Systems
                     mult *= s.MarksmanDamageMult;
                 if (run != null && run.SacrificeActive)
                     mult *= 1.6f;
-                if (s.KnightArcherDamageMult > 1f)
+                var squadArcher = s.KnightArcherDamageMult > 1f || s.SquadArcherPortalMult > 1f;
+                var archer = squadArcher && attacker != null ? attacker.GetComponent<Archer>() : null;
+                if (archer != null && archer.HasKnight())
                 {
-                    var archer = attacker != null ? attacker.GetComponent<Archer>() : null;
-                    if (archer != null && archer.HasKnight())
-                        mult *= s.KnightArcherDamageMult;
+                    mult *= s.KnightArcherDamageMult;
+                    // 攻城盾卫: archers following a knight hit portals harder.
+                    if (s.SquadArcherPortalMult > 1f && victim != null && IsPortal(victim))
+                        mult *= s.SquadArcherPortalMult;
                 }
                 var crit = s.CritChance + (s.PerfectAim && s.BlessArcher ? 0.15f : 0f);
                 if (crit > 0f && UnityEngine.Random.value < crit)
@@ -305,8 +416,6 @@ namespace KingdomRogue.Systems
             if ((source & DamageSource.Knight) != 0)
             {
                 mult *= s.KnightDamageMult;
-                if (elite == EliteKind.Paladin)
-                    mult *= s.PaladinDamageMult;
             }
             if ((source & (DamageSource.Bolt | DamageSource.Pike)) != 0)
                 mult *= s.SiegeDamageMult * (1f + s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3));
@@ -340,21 +449,42 @@ namespace KingdomRogue.Systems
             {
                 var farmBonus = Mathf.Min(0.3f, s.WallDamagePerFarmland * StatApplier.FarmlandCount);
                 var night = RunManager.IsNight ? s.WallDamageTakenNightMult : 1f;
-                return common * s.WallDamageTakenMult * (1f - farmBonus) * night;
+                var shield = s.KnightShieldWallPct > 0f && KnightNear(wall.transform.position.x, 5f) ? 1f - s.KnightShieldWallPct : 1f;
+                return common * s.WallDamageTakenMult * (1f - farmBonus) * night * shield;
             }
 
-            var mult = common * s.UnitDamageTakenMult;
+            // 'common' (contract/night/greed increases) is applied exactly once, in the return below — never fold it into 'mult'.
+            var mult = s.UnitDamageTakenMult;
             if (victim.GetComponent<Farmer>() != null || victim.GetComponent<Worker>() != null || victim.GetComponent<Peasant>() != null)
                 mult *= s.CivilianDamageTakenMult;
-            if (victim.GetComponent<Knight>() != null)
-                mult *= s.KnightDamageTakenMult;
+            var knight = victim.GetComponent<Knight>();
+            if (knight != null)
+                mult *= s.KnightTakenMult;
+            else if (s.SquadShare && EliteUnits.IsSquadSpecial(victim))
+                mult *= 1f - (1f - s.KnightTakenMult) * 0.5f; // 百战之师: half of the knight's damage reduction
+            if (s.NinjaTakenMult != 1f && victim.GetComponentInParent<Ninja>() != null)
+                mult *= s.NinjaTakenMult;
 
             var elite = EliteUnits.KindOf(victim);
             if (elite == EliteKind.Paladin)
                 mult *= s.PaladinDamageTakenMult;
             if (StructureManager.InBannerAura(victim.transform.position.x))
                 mult *= elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.56f : 0.75f;
-            return mult;
+            if (knight != null)
+            {
+                // 攻城盾卫: knights charging a portal (the expedition squad) take less damage.
+                if (s.SquadKnightTakenMult < 1f && IsCharging(knight))
+                    mult *= s.SquadKnightTakenMult;
+                // All reductions multiply, but never below x0.2 (contract/night increases apply on top).
+                mult = Mathf.Max(0.2f, mult);
+            }
+            return common * mult;
+        }
+
+        private static bool IsCharging(Knight k)
+        {
+            try { return k.isCharging; }
+            catch { return false; }
         }
 
         /// <summary>Multiplies integer damage, rounding the fractional part stochastically.</summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -7,25 +8,46 @@ namespace KingdomRogue.Data
     /// a king needs two cards of its school, and a run holds at most <see cref="UpgradeCatalog.MaxKingCards"/> kings.</summary>
     internal static class CardRules
     {
+        /// <summary>Kings a run may hold: the base cap plus 王冠扩容 (legacy) and 王冠威仪 (crown bond, 6 points), minus 1 from crown level 17 (never below 1).</summary>
+        public static int KingCap => Math.Max(1, UpgradeCatalog.MaxKingCards + Run.LegacyShop.KingCapBonus
+                                                 + Systems.SynergyEffects.KingCapBonus(Run.RunManager.Run?.Picks)
+                                                 - Run.DifficultyManager.KingCapCut);
+
         private static IEnumerable<UpgradeDef> Owned(IReadOnlyDictionary<string, int> picks) =>
-            picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null && !d.IsContract);
+            picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null && !d.IsContract && !d.IsCurse);
 
         public static int SchoolCards(IReadOnlyDictionary<string, int> picks, School s) =>
             Owned(picks).Count(d => d.HasSchool(s));
 
         public static int KingCards(IReadOnlyDictionary<string, int> picks) => Owned(picks).Count(d => d.IsKing);
 
+        /// <summary>A card whose required card is no longer owned (e.g. taken by 背叛之约) stays in the run but has no effect.</summary>
+        public static bool IsDormant(UpgradeDef def, IReadOnlyDictionary<string, int> picks) =>
+            def != null && def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r <= 0);
+
+        /// <summary>A held card whose units do not exist on this island: kept, still counted for school points, but has nothing to act on (F6 shows 本岛无效).</summary>
+        public static bool IsMapInvalid(UpgradeDef def) => MapUnits.Blocks(def);
+
         public static bool IsAvailable(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
         {
             var have = picks.TryGetValue(def.Id, out var n) ? n : 0;
             if (have >= def.MaxStacks)
                 return false;
+            if (MapUnits.Blocks(def))
+            {
+                MapUnits.LogFiltered(def);
+                return false;
+            }
             if (def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r == 0))
+                return false;
+            // 赫尔墨斯钱袋 = purse level +1: pointless once the purse is already level IV.
+            if (def.Id == Systems.SynergyEffects.HermesCardId && Systems.SynergyEffects.PurseLevelOf(picks) >= 4)
                 return false;
 
             switch (def.Tier)
             {
                 case Tier.Contract:
+                case Tier.Curse:
                     return false;
                 case Tier.Advanced:
                     return Owned(picks).Any(d => d.School == def.School && d.Tier == Tier.Basic);
@@ -33,7 +55,7 @@ namespace KingdomRogue.Data
                     return SchoolCards(picks, def.School) > 0 && SchoolCards(picks, def.School2.Value) > 0;
                 case Tier.King:
                 case Tier.KingAdvanced:
-                    return KingCards(picks) < UpgradeCatalog.MaxKingCards &&
+                    return KingCards(picks) < KingCap &&
                            Owned(picks).Count(d => d.HasSchool(def.School) && !d.IsKing) >= 2;
                 default:
                     return true;
