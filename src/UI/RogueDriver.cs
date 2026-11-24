@@ -37,6 +37,9 @@ namespace KingdomRogue.UI
                 if (GameAccess.InMenu && Input.GetKeyDown(KeyCode.F4))
                     ToggleMod();
 
+                // 手柄：读取一次本帧输入（无手柄时几乎零开销）；菜单里长按 View 也能切换总开关。
+                GamepadInput.Tick();
+
                 if (!Plugin.ModEnabled.Value)
                 {
                     ContractPause.Sync(false);
@@ -68,9 +71,17 @@ namespace KingdomRogue.UI
             }
         }
 
-        private void OnDestroy() => ContractPause.ForceRelease();
+        private void OnDestroy()
+        {
+            ContractPause.ForceRelease();
+            GamepadInput.ForceRelease();
+        }
 
-        private void OnApplicationQuit() => ContractPause.ForceRelease();
+        private void OnApplicationQuit()
+        {
+            ContractPause.ForceRelease();
+            GamepadInput.ForceRelease();
+        }
 
         private void LateUpdate()
         {
@@ -187,6 +198,8 @@ namespace KingdomRogue.UI
             if (RunManager.LegacyPanelOpen)
             {
                 LegacyPanel.HandleKeys();
+                if (GamepadInput.Active)
+                    LegacyPanel.HandlePad();
                 if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F11) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
                     && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
                     RunManager.DumpLegacy();
@@ -196,7 +209,14 @@ namespace KingdomRogue.UI
             // The crown selection owns the keyboard while it is open (the game is paused).
             CrownPanel.HandleKeys();
             if (RunManager.CrownPanelOpen)
+            {
+                if (GamepadInput.Active)
+                    CrownPanel.HandlePad();
                 return;
+            }
+
+            if (GamepadInput.Active)
+                HandlePadMain();
 
             if (GameAccess.IsPlaying && !RunManager.ContractOpen && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
                 && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift) && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
@@ -303,6 +323,93 @@ namespace KingdomRogue.UI
                     StructureManager.ResetForRunEnd();
                     RunManager.ResetRunManually();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Gamepad actions for the draft / contract / details / backpack while mod mode is on (see <see cref="GamepadInput"/>).
+        /// Legacy shop and crown panels are handled by their own HandlePad.
+        /// </summary>
+        private void HandlePadMain()
+        {
+            var contract = RunManager.ContractOpen;
+            if (contract || GamepadInput.WantExpand)
+                _draftCollapsed = false;
+            var offerShown = RunManager.OfferOpen && !_draftCollapsed;
+            var n = offerShown ? Math.Min(RunManager.Run.CurrentOffer.Count, RunManager.MaxOfferSize) : 0;
+            GamepadInput.UiOfferShown = offerShown;
+            GamepadInput.UiDetails = _showDetails;
+            GamepadInput.UiBondPage = _bondPage;
+            GamepadInput.CardFocus = n > 0 ? Mathf.Clamp(GamepadInput.CardFocus, 0, n - 1) : 0;
+
+            if (GamepadInput.Details)
+            {
+                _showDetails = !_showDetails;
+                _detailsLine = 0;
+                GamepadInput.UiDetails = _showDetails;
+            }
+            if (_showDetails)
+            {
+                // The details panel owns the pad: ↑/↓ scroll, LB/RB flip between "本局强化" and "流派羁绊" (the keyboard's Tab), B closes it.
+                if (GamepadInput.Prev || GamepadInput.Next)
+                {
+                    _bondPage = !_bondPage;
+                    _detailsLine = 0;
+                }
+                if (GamepadInput.Up)
+                    _detailsLine = Math.Max(0, _detailsLine - 5);
+                if (GamepadInput.Down)
+                    _detailsLine += 5;
+                if (GamepadInput.Back)
+                    _showDetails = false;
+                return;
+            }
+
+            if (n > 0)
+            {
+                if (GamepadInput.Left)
+                    GamepadInput.CardFocus = Math.Max(0, GamepadInput.CardFocus - 1);
+                if (GamepadInput.Right)
+                    GamepadInput.CardFocus = Math.Min(n - 1, GamepadInput.CardFocus + 1);
+                if (GamepadInput.Confirm)
+                {
+                    var index = GamepadInput.CardFocus;
+                    GamepadInput.ResetFocus();
+                    GamepadInput.Pulse();
+                    RunManager.Pick(index);
+                    StatApplier.ForceNextTick();
+                    return;
+                }
+                if (GamepadInput.Reroll && !contract)
+                {
+                    RunManager.Reroll();
+                    GamepadInput.ResetFocus();
+                }
+                if (GamepadInput.Back && !contract)
+                {
+                    // B = F7 (collapse the draft) and leave mod mode; View re-opens a collapsed draft.
+                    _draftCollapsed = true;
+                    GamepadInput.ExitManual();
+                    return;
+                }
+            }
+
+            if (!contract && StructureManager.BackpackTotal > 0)
+            {
+                if (GamepadInput.Up || GamepadInput.Prev || (n == 0 && GamepadInput.Left))
+                    StructureManager.CycleBackpack(-1);
+                if (GamepadInput.Down || GamepadInput.Next || (n == 0 && GamepadInput.Right))
+                    StructureManager.CycleBackpack(1);
+                if (GamepadInput.Place || (n == 0 && GamepadInput.Confirm))
+                    StructureManager.TryPlaceFromBackpack();
+            }
+
+            if (n == 0)
+            {
+                if (GamepadInput.Reroll && RunManager.LastResult != null)
+                    RunManager.LastResult = null;
+                if (GamepadInput.Back)
+                    GamepadInput.ExitManual();
             }
         }
 
@@ -505,6 +612,21 @@ namespace KingdomRogue.UI
 
         private void OnGUI()
         {
+            OnGuiMain();
+            try
+            {
+                if (GamepadInput.Active)
+                    GamepadInput.DrawOverlay();
+            }
+            catch (Exception ex)
+            {
+                if (ReportedGuiErrors.Add("pad:" + ex.Message))
+                    RogueLog.Warn("OnGUI(pad): " + ex);
+            }
+        }
+
+        private void OnGuiMain()
+        {
             try
             {
                 // 开始菜单（及暂停菜单）上的 mod 总开关：无论开关状态都要画出来，否则关掉后就没法再打开。
@@ -557,7 +679,8 @@ namespace KingdomRogue.UI
         private void DrawModSwitch()
         {
             var on = Plugin.ModEnabled.Value;
-            var rect = new Rect(Px(24), Px(20), Px(400), Px(66));
+            var padHint = GamepadInput.Connected;
+            var rect = new Rect(Px(24), Px(20), Px(400), Px(padHint ? 92 : 66));
             var ev = Event.current;
             var hover = ev != null && Contains(rect, ev.mousePosition);
 
@@ -574,6 +697,13 @@ namespace KingdomRogue.UI
                 : "点击或按 F4 开启（关闭期间不会改动游戏）";
             GUI.Label(new Rect(rect.x + Px(18), rect.y + Px(36), rect.width - Px(24), Px(24)),
                 $"<color=#BDBDBD>{hint}</color>", _small);
+            if (padHint)
+            {
+                var hold = GamepadInput.MenuHold;
+                var padText = hold > 0f ? $"手柄：继续按住 {GamepadInput.ModeLabel}……{(int)(hold * 100)}%" : $"手柄：按住 {GamepadInput.ModeLabel} 约 1 秒切换";
+                GUI.Label(new Rect(rect.x + Px(18), rect.y + Px(62), rect.width - Px(24), Px(24)),
+                    $"<color=#BDBDBD>{padText}</color>", _small);
+            }
 
             if (hover && ev.type == EventType.MouseDown && ev.button == 0)
             {
@@ -615,6 +745,7 @@ namespace KingdomRogue.UI
             if (!string.IsNullOrEmpty(purseHud))
                 sb.Append($"  <color=#FFE082>{purseHud}</color>");
             sb.Append("   <color=#9E9E9E>F6 详情</color>");
+            sb.Append(GamepadInput.HudHint());
 
             var rect = new Rect(Px(12), Px(10), Px(900), Px(26));
             GUI.color = new Color(0, 0, 0, 0.7f);
@@ -711,7 +842,10 @@ namespace KingdomRogue.UI
         {
             var ev = Event.current;
             var hover = ev != null && Contains(rect, ev.mousePosition);
-            Fill(rect, hover ? _fillCardHover : _fillCard);
+            var padFocus = GamepadInput.Active && GamepadInput.UiOfferShown && index == GamepadInput.CardFocus;
+            Fill(rect, hover || padFocus ? _fillCardHover : _fillCard);
+            if (padFocus)
+                GamepadInput.DrawFocusFrame(rect);
 
             var branchColor = RunManager.SchoolColor(def.School);
             GUI.color = branchColor;

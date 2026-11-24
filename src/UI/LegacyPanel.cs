@@ -49,6 +49,32 @@ namespace KingdomRogue.UI
                 RunManager.ConfirmLegacy();
         }
 
+        // ───────────── gamepad (only while GamepadInput.Active; the panel is paused and auto-enters mod mode) ─────────────
+
+        public static void HandlePad()
+        {
+            if (!RunManager.LegacyPanelOpen)
+                return;
+            var items = LegacyShop.Items;
+            if (GamepadInput.Up)
+                _sel = (_sel + items.Count - 1) % items.Count;
+            if (GamepadInput.Down)
+                _sel = (_sel + 1) % items.Count;
+            _sel = Mathf.Clamp(_sel, 0, items.Count - 1);
+            if (GamepadInput.Left || GamepadInput.Prev)
+                LegacyShop.CycleSchool(-1);
+            if (GamepadInput.Right || GamepadInput.Next)
+                LegacyShop.CycleSchool(1);
+            if (GamepadInput.Confirm)
+                LegacyShop.Buy(items[_sel]);
+            if (GamepadInput.Details)
+                LegacyShop.Refund(items[_sel]);
+            if (GamepadInput.Reroll)
+                LegacyShop.ResetAll();
+            if (GamepadInput.Start)
+                RunManager.ConfirmLegacy();
+        }
+
         // ───────────── shop panel ─────────────
 
         public static void Draw()
@@ -114,6 +140,8 @@ namespace KingdomRogue.UI
             Fill(rect, selected || Hover(rect) ? FillCardHover : FillCard);
             if (selected)
                 FillColor(new Rect(rect.x, rect.y, Px(5), rect.height), Gold);
+            if (selected && GamepadInput.Active)
+                GamepadInput.DrawFocusFrame(rect);
 
             var key = index < 9 ? (index + 1).ToString() : "0";
             var owned = lv > 0 ? "#FFD54F" : "#E0E0E0";
