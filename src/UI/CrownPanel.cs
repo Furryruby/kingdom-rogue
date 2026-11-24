@@ -1,0 +1,184 @@
+using System;
+using System.Linq;
+using System.Text;
+using KingdomRogue.Core;
+using KingdomRogue.Run;
+using UnityEngine;
+using static KingdomRogue.UI.UiKit;
+
+namespace KingdomRogue.UI
+{
+    /// <summary>
+    /// The crown level (王冠等级) selection panel: shown after the legacy shop closes and before the first draft, game paused.
+    /// ←/→ (or ↑/↓) change the level, 1-3 pick a blessing, Enter confirms; every control also works with the mouse.
+    /// Plain static class like <see cref="LegacyPanel"/>: <see cref="HandleKeys"/> from Update, <see cref="Draw"/> from OnGUI.
+    /// </summary>
+    internal static class CrownPanel
+    {
+        private static bool _init;
+        private static int _level;
+        private static int _blessing;
+
+        private static readonly Color Gold = new(1f, 0.85f, 0.3f);
+        private static readonly Color Green = new(0.35f, 0.8f, 0.45f);
+        private static readonly Color Grey = new(0.35f, 0.35f, 0.38f);
+
+        private const int MaxRuleRows = 9;
+
+        private static int Highest => Math.Max(0, RunManager.Meta?.HighestCrown ?? 0);
+
+        private static void EnsureInit()
+        {
+            if (_init)
+                return;
+            _init = true;
+            _level = Mathf.Clamp(RunManager.Meta?.SelectedCrown ?? 0, 0, Highest);
+            _blessing = 0;
+        }
+
+        public static void HandleKeys()
+        {
+            if (!DifficultyManager.CrownPanelOpen)
+            {
+                _init = false;
+                return;
+            }
+            EnsureInit();
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.DownArrow))
+                Change(-1);
+            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.UpArrow))
+                Change(1);
+            var offer = RunManager.Run.BlessingOffer;
+            for (var i = 0; i < offer.Count && i < 3; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+                    _blessing = i;
+            if (Input.GetKeyDown(RogueKeys.LegacyConfirm) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                Confirm();
+        }
+
+        private static void Change(int delta) => _level = Mathf.Clamp(_level + delta, 0, Math.Min(Highest, DifficultyRules.MaxLevel));
+
+        private static void Confirm()
+        {
+            var offer = RunManager.Run.BlessingOffer;
+            var id = offer.Count > 0 ? offer[Mathf.Clamp(_blessing, 0, offer.Count - 1)] : "";
+            DifficultyManager.ConfirmCrown(_level, id);
+            _init = false;
+        }
+
+        public static void Draw()
+        {
+            if (!DifficultyManager.CrownPanelOpen)
+                return;
+            EnsureInit();
+            var run = RunManager.Run;
+            var meta = RunManager.Meta;
+            var fx = DifficultyRules.For(_level);
+            var rules = DifficultyRules.UpTo(_level).Where(r => r.Level > 0).OrderByDescending(r => r.Level).ToList();
+            var shown = rules.Take(MaxRuleRows).ToList();
+
+            var w = Px(1180);
+            var x = (Screen.width - w) / 2f;
+            var y = Px(36);
+            var rowH = Px(30);
+            var penalties = DifficultyManager.PenaltiesFor(_level);
+            var h = Px(330) + Math.Max(1, shown.Count) * rowH + (rules.Count > shown.Count ? rowH : 0) + penalties.Count * rowH + Px(170);
+            Fill(new Rect(x, y, w, h), FillPanel);
+
+            GUI.Label(new Rect(x, y + Px(8), w, Px(36)), "<color=#FFD54F>王冠 · 选择本王朝的难度（游戏已暂停）</color>", UiKit.Title);
+
+            // level selector
+            var yy = y + Px(56);
+            var left = new Rect(x + Px(24), yy, Px(70), Px(46));
+            var right = new Rect(x + Px(24) + Px(420), yy, Px(70), Px(46));
+            DrawButton(left, "◀", new Color(0.4f, 0.45f, 0.6f), _level > 0);
+            DrawButton(right, "▶", new Color(0.4f, 0.45f, 0.6f), _level < Math.Min(Highest, DifficultyRules.MaxLevel));
+            GUI.Label(new Rect(x + Px(24) + Px(80), yy, Px(330), Px(46)), $"<color=#FFB74D>王冠 {_level}</color>" + (_level == 0 ? " <color=#9E9E9E>（原版非常困难）</color>" : ""), UiKit.Title);
+            if (Clicked(left))
+                Change(-1);
+            if (Clicked(right))
+                Change(1);
+
+            var info = new StringBuilder();
+            info.Append($"已解锁 0–{Highest} 级");
+            if (Highest < DifficultyRules.MaxLevel)
+                info.Append($"　<color=#9E9E9E>以当前最高等级通关一个王朝后解锁 {Highest + 1} 级</color>");
+            info.Append($"　传承点加成 <color=#FFD54F>×{(10 + _level) / 10f:0.0#}</color>");
+            GUI.Label(new Rect(x + Px(530), yy + Px(2), w - Px(550), Px(44)), info.ToString(), Body);
+
+            GUI.Label(new Rect(x + Px(24), yy + Px(54), w - Px(48), Px(28)), $"<color=#BDBDBD>{DifficultyManager.StepSummary(_level)}</color>", Small);
+
+            // rules
+            var ry = yy + Px(90);
+            GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), _level == 0 ? "<color=#E0E0E0>规则：无额外规则（与原版「非常困难」一致，仅有 mod 本身的玩法）</color>" : "<color=#E0E0E0>本级生效的规则（累计，最新在前）：</color>", Body);
+            ry += Px(30);
+            foreach (var r in shown)
+            {
+                GUI.Label(new Rect(x + Px(40), ry, w - Px(64), rowH), $"<color={(r.Kind == RuleKind.Minor ? "#BDBDBD" : r.Kind == RuleKind.Major ? "#FF9E40" : "#FF5252")}>{r.Level} 级 {r.Name}：{r.Text}</color>", Small);
+                ry += rowH;
+            }
+            if (rules.Count > shown.Count)
+            {
+                GUI.Label(new Rect(x + Px(40), ry, w - Px(64), rowH), $"<color=#757575>……另有 {rules.Count - shown.Count} 条较低等级的规则（局内 F6 详情可查看全部）</color>", Small);
+                ry += rowH;
+            }
+
+            // penalties
+            ry += Px(6);
+            if (penalties.Count > 0)
+            {
+                GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#FF6B6B>开局惩罚（随机，本局固定）：</color>", Body);
+                ry += Px(30);
+                foreach (var p in penalties)
+                {
+                    GUI.Label(new Rect(x + Px(40), ry, w - Px(64), rowH), $"<color=#FF8A80>{p.Name}：{p.Desc}</color>", Small);
+                    ry += rowH;
+                }
+            }
+            else
+            {
+                GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#7CE08A>本级没有开局惩罚（4 级起 1 项，14 级起 2 项）</color>", Body);
+                ry += Px(30);
+            }
+
+            // blessings
+            ry += Px(8);
+            GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#7CE08A>选择一个开局祝福：</color>", Body);
+            ry += Px(32);
+            var offer = run.BlessingOffer;
+            var cardW = (w - Px(48) - Px(24)) / 3f;
+            var cardH = Px(76);
+            for (var i = 0; i < offer.Count && i < 3; i++)
+            {
+                var b = DifficultyRules.Blessing(offer[i]);
+                if (b == null)
+                    continue;
+                var rect = new Rect(x + Px(24) + i * (cardW + Px(12)), ry, cardW, cardH);
+                var sel = i == _blessing;
+                Fill(rect, sel || Hover(rect) ? FillCardHover : FillCard);
+                if (sel)
+                    FillColor(new Rect(rect.x, rect.y, Px(5), rect.height), Gold);
+                GUI.Label(new Rect(rect.x + Px(14), rect.y + Px(4), rect.width - Px(20), Px(30)), $"<color={(sel ? "#FFD54F" : "#E0E0E0")}>[{i + 1}] {b.Name}</color>", CardName);
+                GUI.Label(new Rect(rect.x + Px(14), rect.y + Px(36), rect.width - Px(20), Px(36)), $"<color=#BDBDBD>{b.Desc}</color>", Small);
+                if (Clicked(rect))
+                    _blessing = i;
+            }
+            ry += cardH + Px(14);
+
+            var confirm = new Rect(x + w - Px(24) - Px(360), ry, Px(360), Px(44));
+            DrawButton(confirm, "确认并开始  Enter", Green, true);
+            GUI.Label(new Rect(x + Px(24), ry + Px(4), w - Px(430), Px(40)),
+                "<color=#9E9E9E>←/→ 选择等级　1-3 选择祝福　Enter 确认　也可以用鼠标点击　确认后本局等级不能更改</color>", Small);
+            if (Clicked(confirm))
+                Confirm();
+        }
+
+        private static void DrawButton(Rect rect, string text, Color color, bool enabled)
+        {
+            var hover = enabled && Hover(rect);
+            var c = enabled ? color : Grey;
+            FillColor(rect, new Color(c.r, c.g, c.b, hover ? 0.95f : 0.75f));
+            GUI.Label(rect, enabled ? $"<color=#FFFFFF>{text}</color>" : $"<color=#8A8A8A>{text}</color>", UiKit.Title);
+        }
+    }
+}
