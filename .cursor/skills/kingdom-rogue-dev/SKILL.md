@@ -7,6 +7,8 @@ description: 管理《王国：两位君主》肉鸽 mod（KingdomRogue）的开
 
 ## 开发规则
 
+0. **机器分工**：旧电脑（Windows，用户名 RUBY，游戏装在 `C:\Program Files (x86)\Steam\...`）**永远只做文档**：写需求、更新 `docs/`、推送 Git，不改代码、不编译、不启动或操控游戏。代码实现与游戏内测试只在另一台开发机进行。两边都先 `git pull` 再工作，改完立即推送到 `github`（[Furryruby/kingdom-rogue](https://github.com/Furryruby/kingdom-rogue)）。待实现需求见 `docs/需求_v2_游戏性改动.md`、`docs/难度管理器.md`、`docs/手柄支持.md`。
+
 1. **测试难度**：如果没有需要对怪物要进行测试就选和平难度（Peaceful），否则选择简单难度（Easy）。
 2. **跳过开场**：每次进入新存档时，先往左边跑一个屏幕左右（按住左方向键），跳过最开始的开始环节，再开始测试。
 3. **卡住三次就停**：如果在一个地方卡住三次以上，先暂停开发，去查找相关游戏内容和 mod 做法（游戏机制、攻略、interop API、其他 BepInEx mod 的实现），进行深度思考，再开始后续的改动。
