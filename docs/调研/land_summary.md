@@ -1,0 +1,73 @@
+## LandData (每季: 循环数 × [普通R/血月B/恢复C])
+- Anniversary_SeasonData (resources.assets:84703): y0.sp x1[R10B1C1] y0.su x1[R10B1C1] y0.au x1[R10B1C1] y0.wi x1[R10B1C1] y1.sp x1[R10B1C1] y1.su x1[R10B1C1] y1.au x1[R10B1C1] y1.wi x1[R10B1C1] y2.sp x1[R10B1C1] y2.su x1[R10B1C1] y2.au x1[R10B1C1] y2.wi x1[R10B1C1] y3.sp x1[R10B1C1] y3.su x1[R10B1C1] y3.au x1[R10B1C1] y3.wi x1[R10B1C1] y4.sp x1[R6B1C1,R6B1C1] y4.su x1[R6B1C1,R6B1C1] y4.au x1[R6B1C1,R6B1C1] y4.wi x1[R6B1C1,R6B1C1] y5.sp x1[R7B1C0,R7B1C0] y5.su x1[R7B1C0,R7B1C0] y5.au x1[R7B1C0,R7B1C0] y5.wi x1[R7B1C0,R7B1C0] y6.sp x1[R7B1C0,R7B1C0] y6.su x1[R7B1C0,R7B1C0] y6.au x1[R7B1C0,R7B1C0] y6.wi x1[R7B1C0,R7B1C0] y7.sp x1[R7B1C0,R7B1C0] y7.su x1[R7B1C0,R7B1C0] y7.au x1[R7B1C0,R7B1C0] y7.wi x1[R7B1C0,R7B1C0] y8.sp x1[R4B1C0,R4B1C0,R5B1C0] y8.su x1[R4B1C0,R4B1C0,R5B1C0] y8.au x1[R4B1C0,R4B1C0,R5B1C0] y8.wi x1[R4B1C0,R4B1C0,R5B1C0] y9.sp x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.su x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.au x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.wi x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0]
+- Daily_Challenge_SeasonData (resources.assets:84704): y0.sp x1[R6B1C1,R6B1C1] y0.su x1[R6B1C1,R6B1C1] y0.au x1[R6B1C1,R6B1C1] y0.wi x1[R6B1C1,R6B1C1]
+- Dire_Island_SeasonData (resources.assets:84705): y0.sp x1[R6B1C1,R6B1C1] y0.su x1[R6B1C1,R6B1C1] y0.au x1[R6B1C1,R6B1C1] y0.wi x1[R6B1C1,R6B1C1]
+- ExpoSeasons (resources.assets:84713): y0.sp x1[R0B0C0] y0.su x1[R3B0C0] y0.au x1[R2B1C0] y0.wi x1[R1B1C0,R1B1C0,R1B1C0]
+- Plague_Island_seasonData (resources.assets:84706): y0.sp x1[R6B1C1,R6B1C1] y0.su x1[R6B1C1,R6B1C1] y0.au x1[R6B1C1,R6B1C1] y0.wi x1[R6B1C1,R6B1C1]
+- Rebuild_Island_seasonData (resources.assets:84707): y0.sp x1[R16B0C0] y0.su x1[R13B1C2] y0.au x1[R13B1C2] y0.wi x1[R16B0C0] y1.sp x1[R14B1C1] y1.su x1[R14B1C1] y1.au x1[R14B1C1] y1.wi x1[R16B0C0] y2.sp x1[R14B1C1] y2.su x1[R14B1C1] y2.au x1[R14B1C1] y2.wi x1[R14B1C1] y3.sp x1[R14B1C1] y3.su x1[R14B1C1] y3.au x1[R6B1C1,R6B1C1] y3.wi x1[R14B1C1] y4.sp x1[R14B1C1] y4.su x1[R6B1C1,R6B1C1] y4.au x1[R6B1C1,R6B1C1] y4.wi x1[R14B1C1] y5.sp x1[R14B1C1] y5.su x1[R6B1C1,R6B1C1] y5.au x1[R6B1C1,R6B1C1] y5.wi x1[R6B1C1,R6B1C1] y6.sp x1[R6B1C1,R6B1C1] y6.su x1[R6B1C1,R6B1C1] y6.au x1[R6B1C1,R6B1C1] y6.wi x1[R6B1C1,R6B1C1] y7.sp x1[R6B1C1,R6B1C1] y7.su x1[R6B1C1,R6B1C1] y7.au x1[R6B1C1,R7B1C0] y7.wi x1[R6B1C1,R6B1C1] y8.sp x1[R6B1C1,R6B1C1] y8.su x1[R6B1C1,R6B1C1] y8.au x1[R7B1C0,R7B1C0] y8.wi x1[R7B1C0,R6B1C1] y9.sp x1[R6B1C1,R6B1C1] y9.su x1[R6B1C1,R6B1C1] y9.au x1[R4B1C0,R4B1C1,R4B1C0] y9.wi x1[R7B1C0,R7B1C0]
+- SeasonData_Athena_Spring_Greece (resources.assets:84714): y0.sp x1[R14B1C1] y0.su x1[R0B0C0] y0.au x1[R0B0C0] y0.wi x1[R0B0C0]
+- SeasonData_Athena_Winter_Greece (resources.assets:84715): y0.sp x1[R0B0C0] y0.su x1[R0B0C0] y0.au x1[R0B0C0] y0.wi x1[R14B1C1]
+- SeasonData_Deadlands (resources.assets:84716): y0.sp x1[R14B1C1] y0.su x1[R14B1C1] y0.au x1[R14B1C1] y0.wi x1[R14B1C1] y1.sp x1[R6B1C1,R6B1C1] y1.su x1[R6B1C1,R6B1C1] y1.au x1[R6B1C1,R6B1C1] y1.wi x1[R6B1C1,R6B1C1] y2.sp x1[R6B1C1,R6B1C1] y2.su x1[R6B1C1,R6B1C1] y2.au x1[R6B1C1,R6B1C1] y2.wi x1[R6B1C1,R6B1C1] y3.sp x1[R7B1C0,R7B1C0] y3.su x1[R7B1C0,R7B1C0] y3.au x1[R7B1C0,R7B1C0] y3.wi x1[R7B1C0,R7B1C0] y4.sp x1[R7B1C0,R7B1C0] y4.su x1[R7B1C0,R7B1C0] y4.au x1[R7B1C0,R7B1C0] y4.wi x1[R7B1C0,R7B1C0] y5.sp x1[R7B1C0,R7B1C0] y5.su x1[R7B1C0,R7B1C0] y5.au x1[R7B1C0,R7B1C0] y5.wi x1[R7B1C0,R7B1C0] y6.sp x1[R7B1C0,R7B1C0] y6.su x1[R7B1C0,R7B1C0] y6.au x1[R7B1C0,R7B1C0] y6.wi x1[R7B1C0,R7B1C0] y7.sp x1[R7B1C0,R7B1C0] y7.su x1[R7B1C0,R7B1C0] y7.au x1[R7B1C0,R7B1C0] y7.wi x1[R7B1C0,R7B1C0] y8.sp x1[R4B1C0,R4B1C0,R5B1C0] y8.su x1[R4B1C0,R4B1C0,R5B1C0] y8.au x1[R4B1C0,R4B1C0,R5B1C0] y8.wi x1[R4B1C0,R4B1C0,R5B1C0] y9.sp x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.su x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.au x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.wi x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0]
+- SeasonData_Default (resources.assets:84717): y0.sp x1[R14B1C1] y0.su x1[R14B1C1] y0.au x1[R14B1C1] y0.wi x1[R14B1C1] y1.sp x1[R14B1C1] y1.su x1[R14B1C1] y1.au x1[R14B1C1] y1.wi x1[R14B1C1] y2.sp x1[R14B1C1] y2.su x1[R14B1C1] y2.au x1[R14B1C1] y2.wi x1[R14B1C1] y3.sp x1[R14B1C1] y3.su x1[R14B1C1] y3.au x1[R14B1C1] y3.wi x1[R14B1C1] y4.sp x1[R6B1C1,R6B1C1] y4.su x1[R6B1C1,R6B1C1] y4.au x1[R6B1C1,R6B1C1] y4.wi x1[R6B1C1,R6B1C1] y5.sp x1[R7B1C0,R7B1C0] y5.su x1[R7B1C0,R7B1C0] y5.au x1[R7B1C0,R7B1C0] y5.wi x1[R7B1C0,R7B1C0] y6.sp x1[R7B1C0,R7B1C0] y6.su x1[R7B1C0,R7B1C0] y6.au x1[R7B1C0,R7B1C0] y6.wi x1[R7B1C0,R7B1C0] y7.sp x1[R7B1C0,R7B1C0] y7.su x1[R7B1C0,R7B1C0] y7.au x1[R7B1C0,R7B1C0] y7.wi x1[R7B1C0,R7B1C0] y8.sp x1[R4B1C0,R4B1C0,R5B1C0] y8.su x1[R4B1C0,R4B1C0,R5B1C0] y8.au x1[R4B1C0,R4B1C0,R5B1C0] y8.wi x1[R4B1C0,R4B1C0,R5B1C0] y9.sp x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.su x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.au x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.wi x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0]
+- SeasonData_Greece (resources.assets:84718): y0.sp x1[R14B1C1] y0.su x1[R20B1C1] y0.au x1[R14B1C1] y0.wi x1[R8B1C1] y1.sp x1[R14B1C1] y1.su x1[R20B1C1] y1.au x1[R14B1C1] y1.wi x1[R8B1C1] y2.sp x1[R14B1C1] y2.su x1[R20B1C1] y2.au x1[R14B1C1] y2.wi x1[R8B1C1] y3.sp x1[R14B1C1] y3.su x1[R20B1C1] y3.au x1[R14B1C1] y3.wi x1[R8B1C1] y4.sp x1[R6B1C1,R6B1C1] y4.su x1[R9B1C1,R9B1C1] y4.au x1[R6B1C1,R6B1C1] y4.wi x1[R8B1C1] y5.sp x1[R7B1C0,R7B1C0] y5.su x1[R10B1C0,R10B1C0] y5.au x1[R7B1C0,R7B1C0] y5.wi x1[R9B1C0] y6.sp x1[R7B1C0,R7B1C0] y6.su x1[R10B1C0,R10B1C0] y6.au x1[R7B1C0,R7B1C0] y6.wi x1[R9B1C0] y7.sp x1[R7B1C0,R7B1C0] y7.su x1[R10B1C0,R10B1C0] y7.au x1[R7B1C0,R7B1C0] y7.wi x1[R9B1C0] y8.sp x1[R4B1C0,R4B1C0,R5B1C0] y8.su x1[R6B1C0,R7B1C0,R6B1C0] y8.au x1[R4B1C0,R4B1C0,R5B1C0] y8.wi x1[R4B1C0,R4B1C0] y9.sp x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.su x1[R4B1C0,R5B1C0,R5B1C0,R4B1C0] y9.au x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.wi x1[R4B1C0,R4B1C0]
+- SeasonData_NorseLands (sharedassets0.assets:26958): y0.sp x1[R14B1C1] y0.su x1[R14B1C1] y0.au x1[R14B1C1] y0.wi x1[R14B1C1] y1.sp x1[R14B1C1] y1.su x1[R14B1C1] y1.au x1[R14B1C1] y1.wi x1[R14B1C1] y2.sp x1[R6B1C1,R6B1C1] y2.su x1[R6B1C1,R6B1C1] y2.au x1[R6B1C1,R6B1C1] y2.wi x1[R6B1C1,R6B1C1] y3.sp x1[R6B1C1,R6B1C1] y3.su x1[R6B1C1,R6B1C1] y3.au x1[R6B1C1,R6B1C1] y3.wi x1[R6B1C1,R6B1C1] y4.sp x1[R7B1C0,R7B1C0] y4.su x1[R7B1C0,R7B1C0] y4.au x1[R7B1C0,R7B1C0] y4.wi x1[R7B1C0,R7B1C0] y5.sp x1[R7B1C0,R7B1C0] y5.su x1[R7B1C0,R7B1C0] y5.au x1[R7B1C0,R7B1C0] y5.wi x1[R7B1C0,R7B1C0] y6.sp x1[R6B2C0,R6B2C0] y6.su x1[R7B1C0,R7B1C0] y6.au x1[R7B1C0,R7B1C0] y6.wi x1[R7B1C0,R7B1C0] y7.sp x1[R7B1C0,R7B1C0] y7.su x1[R7B1C0,R7B1C0] y7.au x1[R7B1C0,R7B1C0] y7.wi x1[R7B1C0,R7B1C0] y8.sp x1[R4B1C0,R4B1C0,R5B1C0] y8.su x1[R4B1C0,R4B1C0,R5B1C0] y8.au x1[R4B1C0,R4B1C0,R5B1C0] y8.wi x1[R4B1C0,R4B1C0,R5B1C0] y9.sp x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.su x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.au x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0] y9.wi x1[R3B1C0,R3B1C0,R3B1C0,R3B1C0]
+- SeasonData_TestRotation (resources.assets:84719): y0.sp x1[R0B0C4] y0.su x1[R0B0C4] y0.au x1[R0B0C4] y0.wi x1[R0B0C4]
+- Skull_Island_II_SeasonData (resources.assets:84708): y0.sp x1[R6B1C1,R6B1C1] y0.su x1[R6B1C1,R6B1C1] y0.au x1[R6B1C1,R6B1C1] y0.wi x1[R6B1C1,R6B1C1]
+- Spring_Edict_Spring_SeasonData (resources.assets:84709): y0.sp x1[R14B1C1] y0.su x1[R0B0C0] y0.au x1[R0B0C0] y0.wi x1[R0B0C0]
+- Spring_Edict_Winter_SeasonData (resources.assets:84710): y0.sp x1[R0B0C0] y0.su x1[R0B0C0] y0.au x1[R0B0C0] y0.wi x1[R14B1C1]
+- Trade_Routes_Summer_SeasonData (resources.assets:84711): y0.sp x1[R0B0C0] y0.su x1[R10B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1] y0.au x1[R0B0C0] y0.wi x1[R0B0C0]
+- Trade_Routes_Winter_SeasonData (resources.assets:84712): y0.sp x1[R0B0C0] y0.su x1[R0B0C0] y0.au x1[R0B0C0] y0.wi x1[R10B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R6B1C1,R5B1C1,R5B1C1,R5B1C1]
+
+## LevelConfig
+- Anniversary_Challenge_Land Config: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=Anniversary_SeasonData quest=-1
+- Daily_Challenge_Bamboo_LandConfig: coins=1 beggars=0 income=1.0 seasonChangeDays=3.0 land=Daily_Challenge_SeasonData quest=-1
+- Daily_Challenge_DeadLands_LandConfig: coins=1 beggars=0 income=1.0 seasonChangeDays=3.0 land=Daily_Challenge_SeasonData quest=-1
+- Daily_Challenge_Greece_LandConfig: coins=1 beggars=0 income=1.0 seasonChangeDays=3.0 land=Daily_Challenge_SeasonData quest=-1
+- Daily_Challenge_NorseLands_LandConfig: coins=1 beggars=0 income=1.0 seasonChangeDays=3.0 land=Daily_Challenge_SeasonData quest=-1
+- Daily_Challenge_OakAndBirch_LandConfig: coins=1 beggars=0 income=1.0 seasonChangeDays=3.0 land=Daily_Challenge_SeasonData quest=-1
+- Deadlands_Land_FIVE: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Deadlands quest=-1
+- Deadlands_Land_FOUR: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Deadlands quest=-1
+- Deadlands_Land_ONE: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Deadlands quest=-1
+- Deadlands_Land_THREE: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Deadlands quest=-1
+- Deadlands_Land_TWO: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Deadlands quest=-1
+- Default_Land_FIVE: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Default_Land_FOUR: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Default_Land_ONE: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Default_Land_THREE: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Default_Land_TWO: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Doggo_Island_LandConfig: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=Dire_Island_SeasonData quest=-1
+- Greece_DEBUG_Land_AllMounts: coins=16 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=0
+- Greece_Land_God_Artemis: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=2
+- Greece_Land_God_Athena: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=1
+- Greece_Land_God_Hephaestus: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=3
+- Greece_Land_God_Hermes: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=4
+- Greece_Land_MtOlympus_Serpent: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=9
+- Greece_Land_MtOlympus_Top: coins=0 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Athena_Spring_Greece quest=-1
+- Greece_Land_Oracle: coins=16 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=0
+- Greece_Land_Quest_Artemis: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=6
+- Greece_Land_Quest_Athena: coins=12 beggars=0 income=1.0 seasonChangeDays=2.0 land=SeasonData_Athena_Winter_Greece quest=5
+- Greece_Land_Quest_Hephaestus: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=7
+- Greece_Land_Quest_Hermes: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Greece quest=8
+- Hive_Island_LandConfig: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Land Demo: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Land Empty: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Land One Expo: coins=16 beggars=0 income=1.5 seasonChangeDays=2.0 land=ExpoSeasons quest=-1
+- Land Six: coins=0 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Land Two Test: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- LandDemo_SkullIsland: coins=0 beggars=0 income=1.0 seasonChangeDays=3.0 land=0 quest=-1
+- Money_Hoarder_LandConfig: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Norselands_Land_Demo: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_NorseLands quest=-1
+- Norselands_Land_FIVE: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=26958 quest=-1
+- Norselands_Land_FOUR: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=26958 quest=-1
+- Norselands_Land_ONE: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=26958 quest=-1
+- Norselands_Land_SIX: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=26958 quest=-1
+- Norselands_Land_THREE: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=26958 quest=-1
+- Norselands_Land_TWO: coins=7 beggars=0 income=1.0 seasonChangeDays=3.0 land=26958 quest=-1
+- Plague_Island_LandConfig: coins=20 beggars=9 income=1.0 seasonChangeDays=3.0 land=Plague_Island_seasonData quest=-1
+- Prebuilt_Island_LandConfig: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=Rebuild_Island_seasonData quest=-1
+- Skull_Island_II_LandConfig: coins=0 beggars=0 income=1.0 seasonChangeDays=3.0 land=Skull_Island_II_SeasonData quest=-1
+- Spring_Edict_Land Config: coins=16 beggars=0 income=1.0 seasonChangeDays=3.0 land=Spring_Edict_Winter_SeasonData quest=-1
+- Trade_Routes_Summer_LandConfig: coins=0 beggars=0 income=1.0 seasonChangeDays=3.0 land=Trade_Routes_Summer_SeasonData quest=-1
+- Trade_Routes_Winter_LandConfig: coins=13 beggars=6 income=1.0 seasonChangeDays=3.0 land=Trade_Routes_Winter_SeasonData quest=-1
+- TreeTest_LandConfig: coins=0 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1
+- Vegan_Island_LandConfig: coins=12 beggars=0 income=1.0 seasonChangeDays=3.0 land=SeasonData_Default quest=-1

@@ -52,6 +52,8 @@ namespace KingdomRogue.UI
                 VoyageEffects.Tick();
                 HuntEffects.Tick();
                 SynergyEffects.Tick();
+                DifficultyManager.Tick();
+                DifficultyHooks.Tick();
                 HandleInput();
             }
             catch (Exception ex)
@@ -160,9 +162,22 @@ namespace KingdomRogue.UI
             if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F5))
             {
                 // Shift+F5 opens/closes the legacy shop mid-run, Ctrl+F5 gives 100 legacy points (plain F5 stays "unlocked fusion/king cards").
+                // Alt+F5 family = crown-level (difficulty) debug; F3 is reserved for the voyage debug keys of main.
                 var ctrl5 = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var shift5 = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                if (shift5 && !ctrl5)
+                var alt5 = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                if (alt5)
+                {
+                    if (!ctrl5 && !shift5)
+                        DifficultyManager.DebugSetLevel(1);            // Alt+F5: crown level +1
+                    else if (shift5 && !ctrl5)
+                        DifficultyManager.DebugSetLevel(-1);           // Alt+Shift+F5: crown level -1
+                    else if (ctrl5 && !shift5)
+                        DifficultyManager.Dump("Alt+Ctrl+F5");         // Alt+Ctrl+F5: dump applied difficulty + blood-moon table
+                    else
+                        DifficultyManager.DebugUnlockAll();            // Alt+Ctrl+Shift+F5: unlock all crown levels
+                }
+                else if (shift5 && !ctrl5)
                     RunManager.DebugOpenLegacy();
                 else if (ctrl5 && !shift5)
                     RunManager.DebugGrantLegacy(100);
@@ -177,6 +192,11 @@ namespace KingdomRogue.UI
                     RunManager.DumpLegacy();
                 return;
             }
+
+            // The crown selection owns the keyboard while it is open (the game is paused).
+            CrownPanel.HandleKeys();
+            if (RunManager.CrownPanelOpen)
+                return;
 
             if (GameAccess.IsPlaying && !RunManager.ContractOpen && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
                 && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift) && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
@@ -230,7 +250,8 @@ namespace KingdomRogue.UI
                     else
                         RunManager.DebugGrantDraft();
                 }
-                if (Input.GetKeyDown(KeyCode.F5) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl) && !shiftDown)
+                if (Input.GetKeyDown(KeyCode.F5) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl) && !shiftDown
+                    && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
                     RunManager.DebugOfferHighTier();
                 if (Input.GetKeyDown(KeyCode.F11))
                 {
@@ -498,6 +519,12 @@ namespace KingdomRogue.UI
                     LegacyPanel.Draw();
                     return;
                 }
+                // The crown selection (after the legacy shop, before the first draft) covers everything too.
+                if (RunManager.CrownPanelOpen)
+                {
+                    CrownPanel.Draw();
+                    return;
+                }
                 // The details panel never covers a mandatory contract.
                 if (_showDetails && RunManager.ContractOpen)
                     DrawDetails();
@@ -560,6 +587,11 @@ namespace KingdomRogue.UI
             var contracts = run.PendingContracts + (RunManager.ContractOpen ? 1 : 0);
             if (contracts > 0)
                 sb.Append($"  <color=#F06292>契约 {contracts}</color>");
+            var crownText = DifficultyManager.HudText();
+            if (crownText.Length > 0)
+                sb.Append("  " + crownText);
+            if (DifficultyManager.EliteTonight && RunManager.IsNight)
+                sb.Append("  <color=#FF9E40>精英之夜</color>");
             if (RunManager.IsRedMoon)
                 sb.Append("  <color=#FF5252>血月</color>");
             if (run.RedMoonsSurvived > 0)
@@ -756,7 +788,7 @@ namespace KingdomRogue.UI
             if (owned.Count == 0)
                 sb.AppendLine("  <color=#757575>—</color>");
 
-            foreach (var (title, tiers) in new[] { ("融合", new[] { Tier.Fusion }), ("王卡", new[] { Tier.King, Tier.KingAdvanced }), ("契约", new[] { Tier.Contract }) })
+            foreach (var (title, tiers) in new[] { ("融合", new[] { Tier.Fusion }), ("王卡", new[] { Tier.King, Tier.KingAdvanced }), ("契约", new[] { Tier.Contract }), ("诅咒", new[] { Tier.Curse }) })
             {
                 var mine = owned.Where(p => tiers.Contains(p.def.Tier)).ToList();
                 if (mine.Count == 0)
@@ -785,6 +817,8 @@ namespace KingdomRogue.UI
                 if (!string.IsNullOrEmpty(run.PreferredSchool))
                     sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{(Enum.TryParse<School>(run.PreferredSchool, out var ps) ? UpgradeCatalog.SchoolName(ps) : run.PreferredSchool)}　王卡上限 {CardRules.KingCap}</color>");
             }
+            foreach (var line in DifficultyManager.DetailLines())
+                sb.AppendLine(line);
             sb.AppendLine($"<b>击杀</b>：{run.Kills}");
 
             var pageText = sb.ToString();

@@ -46,8 +46,11 @@ namespace KingdomRogue.Run
         /// <summary>Points breakdown of the run that just ended (shown on screen until dismissed).</summary>
         public static RunResult LastResult;
 
-        /// <summary>Anything that must freeze the game: a mandatory contract or the legacy shop.</summary>
-        public static bool WantsPause => LegacyPanelOpen || ContractOpen;
+        /// <summary>The crown-level selection panel (难度管理器) is on screen: after the legacy shop, before the first draft; the game is paused.</summary>
+        public static bool CrownPanelOpen => DifficultyManager.CrownPanelOpen;
+
+        /// <summary>Anything that must freeze the game: a mandatory contract, the legacy shop or the crown panel.</summary>
+        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen;
 
         /// <summary>Cards offered per contract: 3, +1 with 恶魔行家.</summary>
         public static int ContractChoiceCount => Math.Min(MaxOfferSize, 3 + LegacyShop.ContractExtraChoices);
@@ -56,12 +59,11 @@ namespace KingdomRogue.Run
         public static bool IsNight { get; private set; }
         public static bool IsRedMoon { get; private set; }
 
-        public const int ContractEveryNDawns = 3;
-
         /// <summary>mod 总开关关闭时调用：本局进度落盘并卸下，所有加成清零（存档文件保留，重新开启后继续）。</summary>
         public static void Suspend()
         {
             ContractPause.ForceRelease();
+            DifficultyManager.Restore("mod switched off");
             try
             {
                 if (Run != null)
@@ -105,8 +107,11 @@ namespace KingdomRogue.Run
             DetectDayPhase();
             DetectRedMoon();
 
-            // No draft or contract is generated while the legacy shop is open: the first draft comes after it is confirmed.
-            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen)
+            if (Run.CrownOpen && !Run.LegacyOpen)
+                DifficultyManager.PrepareCrownPanel(Run);
+
+            // No draft or contract is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
+            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen)
             {
                 debugOfferOpen = false;
                 if (Run.PendingHeirloom > 0)
@@ -158,6 +163,10 @@ namespace KingdomRogue.Run
                 // The legacy shop opens (game paused) before the first draft; start effects are handed out when it is confirmed.
                 Run.LegacyOpen = true;
                 Run.LegacyApplied = false;
+                // Then the crown level / start blessing panel (not in practice mode: level 0, no blessing).
+                Run.CrownOpen = !DifficultyManager.Practice;
+                Run.CrownLocked = !Run.CrownOpen;
+                Run.CrownApplied = !Run.CrownOpen;
                 Push($"新的王朝开始了！可用传承点 {LegacyShop.Available}", new Color(1f, 0.85f, 0.3f));
                 RunStore.SaveRun(Run);
             }
@@ -167,6 +176,15 @@ namespace KingdomRogue.Run
                 Run.LegacyApplied = true;
             }
             Run.PreferredSchool ??= "";
+            Run.BlessingOffer ??= new List<string>();
+            Run.PenaltyPool ??= new List<string>();
+            Run.BlessingId ??= "";
+            if (!Run.CrownOpen && !Run.CrownLocked)
+            {
+                // Run saved before the difficulty manager existed (or a debug-created one): crown level 0, nothing to choose.
+                Run.CrownLocked = true;
+                Run.CrownApplied = true;
+            }
 
             Run.VisitedLands ??= new HashSet<int>();
             Run.Veterans ??= new Dictionary<string, int>();
@@ -246,6 +264,8 @@ namespace KingdomRogue.Run
                 {
                     Run.PendingDrafts += 1;
                     Push("登陆新岛屿：获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f));
+                    try { DifficultyManager.OnNewIsland(); }
+                    catch (Exception ex) { RogueLog.Error("DifficultyManager.OnNewIsland: " + ex); }
                 }
                 try { Systems.VoyageEffects.OnLanding(Run, Stats, newLand); }
                 catch (Exception ex) { RogueLog.Error("VoyageEffects.OnLanding: " + ex); }
@@ -329,7 +349,7 @@ namespace KingdomRogue.Run
             var every = Math.Max(1, Plugin.DraftEveryNDawns.Value);
             if (Run.DawnCount % every == 0)
                 Run.PendingDrafts += Math.Max(1, Stats.DraftsPerDawn);
-            if (Run.DawnCount % ContractEveryNDawns == 0)
+            if (DifficultyManager.ContractDue(Run.DawnCount))
             {
                 Run.PendingContracts++;
                 Push("恶魔低语：一份契约等待你签订……", SchoolColor(School.Blood), 6f);
@@ -369,7 +389,33 @@ namespace KingdomRogue.Run
             MarkDirty();
         }
 
-        public static void OnGameLost()
+        public static void OnGameLost() => EndRun(false, null);
+
+        /// <summary>
+        /// Game.DefeatGreed fired. Counts as the campaign win (unlocks the next crown level, settles the run) when it happens on the
+        /// campaign's last island, or on any island with cfg Difficulty.WinOnAnyGreedDefeat. The context is always logged so the rule can be verified.
+        /// </summary>
+        public static void OnGreedDefeated(bool hasDied)
+        {
+            if (!HasRun)
+                return;
+            int land = GameAccess.CurrentLand, max = -1, done = -1;
+            try { max = CampaignSaveData.current.MaxIslands; done = CampaignSaveData.current.NumIslandsCompleted; } catch { }
+            var final = DifficultyManager.IsFinalIsland();
+            var win = final || Plugin.WinOnAnyGreedDefeat.Value;
+            RogueLog.Info($"[difficulty] Game.DefeatGreed(hasDied={hasDied}) land={land} maxIslands={max} islandsCompleted={done} finalIsland={final} -> {(win ? "campaign WON" : "island cleared only (no win)")}");
+            if (!win)
+            {
+                Push("贪婪在这座岛上被击败了！", new Color(1f, 0.85f, 0.3f), 6f);
+                return;
+            }
+            Run.Won = true;
+            var text = DifficultyManager.OnCampaignWon();
+            StructureManager.ResetForRunEnd();
+            EndRun(true, text);
+        }
+
+        private static void EndRun(bool won, string winText)
         {
             if (!HasRun)
                 return;
@@ -388,9 +434,12 @@ namespace KingdomRogue.Run
             Run.Ended = true;
             RunStore.SaveRun(Run);
             RunStore.ArchiveRun(Run);
-            RogueLog.Info($"Run ended: dawns={Run.DawnCount} picks={picks} legacy+{gained} ({result.Describe()}) total={Meta.Legacy} available={LegacyShop.Available}");
+            RogueLog.Info($"Run ended ({(won ? "WON" : "lost")}): dawns={Run.DawnCount} picks={picks} crown={result.CrownLevel} legacy+{gained} ({result.Describe()}) total={Meta.Legacy} available={LegacyShop.Available}");
+            if (won && !string.IsNullOrEmpty(winText))
+                Push("通关！" + winText, new Color(1f, 0.85f, 0.3f), 12f);
             Run = null;
             Systems.SynergyEffects.Reset();
+            DifficultyManager.Restore("run ended");
             Stats = new RogueStats();
             StatsChanged?.Invoke();
         }
@@ -508,6 +557,8 @@ namespace KingdomRogue.Run
             RogueLog.Info("[stats] " + string.Join(" ", diffs));
             RogueLog.Info("[stats] picks: " + string.Join(",", Run.PickOrder));
             DumpLegacy();
+            try { DifficultyManager.Dump("Shift+F11"); }
+            catch (Exception ex) { RogueLog.Warn("DifficultyDump: " + ex.Message); }
             try { StatApplier.DumpPrices(); }
             catch (Exception ex) { RogueLog.Warn("DumpPrices: " + ex.Message); }
             try { Systems.KingdomEffects.DumpWalls(); }
@@ -580,13 +631,17 @@ namespace KingdomRogue.Run
 
         public const int MaxOfferSize = 6;
 
-        public static int ChoiceCount => Math.Min(MaxOfferSize, 3 + Stats.ExtraDraftChoices);
+        /// <summary>3 + extra choices, at least 2 even under the 迷雾 curse.</summary>
+        public static int ChoiceCount => Math.Max(2, Math.Min(MaxOfferSize, 3 + Stats.ExtraDraftChoices));
 
         public static bool IsAvailable(UpgradeDef def) => CardRules.IsAvailable(def, Run.Picks);
 
         private static float Weight(UpgradeDef def)
         {
             float w = def.IsKing ? 2f : def.Rarity switch { Rarity.Common => 10f, Rarity.Rare => 6f, _ => 3f };
+            // 王冠 8 级: rare/epic cards are drawn 25% less often.
+            if (!def.IsKing && def.Rarity != Rarity.Common && DifficultyManager.RareWeightCut)
+                w *= 0.75f;
             if (def.IsRepeatable && Run.Stacks(def.Id) > 0)
                 w *= 0.6f;
             if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
@@ -717,19 +772,25 @@ namespace KingdomRogue.Run
             var pool = UpgradeCatalog.ContractIds.Where(id => Run.Stacks(id) == 0).OrderBy(_ => Rng.Next()).Take(ContractChoiceCount).ToList();
             if (pool.Count == 0)
                 return;
+            // 王冠 10 级起: a pure-cost atonement pact (remove one curse) may take the place of one option while a curse is owned.
+            if (DifficultyManager.CurseContracts && UpgradeCatalog.CurseIds.Any(id => Run.Stacks(id) > 0) && Rng.NextDouble() < 0.5)
+            {
+                pool[Rng.Next(pool.Count)] = UpgradeCatalog.AtonementId;
+                pool = pool.Distinct().ToList();
+            }
             Run.CurrentOffer = pool;
             Run.OfferIsContract = true;
             Run.OfferIsHeirloom = false;
         }
 
         /// <summary>背叛之约: one random king the rules would not yet allow, paid for with two random non-king cards.</summary>
-        public static void BetrayalPact()
+        public static void BetrayalPact(int cost = 2)
         {
             if (!HasRun)
                 return;
             var victims = Run.Picks.Keys.Select(UpgradeCatalog.Get)
-                .Where(d => d != null && !d.IsKing && !d.IsContract && d.Tier != Tier.Fusion)
-                .OrderBy(_ => Rng.Next()).Take(2).ToList();
+                .Where(d => d != null && !d.IsKing && !d.IsContract && !d.IsCurse && d.Tier != Tier.Fusion)
+                .OrderBy(_ => Rng.Next()).Take(cost).ToList();
             foreach (var v in victims)
             {
                 Run.Picks.Remove(v.Id);
@@ -757,6 +818,30 @@ namespace KingdomRogue.Run
             RogueLog.Info($"Betrayal: lost [{string.Join(",", victims.Select(v => v.Id))}] gained {king?.Id ?? "none"}");
         }
 
+        /// <summary>赎罪之约: removes one curse; the price is <paramref name="cost"/> random non-king, non-fusion cards. The pact itself is not kept (it can be signed again).</summary>
+        public static void AtonementPact(int cost)
+        {
+            if (!HasRun)
+                return;
+            Run.Picks.Remove(UpgradeCatalog.AtonementId);
+            Run.PickOrder.RemoveAll(id => id == UpgradeCatalog.AtonementId);
+            var curses = UpgradeCatalog.CurseIds.Where(id => Run.Stacks(id) > 0).ToList();
+            var cured = curses.Count > 0 ? curses[Rng.Next(curses.Count)] : null;
+            if (cured != null)
+                Run.Picks.Remove(cured);
+            var victims = Run.Picks.Keys.Select(UpgradeCatalog.Get)
+                .Where(d => d != null && !d.IsKing && !d.IsContract && !d.IsCurse && d.Tier != Tier.Fusion)
+                .OrderBy(_ => Rng.Next()).Take(cost).ToList();
+            foreach (var v in victims)
+            {
+                Run.Picks.Remove(v.Id);
+                Run.PickOrder.RemoveAll(id => id == v.Id);
+            }
+            RebuildStats();
+            Push($"赎罪之约：移除诅咒「{UpgradeCatalog.Get(cured)?.Name ?? "（无）"}」，失去 {(victims.Count > 0 ? string.Join("、", victims.Select(v => v.Name)) : "（没有可失去的卡）")}", SchoolColor(School.Blood), 8f);
+            RogueLog.Info($"Atonement: cured {cured ?? "none"} lost [{string.Join(",", victims.Select(v => v.Id))}]");
+        }
+
         public static void OnPortalDestroyed()
         {
             if (!HasRun)
@@ -781,7 +866,7 @@ namespace KingdomRogue.Run
             return candidates[candidates.Count - 1];
         }
 
-        public static int RerollCost => Run.FreeRerolls > 0 ? 0 : 2 + Run.PaidRerolls * 2;
+        public static int RerollCost => Run.FreeRerolls > 0 ? 0 : 2 + Run.PaidRerolls * 2 + DifficultyManager.RerollSurcharge;
 
         public static void Reroll()
         {
@@ -875,6 +960,8 @@ namespace KingdomRogue.Run
                 stats.CastleDiscount = 0f;
                 stats.ShieldPriceCut = 0;
             }
+            // 王冠 2 级: shop and building prices +10% (applied after NoDiscounts so it can never be cancelled).
+            stats.PriceDiscount -= DifficultyManager.PriceSurcharge;
             stats.PriceDiscount = Mathf.Clamp(stats.PriceDiscount, -0.5f, 0.6f);
             stats.ArcherCooldownMult = Mathf.Max(0.35f, stats.ArcherCooldownMult);
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);

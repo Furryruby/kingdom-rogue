@@ -189,6 +189,8 @@ namespace KingdomRogue.Data
         public float ContractOutgoingMult = 1f;
         public float ContractIncomingMult = 1f;
         public int DawnCoinTax;
+        /// <summary>诅咒「漏底钱袋」: fraction of the purse lost every dawn.</summary>
+        public float DawnPurseLossPct;
         public bool LoneKing;
         public bool NoRerolls;
         public int DraftsPerDawn = 1;

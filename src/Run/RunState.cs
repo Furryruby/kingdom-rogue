@@ -70,6 +70,24 @@ namespace KingdomRogue.Run
         /// <summary>School id (School enum name) with ×1.5 draft weight this dynasty; empty = none.</summary>
         public string PreferredSchool { get; set; } = "";
 
+        // ───────────── Difficulty manager (王冠等级) ─────────────
+        /// <summary>The crown-level selection panel is waiting (opens after the legacy shop; no draft is generated until confirmed).</summary>
+        public bool CrownOpen { get; set; }
+        /// <summary>The crown level of this run was chosen (or this is an old run, treated as level 0); it never changes afterwards.</summary>
+        public bool CrownLocked { get; set; }
+        /// <summary>Crown level of this run (0 = vanilla 非常困难). Practice mode ignores it, see <see cref="DifficultyManager.Level"/>.</summary>
+        public int CrownLevel { get; set; }
+        /// <summary>The three start blessings on offer (ids), rolled once when the panel first opens.</summary>
+        public List<string> BlessingOffer { get; set; } = new();
+        /// <summary>Chosen start blessing id; empty = none yet.</summary>
+        public string BlessingId { get; set; } = "";
+        /// <summary>Shuffled start-penalty ids rolled once; the first N (N = penalties of the crown level) are active.</summary>
+        public List<string> PenaltyPool { get; set; } = new();
+        /// <summary>The one-shot start effects of blessing/penalties were handed out (never twice).</summary>
+        public bool CrownApplied { get; set; }
+        /// <summary>The campaign was won (Game.DefeatGreed) and the points were settled.</summary>
+        public bool Won { get; set; }
+
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }
 
@@ -86,6 +104,14 @@ namespace KingdomRogue.Run
         public int BestDawns { get; set; }
         public int BestPicks { get; set; }
         public HashSet<string> HermesForcedCampaigns { get; set; } = new();
+
+        // ───────────── Difficulty manager (§4): highest unlocked crown level and wins per level ─────────────
+        /// <summary>Highest unlocked crown level (0 = only the baseline). Missing in old meta.json = 0.</summary>
+        public int HighestCrown { get; set; }
+        /// <summary>Wins per crown level (key = level as text).</summary>
+        public Dictionary<string, int> CrownWins { get; set; } = new();
+        /// <summary>Level picked last time (the default of the next selection).</summary>
+        public int SelectedCrown { get; set; }
     }
 
     internal static class RunStore
@@ -117,6 +143,10 @@ namespace KingdomRogue.Run
                     {
                         run.CampaignKey = key;
                         run.PreferredSchool ??= "";
+                        run.BlessingOffer ??= new List<string>();
+                        run.PenaltyPool ??= new List<string>();
+                        run.BlessingId ??= "";
+                        run.CrownLevel = DifficultyRules.Clamp(run.CrownLevel);
                         return run;
                     }
                 }
@@ -171,6 +201,9 @@ namespace KingdomRogue.Run
                     // Old meta.json files have no legacy-shop fields: the property initialisers give empty/0 defaults.
                     var meta = JsonSerializer.Deserialize<MetaState>(File.ReadAllText(MetaPath), Json) ?? new MetaState();
                     LegacyShop.Sanitize(meta);
+                    meta.CrownWins ??= new Dictionary<string, int>();
+                    meta.HighestCrown = DifficultyRules.Clamp(meta.HighestCrown);
+                    meta.SelectedCrown = Math.Max(0, Math.Min(meta.HighestCrown, meta.SelectedCrown));
                     return meta;
                 }
             }

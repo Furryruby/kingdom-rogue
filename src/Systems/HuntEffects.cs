@@ -207,7 +207,8 @@ namespace KingdomRogue.Systems
             // Vanilla drops exactly one coin per rabbit; the bonus is dropped on top ((1 + bonus) x mult in total).
             if (IsRabbit(victim.gameObject))
             {
-                var total = Mathf.RoundToInt((1 + stats.RabbitCoinBonus) * stats.RabbitCoinMult);
+                // Crown level 12+ cuts every prey drop by 1 (min 1): the vanilla coin is never cut away, only the bonus pile shrinks.
+                var total = DifficultyManager.CutDrop(Mathf.RoundToInt((1 + stats.RabbitCoinBonus) * stats.RabbitCoinMult));
                 var extra = total - 1;
                 if (extra > 0)
                 {
