@@ -322,14 +322,15 @@ namespace KingdomRogue.Systems
         }
 
         /// <summary>B: select the next building type that is in the backpack.</summary>
-        public static void CycleBackpack()
+        public static void CycleBackpack(int dir = 1)
         {
             if (BackpackTotal <= 0)
                 return;
             var start = Array.IndexOf(BackpackOrder, Selected);
-            for (var i = 1; i <= BackpackOrder.Length; i++)
+            var len = BackpackOrder.Length;
+            for (var i = 1; i <= len; i++)
             {
-                var k = BackpackOrder[(start + i) % BackpackOrder.Length];
+                var k = BackpackOrder[(((start + i * dir) % len) + len) % len];
                 if (BackpackCount(k) > 0)
                 {
                     _selected = k;

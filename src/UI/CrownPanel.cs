@@ -56,6 +56,29 @@ namespace KingdomRogue.UI
                 Confirm();
         }
 
+        /// <summary>Gamepad (only while GamepadInput.Active): ←/→ level, ↑/↓ blessing, A confirm. Call after <see cref="HandleKeys"/>.</summary>
+        public static void HandlePad()
+        {
+            if (!DifficultyManager.CrownPanelOpen)
+                return;
+            EnsureInit();
+            if (GamepadInput.Left || GamepadInput.Prev)
+                Change(-1);
+            if (GamepadInput.Right || GamepadInput.Next)
+                Change(1);
+            var offer = RunManager.Run.BlessingOffer;
+            var n = Math.Min(3, offer.Count);
+            if (n > 0)
+            {
+                if (GamepadInput.Up)
+                    _blessing = (_blessing + n - 1) % n;
+                if (GamepadInput.Down)
+                    _blessing = (_blessing + 1) % n;
+            }
+            if (GamepadInput.Confirm)
+                Confirm();
+        }
+
         private static void Change(int delta) => _level = Mathf.Clamp(_level + delta, 0, Math.Min(Highest, DifficultyRules.MaxLevel));
 
         private static void Confirm()
@@ -158,6 +181,8 @@ namespace KingdomRogue.UI
                 Fill(rect, sel || Hover(rect) ? FillCardHover : FillCard);
                 if (sel)
                     FillColor(new Rect(rect.x, rect.y, Px(5), rect.height), Gold);
+                if (sel && GamepadInput.Active)
+                    GamepadInput.DrawFocusFrame(rect);
                 GUI.Label(new Rect(rect.x + Px(14), rect.y + Px(4), rect.width - Px(20), Px(30)), $"<color={(sel ? "#FFD54F" : "#E0E0E0")}>[{i + 1}] {b.Name}</color>", CardName);
                 GUI.Label(new Rect(rect.x + Px(14), rect.y + Px(36), rect.width - Px(20), Px(36)), $"<color=#BDBDBD>{b.Desc}</color>", Small);
                 if (Clicked(rect))

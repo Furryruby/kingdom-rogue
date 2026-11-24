@@ -47,6 +47,8 @@ namespace KingdomRogue
 
         /// <summary>总开关：关闭后 mod 的补丁、每帧系统、界面全部停用（只保留开始菜单上的开关本身）。</summary>
         internal static ConfigEntry<bool> ModEnabled;
+        internal static ConfigEntry<bool> GamepadEnabled, GamepadAllowP2, GamepadRumble;
+        internal static ConfigEntry<string> GamepadModeButton;
 
         private static Plugin _instance;
         private Harmony _harmony;
@@ -122,6 +124,10 @@ namespace KingdomRogue
             PurseRefillTarget = Config.Bind("Purse", "PurseRefillTarget", 0, "白天从备用钱袋补到主钱袋的目标金币数；0 = 自动（约为主钱袋容量的 90%）。补得太满会被物理挤出袋口");
             PurseRefillBelow = Config.Bind("Purse", "PurseRefillBelow", 0, "主钱袋金币少于此值时开始补袋；0 = 自动（主钱袋容量的一半）");
             Cfg = Config;
+            GamepadEnabled = Config.Bind("Gamepad", "Enabled", true, "手柄支持总开关。false 时完全不读取手柄，也不会屏蔽游戏的手柄输入（键盘鼠标不受此项影响）。单击 View/Back 键进入或退出「mod 手柄模式」；契约、传承、王冠面板打开时自动进入。");
+            GamepadAllowP2 = Config.Bind("Gamepad", "AllowP2", false, "true 时 2P 的手柄也可以操作 mod 面板（默认只有 1P）");
+            GamepadModeButton = Config.Bind("Gamepad", "ModeButton", "View", "进入/退出 mod 手柄模式的按键：View（默认，即 Back/Select/Share）、Start、L3、R3。若 Steam 控制器配置把 View 改成了别的含义，在这里换一个");
+            GamepadRumble = Config.Bind("Gamepad", "Rumble", true, "进入手柄模式、选卡时的短震动反馈（手柄需支持震动）");
             Practice = Config.Bind("Difficulty", "Practice", false, "练习模式：不替换难度、不应用王冠规则、不计入解锁与传承加成（存档难度为「和平」时也自动视为练习）");
             CountStepMult = Config.Bind("Difficulty", "CountStepMult", 1f, "怪物数量「一档」的倍率（1 = 原版 非常困难−困难 的差值）");
             HealthStepMult = Config.Bind("Difficulty", "HealthStepMult", 1f, "怪物血量「一档」的倍率（1 = 每档 +15%，传送门生命每档 +原版差值 30）");
