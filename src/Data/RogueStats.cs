@@ -25,7 +25,6 @@ namespace KingdomRogue.Data
         public int DeerPerDawn;
         public bool DeerDoubling;
         public float HuntRangeMult = 1f;
-        public int BoarKillCoins;
         public float GemShardChance;
 
         // Combat
@@ -48,7 +47,6 @@ namespace KingdomRogue.Data
         public float MarksmanDamageMult = 2f;
         public float MarksmanRangeMult = 1f;
         public bool Paladins;
-        public float PaladinDamageMult = 1.5f;
         public float PaladinDamageTakenMult = 0.5f;
         public int MilitiaAttackBonus;
         public float WorkerWorkTimeMult = 1f;
@@ -104,7 +102,13 @@ namespace KingdomRogue.Data
         public bool WallUndying;
         public float WallDamageTakenNightMult = 1f;
         public float KnightPortalDamageMult = 1f;
-        public float KnightDamageTakenMult = 1f;
+        public float KnightTakenMult = 1f;
+        public int KnightThorns;
+        public float KnightThornsMult = 1f;
+        public float KnightShieldWallPct;
+        public float SquadKnightTakenMult = 1f;
+        public float SquadArcherPortalMult = 1f;
+        public bool KnightUndying;
         public bool MartyrKnights;
         public bool CrownSacrifice;
         public bool DestinyChild;
@@ -139,6 +143,7 @@ namespace KingdomRogue.Data
         public float VeteranKnightPct;
         public float VeteranWorkerPct;
         public float VeteranPikemanPct;
+        public bool VeteranFarmers;
         public bool HermesPurse;
 
         // Contracts

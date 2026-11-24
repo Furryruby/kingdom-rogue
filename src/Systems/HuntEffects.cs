@@ -61,13 +61,6 @@ namespace KingdomRogue.Systems
 
         public static void OnWildlifeKilled(Damageable victim, RunState run, RogueStats stats)
         {
-            var pos = victim.transform.position;
-            if (stats.BoarKillCoins > 0 && victim.GetComponent<Boar>() != null)
-            {
-                GameAccess.DropCoin(pos, stats.BoarKillCoins);
-                RunManager.Push($"猎王：猎杀野猪，额外 {stats.BoarKillCoins} 枚金币", RunManager.SchoolColor(School.Hunt));
-            }
-
             if (stats.GemShardChance > 0f && UnityEngine.Random.value < stats.GemShardChance)
             {
                 run.GemShards++;

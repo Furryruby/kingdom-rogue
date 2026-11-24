@@ -178,14 +178,20 @@ namespace KingdomRogue.Systems
                 UnitSpawner.SpawnAt("Peasant", x, farmers * s.MigrantsPerFarmer);
                 RunManager.Push($"移民潮：{farmers * s.MigrantsPerFarmer} 名平民随船而来", RunManager.SchoolColor(School.Voyage));
             }
-            foreach (var kind in new[] { "Archer", "Knight", "Worker", "Pikeman" })
+            foreach (var kind in new[] { "Archer", "Knight", "Worker", "Pikeman", "Farmer" })
             {
                 var n = Count(voyage, kind);
                 if (n > 0)
                     run.Veterans[kind] = Math.Min(VeteranCap, Count(run.Veterans, kind) + n);
             }
             if (s.VeteranArcherPct + s.VeteranKnightPct + s.VeteranWorkerPct + s.VeteranPikemanPct > 0f && total > 0)
-                RunManager.Push($"老兵传承：本局老兵 {DescribeCn(run.Veterans)}", RunManager.SchoolColor(School.Voyage));
+            {
+                var resolved = DescribeVeteranBonuses(run, s);
+                RunManager.Push($"老兵传承：本局老兵 {DescribeCn(run.Veterans)}", RunManager.SchoolColor(School.Voyage), 9f);
+                foreach (var line in resolved)
+                    RunManager.Push("老兵传承：" + line, RunManager.SchoolColor(School.Voyage), 9f);
+                RogueLog.Info("Veterans resolved: " + string.Join("; ", resolved));
+            }
             if (newLand && s.LandingExtraDrafts > 0)
             {
                 run.PendingDrafts += s.LandingExtraDrafts;
@@ -196,12 +202,43 @@ namespace KingdomRogue.Systems
 
         public static void ApplyVeterans(RunState run, RogueStats s)
         {
-            int V(string kind) => Math.Min(VeteranCap, Count(run.Veterans, kind));
-            s.ArrowDamageMult *= 1f + s.VeteranArcherPct * V("Archer");
-            s.KnightDamageMult *= 1f + s.VeteranKnightPct * V("Knight");
-            s.SiegeDamageMult *= 1f + s.VeteranPikemanPct * V("Pikeman");
+            // Additive per head: total bonus = headcount x per-head value, applied once as a single multiplier.
+            s.ArrowDamageMult *= ArcherMult(s, V(run, "Archer"));
+            s.KnightTakenMult *= KnightTakenFactor(s, V(run, "Knight"));
+            s.SiegeDamageMult *= PikemanMult(s, V(run, "Pikeman"));
             if (s.VeteranWorkerPct > 0f)
-                s.WorkerWorkTimeMult *= Mathf.Max(0.5f, 1f - s.VeteranWorkerPct * V("Worker"));
+                s.WorkerWorkTimeMult *= WorkerFactor(s, V(run, "Worker"));
+            if (s.VeteranFarmers)
+                s.FarmYieldBonus += FarmerCoins(V(run, "Farmer"));
+        }
+
+        private static int V(RunState run, string kind) => Math.Min(VeteranCap, Count(run.Veterans, kind));
+        private static float ArcherMult(RogueStats s, int n) => 1f + s.VeteranArcherPct * n;
+        private static float PikemanMult(RogueStats s, int n) => 1f + s.VeteranPikemanPct * n;
+        private static float KnightTakenFactor(RogueStats s, int n) => Mathf.Max(0.2f, 1f - s.VeteranKnightPct * n);
+        private static float WorkerFactor(RogueStats s, int n) => Mathf.Max(0.5f, 1f - s.VeteranWorkerPct * n);
+        private static int FarmerCoins(int n) => n / 5;
+
+        /// <summary>Resolved totals for the landing toast, e.g. "弓手 12 名 → 弓箭伤害 +60%".</summary>
+        private static List<string> DescribeVeteranBonuses(RunState run, RogueStats s)
+        {
+            var parts = new List<string>();
+            var a = V(run, "Archer");
+            if (a > 0 && s.VeteranArcherPct > 0f)
+                parts.Add($"弓手 {a} 名 → 弓箭伤害 +{Mathf.RoundToInt((ArcherMult(s, a) - 1f) * 100f)}%");
+            var k = V(run, "Knight");
+            if (k > 0 && s.VeteranKnightPct > 0f)
+                parts.Add($"骑士 {k} 名 → 受到伤害 -{Mathf.RoundToInt((1f - KnightTakenFactor(s, k)) * 100f)}%");
+            var w = V(run, "Worker");
+            if (w > 0 && s.VeteranWorkerPct > 0f)
+                parts.Add($"工人 {w} 名 → 工时 -{Mathf.RoundToInt((1f - WorkerFactor(s, w)) * 100f)}%");
+            var p = V(run, "Pikeman");
+            if (p > 0 && s.VeteranPikemanPct > 0f)
+                parts.Add($"长枪兵 {p} 名 → 攻城伤害 +{Mathf.RoundToInt((PikemanMult(s, p) - 1f) * 100f)}%");
+            var f = V(run, "Farmer");
+            if (f > 0 && s.VeteranFarmers)
+                parts.Add($"农民 {f} 名 → 每块农田收获 +{FarmerCoins(f)} 金币");
+            return parts;
         }
 
         // ───────────── Wharf ─────────────

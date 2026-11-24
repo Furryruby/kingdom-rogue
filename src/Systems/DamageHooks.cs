@@ -68,7 +68,7 @@ namespace KingdomRogue.Systems
                     var mult = 1f;
                     if (RunManager.HasRun)
                     {
-                        mult = OutgoingMultiplier(__1, __2);
+                        mult = OutgoingMultiplier(__1, __2, victim);
                         if (arrow && HuntEffects.IsWildlife(victim))
                             mult *= RunManager.Stats.WildlifeDamageMult;
                         __0 = Scale(__0, mult);
@@ -111,6 +111,19 @@ namespace KingdomRogue.Systems
                         Thorns(__1, victim);
                     if (s.WallUndying && __0 > 0 && KingdomEffects.TryUndying(wall, __instance, __0))
                         return false;
+                }
+                else
+                {
+                    var knight = victim.GetComponent<Knight>();
+                    if (knight != null)
+                    {
+                        var s = RunManager.Stats;
+                        // 反伤: any melee hit that was not cancelled by protection reflects, even if the hit itself rounds down to 0.
+                        if (s.KnightThorns > 0 && IsMeleeHit(__2))
+                            KnightThornsHit(__1, victim);
+                        if (s.KnightUndying && __0 > 0 && KingdomEffects.TryUndyingKnight(__instance, __0))
+                            return false;
+                    }
                 }
                 return __0 > 0;
             }
@@ -162,7 +175,7 @@ namespace KingdomRogue.Systems
                 var chance = 0f;
                 if ((__2 & DamageSource.Arrow) != 0)
                     chance += s.ArrowKillCoinChance;
-                if ((__2 & DamageSource.Knight) != 0)
+                if (_thornsKnight)
                     chance += s.KnightKillCoinChance;
                 if (!wildlife && RunManager.IsNight)
                     chance += s.NightKillCoinChance;
@@ -248,6 +261,55 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"Crown sacrifice hit {hit} enemies");
         }
 
+        private static bool IsMeleeHit(DamageSource source) =>
+            (source & (DamageSource.GreedProjectile | DamageSource.BoulderEnemy)) == 0;
+
+        // True only while a knight-thorns hit is being delivered, so its kill is credited to the thorns coin chance.
+        private static bool _thornsKnight;
+
+        /// <summary>Reflected damage = thorns points x thorns multiplier, rounded, at least 1.</summary>
+        public static int KnightThornsDamage(Data.RogueStats s) =>
+            s.KnightThorns <= 0 ? 0 : Math.Max(1, (int)Math.Round(s.KnightThorns * s.KnightThornsMult, MidpointRounding.AwayFromZero));
+
+        private static void KnightThornsHit(GameObject damager, GameObject knight)
+        {
+            var d = damager != null ? damager.GetComponent<Damageable>() : null;
+            if (d == null || d.isDead)
+                return;
+            var dmg = KnightThornsDamage(RunManager.Stats);
+            if (dmg <= 0)
+                return;
+            _thornsKnight = true;
+            try { d.ReceiveDamage(dmg, knight, DamageSource.Trap); }
+            finally { _thornsKnight = false; }
+            if (Plugin.LogDamage.Value)
+                RogueLog.Info($"[dmg] knight thorns {dmg} -> {damager.name} hp={d.hitPoints} dead={d.isDead}");
+        }
+
+        private static readonly System.Collections.Generic.List<float> KnightXs = new();
+        private static float _knightScanAt = -1f;
+
+        /// <summary>True when a living knight stands within <paramref name="range"/> of <paramref name="x"/> (positions cached for 0.5s).</summary>
+        private static bool KnightNear(float x, float range)
+        {
+            var now = Time.realtimeSinceStartup;
+            if (now >= _knightScanAt)
+            {
+                _knightScanAt = now + 0.5f;
+                KnightXs.Clear();
+                foreach (var k in GameAccess.FindAll<Knight>())
+                {
+                    var dmg = k != null ? k._damageable : null;
+                    if (k != null && (dmg == null || !dmg.isDead))
+                        KnightXs.Add(k.transform.position.x);
+                }
+            }
+            foreach (var kx in KnightXs)
+                if (Mathf.Abs(kx - x) <= range)
+                    return true;
+            return false;
+        }
+
         private static void Thorns(GameObject damager, GameObject wall)
         {
             var d = damager != null ? damager.GetComponent<Damageable>() : null;
@@ -260,7 +322,7 @@ namespace KingdomRogue.Systems
 
         private static float _lastKingDist = -1f;
 
-        private static float OutgoingMultiplier(GameObject damager, DamageSource source)
+        private static float OutgoingMultiplier(GameObject damager, DamageSource source, GameObject victim)
         {
             var s = RunManager.Stats;
             var run = RunManager.Run;
@@ -292,11 +354,14 @@ namespace KingdomRogue.Systems
                     mult *= s.MarksmanDamageMult;
                 if (run != null && run.SacrificeActive)
                     mult *= 1.6f;
-                if (s.KnightArcherDamageMult > 1f)
+                var squadArcher = s.KnightArcherDamageMult > 1f || s.SquadArcherPortalMult > 1f;
+                var archer = squadArcher && attacker != null ? attacker.GetComponent<Archer>() : null;
+                if (archer != null && archer.HasKnight())
                 {
-                    var archer = attacker != null ? attacker.GetComponent<Archer>() : null;
-                    if (archer != null && archer.HasKnight())
-                        mult *= s.KnightArcherDamageMult;
+                    mult *= s.KnightArcherDamageMult;
+                    // 攻城盾卫: archers following a knight hit portals harder.
+                    if (s.SquadArcherPortalMult > 1f && victim != null && IsPortal(victim))
+                        mult *= s.SquadArcherPortalMult;
                 }
                 var crit = s.CritChance + (s.PerfectAim && s.BlessArcher ? 0.15f : 0f);
                 if (crit > 0f && UnityEngine.Random.value < crit)
@@ -305,8 +370,6 @@ namespace KingdomRogue.Systems
             if ((source & DamageSource.Knight) != 0)
             {
                 mult *= s.KnightDamageMult;
-                if (elite == EliteKind.Paladin)
-                    mult *= s.PaladinDamageMult;
             }
             if ((source & (DamageSource.Bolt | DamageSource.Pike)) != 0)
                 mult *= s.SiegeDamageMult * (1f + s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3));
@@ -340,21 +403,37 @@ namespace KingdomRogue.Systems
             {
                 var farmBonus = Mathf.Min(0.3f, s.WallDamagePerFarmland * StatApplier.FarmlandCount);
                 var night = RunManager.IsNight ? s.WallDamageTakenNightMult : 1f;
-                return common * s.WallDamageTakenMult * (1f - farmBonus) * night;
+                var shield = s.KnightShieldWallPct > 0f && KnightNear(wall.transform.position.x, 5f) ? 1f - s.KnightShieldWallPct : 1f;
+                return common * s.WallDamageTakenMult * (1f - farmBonus) * night * shield;
             }
 
             var mult = common * s.UnitDamageTakenMult;
             if (victim.GetComponent<Farmer>() != null || victim.GetComponent<Worker>() != null || victim.GetComponent<Peasant>() != null)
                 mult *= s.CivilianDamageTakenMult;
-            if (victim.GetComponent<Knight>() != null)
-                mult *= s.KnightDamageTakenMult;
+            var knight = victim.GetComponent<Knight>();
+            if (knight != null)
+                mult *= s.KnightTakenMult;
 
             var elite = EliteUnits.KindOf(victim);
             if (elite == EliteKind.Paladin)
                 mult *= s.PaladinDamageTakenMult;
             if (StructureManager.InBannerAura(victim.transform.position.x))
                 mult *= elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.56f : 0.75f;
-            return mult;
+            if (knight != null)
+            {
+                // 攻城盾卫: knights charging a portal (the expedition squad) take less damage.
+                if (s.SquadKnightTakenMult < 1f && IsCharging(knight))
+                    mult *= s.SquadKnightTakenMult;
+                // All reductions multiply, but never below x0.2 (contract/night increases apply on top).
+                mult = Mathf.Max(0.2f, mult);
+            }
+            return common * mult;
+        }
+
+        private static bool IsCharging(Knight k)
+        {
+            try { return k.isCharging; }
+            catch { return false; }
         }
 
         /// <summary>Multiplies integer damage, rounding the fractional part stochastically.</summary>

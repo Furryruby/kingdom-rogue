@@ -120,7 +120,7 @@ namespace KingdomRogue.Data
                 _ => "钱袋换成奥林匹斯的赫尔墨斯钱袋，能装下更多金币（多出的金币不再从袋口掉出）",
                 (s, _) => s.HermesPurse = true);
             AddCard("eco_compound", School.Treasury, Tier.Advanced, Rarity.Epic, 1, "复利契据",
-                _ => "利息比例 +5%，利息上限 ×3（需要皇家银行才有利息）",
+                _ => "利息比例 +5%，利息上限 ×3（需要已拥有皇家银行；皇家银行被夺走后失效）",
                 (s, _) => { s.InterestPct += 0.05f; s.InterestCapMult *= 3f; }, requires: "eco_interest");
         }
 
@@ -187,13 +187,6 @@ namespace KingdomRogue.Data
                 Name = "追猎犬",
                 Desc = _ => "弓手发现猎物的距离与离开城墙打猎的范围 +50%",
                 Apply = (s, _) => s.HuntRangeMult *= 1.5f,
-            });
-            Add(new UpgradeDef
-            {
-                Id = "hunt_boarking", School = School.Hunt, Tier = Tier.Advanced, Rarity = Rarity.Rare, MaxStacks = 1,
-                Name = "猎王",
-                Desc = _ => "猎杀野猪时额外掉落 15 枚金币",
-                Apply = (s, _) => s.BoarKillCoins += 15,
             });
         }
 
@@ -288,9 +281,9 @@ namespace KingdomRogue.Data
             Add(new UpgradeDef
             {
                 Id = "war_knight", School = School.Knight, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 3,
-                Name = "骑士誓约",
-                Desc = n => $"骑士伤害 +{50 * n}%，攻击间隔 -{10 * n}%",
-                Apply = (s, n) => { s.KnightDamageMult += 0.5f * n; s.KnightCooldownMult *= 1f - 0.1f * n; },
+                Name = "坚盾誓约",
+                Desc = n => $"骑士受到的伤害 -{20 * n}%；骑士被敌人近战攻击时，对攻击者反伤 {n} 点",
+                Apply = (s, n) => { s.KnightTakenMult *= 1f - 0.2f * n; s.KnightThorns += n; },
             });
             Add(new UpgradeDef
             {
@@ -303,15 +296,18 @@ namespace KingdomRogue.Data
             {
                 Id = "unit_paladin", School = School.Knight, Tier = Tier.Advanced, Rarity = Rarity.Epic, MaxStacks = 1, Tag = "★特殊单位",
                 Name = "圣骑士团",
-                Desc = _ => "所有骑士晋升为圣骑士：头顶白星，伤害 ×1.5，受到伤害 -50%",
-                Apply = (s, _) => s.Paladins = true,
+                Desc = _ => "所有骑士晋升为圣骑士：头顶白星，受到伤害 -50%，反伤伤害 ×2",
+                Apply = (s, _) => { s.Paladins = true; s.KnightThornsMult *= 2f; },
             });
             AddBlessing("build_bless_knight", School.Knight, "神像祝福·骑", "骑士", s => s.BlessKnight = true);
             AddStructure("struct_banner", School.Knight, StructureKind.Banner, Rarity.Rare, "战旗",
                 "在君主当前位置插下战旗：半径 8 内友军伤害 +40%，受到伤害 -25%");
             AddCard("knight_squire", School.Knight, Tier.Basic, Rarity.Common, 2, "侍从学徒",
                 n => $"盾牌价格 -{n} 枚金币，骑士受到的伤害 -{10 * n}%",
-                (s, n) => { s.ShieldPriceCut += n; s.KnightDamageTakenMult *= 1f - 0.1f * n; });
+                (s, n) => { s.ShieldPriceCut += n; s.KnightTakenMult *= 1f - 0.1f * n; });
+            AddCard("knight_shieldwall", School.Knight, Tier.Advanced, Rarity.Rare, 1, "盾墙",
+                _ => "骑士站在城墙 5 格内时，该城墙受到的伤害 -25%",
+                (s, _) => s.KnightShieldWallPct += 0.25f);
         }
 
         // ───────────── 🟠 攻城 ─────────────
@@ -407,30 +403,34 @@ namespace KingdomRogue.Data
                 n => $"登陆新岛时，每名随船单位带来 {n} 枚金币",
                 (s, n) => s.LandingCoinsPerPassenger += n);
             AddCard("voy_veterans", School.Voyage, Tier.Advanced, Rarity.Epic, 1, "老兵传承",
-                _ => "随船登岛者成为老兵（本局永久，每种最多 15）。每名：弓手 箭伤 +2%，骑士 +5%，工人 工时 -2%，长枪兵 攻城 +3%",
-                (s, _) => { s.VeteranArcherPct += 0.02f; s.VeteranKnightPct += 0.05f; s.VeteranWorkerPct += 0.02f; s.VeteranPikemanPct += 0.03f; });
+                _ => "随船登岛者成为老兵（本局永久，按人数累加，每种最多 15 名）。每名老兵：弓手 弓箭伤害 +5%，骑士 受到伤害 -3%，工人 工时 -4%，长枪兵 攻城伤害 +6%；每 5 名老兵农民，每块农田收获 +1 金币",
+                (s, _) =>
+                {
+                    s.VeteranArcherPct += 0.05f; s.VeteranKnightPct += 0.03f; s.VeteranWorkerPct += 0.04f; s.VeteranPikemanPct += 0.06f;
+                    s.VeteranFarmers = true;
+                });
         }
 
         private static void AddFusions()
         {
             AddFusion("fus_navyarcher", School.Voyage, School.Archery, "海军弓手",
-                "每名随船登岛的老兵弓手再使弓箭伤害 +3%（最多 15 名）",
-                s => s.VeteranArcherPct += 0.03f);
+                "每名老兵弓手再使弓箭伤害 +4%（按人数累加，最多 15 名，合计每名 +9%）",
+                s => s.VeteranArcherPct += 0.04f);
             AddFusion("fus_craftsmen", School.Voyage, School.Bulwark, "工匠移民",
-                "每名随船登岛的老兵工人再使工时 -3%（最多 15 名，工时最低 50%）",
-                s => s.VeteranWorkerPct += 0.03f);
+                "每名老兵工人再使工时 -2%（按人数累加，最多 15 名，合计每名 -6%，工时最低 50%）",
+                s => s.VeteranWorkerPct += 0.02f);
             AddFusion("fus_migration", School.Voyage, School.Harvest, "移民潮",
                 "登陆新岛时，每名随船农民额外带来 2 名平民",
                 s => s.MigrantsPerFarmer += 2);
             AddFusion("fus_expedition", School.Voyage, School.Knight, "远征骑士",
-                "每名随船登岛的老兵骑士再使骑士伤害 +6%（最多 15 名）",
-                s => s.VeteranKnightPct += 0.06f);
+                "每名老兵骑士再使骑士受到的伤害 -2%（按人数累加，最多 15 名，合计每名 -5%）",
+                s => s.VeteranKnightPct += 0.02f);
             AddFusion("fus_seatrade", School.Voyage, School.Treasury, "海外贸易",
                 "登陆新岛时，额外获得钱袋金币 20% 的金币",
                 s => s.LandingTradePct += 0.2f);
             AddFusion("fus_navygun", School.Voyage, School.Siege, "海军炮手",
-                "每名随船登岛的老兵长枪兵再使攻城伤害 +4%（最多 15 名）",
-                s => s.VeteranPikemanPct += 0.04f);
+                "每名老兵长枪兵再使攻城伤害 +5%（按人数累加，最多 15 名，合计每名 +11%）",
+                s => s.VeteranPikemanPct += 0.05f);
             AddFusion("fus_farmtax", School.Treasury, School.Harvest, "农业税",
                 "每天黎明，每块农田上交 1 枚金币",
                 s => s.DawnCoinsPerFarmland += 1);
@@ -478,9 +478,9 @@ namespace KingdomRogue.Data
             AddFusion("fus_thorns", School.Bulwark, School.Blood, "荆棘墙",
                 "敌人每次攻击城墙都会受到 1 点反伤",
                 s => s.WallThorns = true);
-            AddFusion("fus_siegeknight", School.Knight, School.Siege, "攻城骑士",
-                "骑士对传送门的伤害 ×2",
-                s => s.KnightPortalDamageMult *= 2f);
+            AddFusion("fus_siegeknight", School.Knight, School.Siege, "攻城盾卫",
+                "远征小队（攻打传送门）里的骑士受到的伤害 -50%；同队弓手对传送门的伤害 +50%",
+                s => { s.SquadKnightTakenMult *= 0.5f; s.SquadArcherPortalMult *= 1.5f; });
             AddFusion("fus_martyr", School.Knight, School.Blood, "殉道者",
                 "骑士阵亡时，周围 8 格内的友军 10 秒内无敌",
                 s => s.MartyrKnights = true);
@@ -491,13 +491,13 @@ namespace KingdomRogue.Data
                 "火焰伤害 ×2，但夜间城墙受到的伤害 +20%",
                 s => { s.FireDamageMult *= 2f; s.WallDamageTakenNightMult *= 1.2f; });
             AddFusion("fus_crownsac", School.Crown, School.Blood, "王冠献祭",
-                "王冠护符挡下攻击时，君主周围 15 格内的敌人受到 3 点伤害",
-                s => s.CrownSacrifice = true);
+                "王冠护符挡下攻击时，君主周围 15 格内的敌人受到 3 点伤害（需要已拥有王冠护符）",
+                s => s.CrownSacrifice = true, requires: "war_ward");
             AddFusion("fus_goldlegion", School.Treasury, School.Archery, "黄金军团",
                 "弓箭击杀敌人时 25% 概率掉落 1 枚金币",
                 s => s.ArrowKillCoinChance += 0.25f);
-            AddFusion("fus_warspoils", School.Treasury, School.Knight, "以战养战",
-                "骑士击杀敌人时 50% 概率掉落 1 枚金币",
+            AddFusion("fus_warspoils", School.Treasury, School.Knight, "荆棘赏金",
+                "骑士反伤击杀敌人时 50% 概率掉落 1 枚金币",
                 s => s.KnightKillCoinChance += 0.5f);
             AddFusion("fus_mintmaster", School.Treasury, School.Crown, "铸币税",
                 "立即在君主脚下建造一座铸币所；每座铸币所每天多产出 2 枚金币",
@@ -552,8 +552,8 @@ namespace KingdomRogue.Data
                 "每天黎明在城堡旁出现 2 名平民",
                 s => s.PeasantsPerDawn += 2);
             AddKing("king_roundtable", School.Knight, Tier.King, "圆桌骑士",
-                "骑士伤害 ×1.5，受到伤害 -30%，并每天获得骑士神像祝福",
-                s => { s.KnightDamageMult *= 1.5f; s.KnightDamageTakenMult *= 0.7f; s.BlessKnight = true; });
+                "骑士受到的伤害 -40%，反伤伤害 ×2，并每天获得骑士神像祝福",
+                s => { s.KnightTakenMult *= 0.6f; s.KnightThornsMult *= 2f; s.BlessKnight = true; });
             AddKing("king_arsenal", School.Siege, Tier.King, "兵工厂",
                 "投石机、弩炮与长矛兵伤害 ×2，火焰伤害 ×1.5",
                 s => { s.SiegeDamageMult *= 2f; s.CatapultDamageMult *= 2f; s.FireDamageMult *= 1.5f; });
@@ -580,8 +580,8 @@ namespace KingdomRogue.Data
                 "每晚每座城墙第一次即将被摧毁时，改为恢复 50% 生命",
                 s => s.WallUndying = true, "king_architect");
             AddKing("king_excalibur", School.Knight, Tier.KingAdvanced, "王者之剑",
-                "骑士伤害再 ×2，骑士击杀敌人必定掉落 1 枚金币",
-                s => { s.KnightDamageMult *= 2f; s.KnightKillCoinChance += 1f; }, "king_roundtable");
+                "骑士反伤伤害再 ×3；每名骑士每晚第一次将被击倒时，改为回满生命；骑士反伤击杀敌人必定掉落 1 枚金币",
+                s => { s.KnightThornsMult *= 3f; s.KnightUndying = true; s.KnightKillCoinChance += 1f; }, "king_roundtable");
             AddKing("king_doomcannon", School.Siege, Tier.KingAdvanced, "末日火炮",
                 "特殊建筑效果 ×2（烽火台灼烧范围与伤害、铸币所产出、战旗范围）",
                 s => s.StructurePowerMult *= 2f, "king_arsenal");
@@ -660,11 +660,11 @@ namespace KingdomRogue.Data
             });
         }
 
-        private static void AddFusion(string id, School a, School b, string name, string desc, Action<RogueStats> apply, Action onAcquire = null)
+        private static void AddFusion(string id, School a, School b, string name, string desc, Action<RogueStats> apply, Action onAcquire = null, string requires = null)
         {
             Add(new UpgradeDef
             {
-                Id = id, School = a, School2 = b, Tier = Tier.Fusion, Rarity = Rarity.Epic, MaxStacks = 1,
+                Id = id, School = a, School2 = b, Tier = Tier.Fusion, Rarity = Rarity.Epic, MaxStacks = 1, Requires = requires,
                 Name = name,
                 Desc = _ => desc,
                 Apply = (s, _) => apply(s),

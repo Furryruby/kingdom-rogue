@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KingdomRogue.Core;
@@ -387,7 +387,7 @@ namespace KingdomRogue.Run
                 .Select(x => $"{x.Name}={x.Now}");
             RogueLog.Info($"[stats] dawn={Run.DawnCount} picks={Run.PickOrder.Count} drafts={Run.PendingDrafts} contracts={Run.PendingContracts} " +
                           $"redMoons={Run.RedMoonsSurvived} loan={Run.LoanDawnsLeft} greed={Run.GreedNightsLeft} night={IsNight} redMoon={IsRedMoon} " +
-                          $"land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
+                          $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
             RogueLog.Info("[stats] " + string.Join(" ", diffs));
             RogueLog.Info("[stats] picks: " + string.Join(",", Run.PickOrder));
             try { StatApplier.DumpPrices(); }
@@ -620,7 +620,7 @@ namespace KingdomRogue.Run
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
             stats.UnitDamageTakenMult = Mathf.Max(0.3f, stats.UnitDamageTakenMult);
             stats.WallDamageTakenMult = Mathf.Max(0.2f, stats.WallDamageTakenMult);
-            stats.KnightDamageTakenMult = Mathf.Max(0.3f, stats.KnightDamageTakenMult);
+            stats.KnightTakenMult = Mathf.Max(0.2f, stats.KnightTakenMult);
             Stats = stats;
             StatsChanged?.Invoke();
         }
