@@ -188,6 +188,19 @@ namespace KingdomRogue.UI
                     GameAccess.GiveCoins(GameAccess.MainPlayer(), 50);
                     RogueLog.Info("Debug: +50 coins");
                 }
+                if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F2))
+                    VoyageEffects.DebugSail();
+                if (Input.GetKeyDown(KeyCode.F3))
+                {
+                    if (ctrl && shift)
+                        VoyageEffects.DebugSpawnCrew();
+                    else if (ctrl)
+                        VoyageEffects.DebugSummon();
+                    else if (shift)
+                        VoyageEffects.DumpEmbarkables();
+                    else
+                        VoyageEffects.DebugLaunchBoat();
+                }
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F7))
                     VoyageEffects.DebugSimulateLanding();
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F7))

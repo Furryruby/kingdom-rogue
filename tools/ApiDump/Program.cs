@@ -74,7 +74,7 @@ static void Dump(TypeDefinition type, StringBuilder sb, bool withBases)
     foreach (var p in type.Properties.OrderBy(p => p.Name))
         sb.AppendLine($"  P {(p.GetMethod?.IsStatic == true ? "static " : "")}{p.PropertyType.Name} {p.Name}{(p.SetMethod != null ? " {set}" : "")}");
     foreach (var m in type.Methods.Where(m => !m.IsSpecialName || m.Name == ".ctor").Where(m => m.Name != ".ctor").OrderBy(m => m.Name))
-        sb.AppendLine($"  M {(m.IsStatic ? "static " : "")}{(m.IsVirtual ? "virtual " : "")}{m.ReturnType.Name} {m.Name}({Params(m)})");
+        sb.AppendLine($"  M {(m.IsStatic ? "static " : "")}{(m.IsVirtual ? "virtual " : "")}{m.ReturnType.Name} {m.Name}{(m.HasGenericParameters ? "<" + string.Join(",", m.GenericParameters.Select(g => g.Name)) + ">" : "")}({Params(m)})");
     foreach (var e in type.Events)
         sb.AppendLine($"  E {e.EventType.Name} {e.Name}");
     if (!withBases) return;

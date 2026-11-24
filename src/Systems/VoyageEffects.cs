@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
 using KingdomRogue.Core;
 using KingdomRogue.Data;
 using KingdomRogue.Run;
@@ -24,7 +25,10 @@ namespace KingdomRogue.Systems
         {
             var awake = AccessTools.Method(typeof(Boat), nameof(Boat.Awake));
             if (awake != null)
-                harmony.Patch(awake, prefix: new HarmonyMethod(typeof(VoyageEffects), nameof(BoatAwake_Prefix)));
+                harmony.Patch(awake, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(BoatAwake_Postfix)));
+            var canEmbark = AccessTools.PropertyGetter(typeof(EmbarkableRegistrar), nameof(EmbarkableRegistrar.CanPikemenAndFarmersEmbarkMainBoat));
+            if (canEmbark != null)
+                harmony.Patch(canEmbark, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(CanPikemenAndFarmersEmbark_Postfix)));
             var sail = AccessTools.Method(typeof(Boat), nameof(Boat.SailAway));
             if (sail != null)
                 harmony.Patch(sail, prefix: new HarmonyMethod(typeof(VoyageEffects), nameof(SailAway_Prefix)));
@@ -58,35 +62,166 @@ namespace KingdomRogue.Systems
 
         // ───────────── Boat capacity ─────────────
 
-        private static void BoatAwake_Prefix(Boat __instance)
+        private static void BoatAwake_Postfix(Boat __instance)
         {
             try
             {
                 if (RunManager.HasRun && __instance != null)
                     ApplyCapacity(__instance, RunManager.Stats);
             }
-            catch (Exception ex) { RogueLog.Debug("BoatAwake_Prefix: " + ex.Message); }
+            catch (Exception ex) { RogueLog.Debug("BoatAwake_Postfix: " + ex.Message); }
         }
 
+        private static bool? _vanillaFarmersEmbark;
+
+        private static bool FarmersMayEmbark(RogueStats s) => s.BoatExtraFarmers > 0 || s.BoatExtraPikemen > 0;
+
+        // Outside challenge islands (OptionalBehaviours.PikemenAndFarmersCanEmbark) farmers and pikemen never board the main boat.
+        private static void CanPikemenAndFarmersEmbark_Postfix(ref bool __result)
+        {
+            _vanillaFarmersEmbark ??= __result;
+            if (!__result && RunManager.HasRun && FarmersMayEmbark(RunManager.Stats))
+                __result = true;
+        }
+
+        // Boat.Awake turns maxFarmers/maxWorkers/... into EmbarkeeSlot lists on its Embarkable (RegisterUnitSlots<T>) and never
+        // reads the fields again, so capacity is changed by resizing those lists.
         private static void ApplyCapacity(Boat b, RogueStats s)
         {
+            var emb = b._embarkable;
+            var slots = emb != null ? emb._slots : null;
+            if (slots == null)
+                return;
             if (!BoatBase.TryGetValue(b.Pointer, out var baseCaps))
             {
-                baseCaps = new[] { b.maxFarmers, b.maxWorkers, b.maxPikemen, b.maxKnights };
+                if (_vanillaFarmersEmbark == null)
+                    foreach (var r in GameAccess.FindAll<EmbarkableRegistrar>())
+                        if (r != null)
+                        {
+                            _ = r.CanPikemenAndFarmersEmbarkMainBoat; // the getter postfix records the vanilla value
+                            break;
+                        }
+                var farmersVanilla = _vanillaFarmersEmbark == true;
+                baseCaps = new[] { farmersVanilla ? b.maxFarmers : 0, b.maxWorkers, farmersVanilla ? b.maxPikemen : 0, b.maxKnights };
                 BoatBase[b.Pointer] = baseCaps;
             }
             int Cap(int baseValue, int extra) => Mathf.RoundToInt((baseValue + extra) * s.BoatCapacityMult);
-            var farmers = Cap(baseCaps[0], s.BoatExtraFarmers);
-            var workers = Cap(baseCaps[1], s.BoatExtraWorkers);
-            var pikemen = Cap(baseCaps[2], s.BoatExtraPikemen);
-            var knights = Cap(baseCaps[3], s.BoatExtraKnights);
-            if (b.maxFarmers == farmers && b.maxWorkers == workers && b.maxPikemen == pikemen && b.maxKnights == knights)
+            var want = new Dictionary<string, int>
+            {
+                ["Farmer"] = Cap(baseCaps[0], s.BoatExtraFarmers),
+                ["Worker"] = Cap(baseCaps[1], s.BoatExtraWorkers),
+                ["Pikeman"] = Cap(baseCaps[2], s.BoatExtraPikemen),
+                ["Knight"] = Cap(baseCaps[3], s.BoatExtraKnights),
+            };
+            var present = new HashSet<string>();
+            foreach (var kv in slots)
+                if (kv.Key != null)
+                    present.Add(kv.Key.Name);
+            var addedTypes = new List<Il2CppSystem.Type>();
+            foreach (var type in new[] { Il2CppType.Of<Farmer>(), Il2CppType.Of<Pikeman>() })
+            {
+                if (present.Contains(type.Name) || want[type.Name] <= 0)
+                    continue;
+                slots[type] = new Il2CppSystem.Collections.Generic.List<EmbarkeeSlot>();
+                addedTypes.Add(type);
+            }
+            var changed = new List<string>();
+            var evict = new Il2CppSystem.Collections.Generic.List<EmbarkeeSlot>();
+            foreach (var kv in slots)
+            {
+                var type = kv.Key;
+                var list = kv.Value;
+                if (type == null || list == null || !want.TryGetValue(type.Name, out var target))
+                    continue;
+                var before = list.Count;
+                while (list.Count < target)
+                    list.Add(new EmbarkeeSlot(emb, type, list.Count));
+                while (list.Count > target && list.Count > 0)
+                {
+                    var last = list[list.Count - 1];
+                    if (last != null && last.IsOccupied)
+                    {
+                        // Removed later, once the passenger has stepped off.
+                        for (var i = target; i < list.Count; i++)
+                            if (list[i] != null && list[i].IsOccupied)
+                                evict.Add(list[i]);
+                        break;
+                    }
+                    list.RemoveAt(list.Count - 1);
+                }
+                if (list.Count != before)
+                    changed.Add($"{type.Name} {before}->{list.Count}");
+            }
+            if (evict.Count > 0)
+            {
+                RogueLog.Info($"Boat capacity reduced: disembarking {evict.Count} passengers from removed slots");
+                emb.DisembarkUnitsInSlots(evict);
+            }
+            if (b.HasSummonedPassengers)
+                GrantBoarding(emb, slots);
+            if (changed.Count == 0)
                 return;
-            b.maxFarmers = farmers;
-            b.maxWorkers = workers;
-            b.maxPikemen = pikemen;
-            b.maxKnights = knights;
-            RogueLog.Info($"Boat capacity farmers={farmers} workers={workers} pikemen={pikemen} knights={knights} (base {string.Join("/", baseCaps)})");
+            RogueLog.Info($"Boat slots {string.Join(", ", changed)} (base farmers/workers/pikemen/knights {string.Join("/", baseCaps)}, mult {s.BoatCapacityMult:F1})");
+            ReseatPassengers(emb, slots);
+            foreach (var r in GameAccess.FindAll<EmbarkableRegistrar>())
+            {
+                if (r == null)
+                    continue;
+                // The registrar indexes embarkables per unit type (RegisterEmbarkable<T>); new slot types need an entry too.
+                var index = r._embarkables;
+                foreach (var type in addedTypes)
+                {
+                    if (index == null)
+                        break;
+                    if (!index.ContainsKey(type))
+                        index[type] = new Il2CppSystem.Collections.Generic.HashSet<Embarkable>();
+                    index[type].Add(emb);
+                }
+                if (b.HasSummonedPassengers)
+                    r.DistributeEmbarkees();
+            }
+        }
+
+        // A loaded save restores passengers (IsEmbarked + SlotID) during Boat.Awake, before the run is loaded and the extra
+        // slots exist; those passengers stay on deck without a slot and would be left behind, so seat them once the slots exist.
+        private static void ReseatPassengers(Embarkable emb, Il2CppSystem.Collections.Generic.Dictionary<Il2CppSystem.Type, Il2CppSystem.Collections.Generic.List<EmbarkeeSlot>> slots)
+        {
+            int seated = 0;
+            foreach (var e in GameAccess.FindAll<Embarkee>())
+            {
+                if (e == null || !e.IsEmbarked || e._embarkable == null || e._embarkable.Pointer != emb.Pointer)
+                    continue;
+                foreach (var kv in slots)
+                {
+                    if (e.GetComponent(kv.Key) == null)
+                        continue;
+                    var list = kv.Value;
+                    int id = e.SlotID;
+                    if (id >= 0 && id < list.Count && !list[id].IsOccupied)
+                    {
+                        list[id].OccupyBy(e);
+                        seated++;
+                    }
+                    break;
+                }
+            }
+            if (seated > 0)
+                RogueLog.Info($"Boat: seated {seated} restored passengers in their slots");
+        }
+
+        // The bell only opens boarding for the types the boat had at that moment; added farmer/pikeman slots need it too.
+        private static void GrantBoarding(Embarkable emb, Il2CppSystem.Collections.Generic.Dictionary<Il2CppSystem.Type, Il2CppSystem.Collections.Generic.List<EmbarkeeSlot>> slots)
+        {
+            var perms = emb._boardingPermissions;
+            foreach (var type in new[] { Il2CppType.Of<Farmer>(), Il2CppType.Of<Pikeman>() })
+            {
+                if (!slots.ContainsKey(type) || slots[type].Count == 0)
+                    continue;
+                if (perms != null && perms.ContainsKey(type) && perms[type])
+                    continue;
+                emb.ToggleBoardingPermission(type, true, true);
+                RogueLog.Info($"Boat boarding opened for {type.Name}");
+            }
         }
 
         // ───────────── Passengers ─────────────
@@ -102,6 +237,7 @@ namespace KingdomRogue.Systems
                 run.LastVoyage = counts;
                 RunManager.MarkDirty();
                 RogueLog.Info("Sail away with " + Describe(counts));
+                DumpEmbarkables();
             }
             catch (Exception ex) { RogueLog.Warn("SailAway_Prefix: " + ex.Message); }
         }
@@ -109,19 +245,21 @@ namespace KingdomRogue.Systems
         private static Dictionary<string, int> CountPassengers()
         {
             var counts = new Dictionary<string, int>();
-            foreach (var e in GameAccess.FindAll<Embarkee>(includeInactive: true))
+            // Units seated in a boat slot are what actually sails; Embarkee.IsEmbarked alone can stay set on units without a seat.
+            foreach (var emb in GameAccess.FindAll<Embarkable>())
             {
-                if (e == null || !e.IsEmbarked)
+                if (emb == null || emb._slots == null || emb.GetComponent<Boat>() == null)
                     continue;
-                var go = e.gameObject;
-                string kind =
-                    go.GetComponent<Archer>() != null ? "Archer" :
-                    go.GetComponent<Knight>() != null ? "Knight" :
-                    go.GetComponent<Pikeman>() != null ? "Pikeman" :
-                    go.GetComponent<Worker>() != null ? "Worker" :
-                    go.GetComponent<Farmer>() != null ? "Farmer" :
-                    go.GetComponent<Peasant>() != null ? "Peasant" : "Other";
-                counts[kind] = counts.TryGetValue(kind, out var n) ? n + 1 : 1;
+                foreach (var kv in emb._slots)
+                {
+                    var list = kv.Value;
+                    for (var i = 0; list != null && i < list.Count; i++)
+                        if (list[i] != null && list[i].IsOccupied)
+                        {
+                            var name = kv.Key?.Name ?? "Other";
+                            counts[name] = counts.TryGetValue(name, out var n) ? n + 1 : 1;
+                        }
+                }
             }
             return counts;
         }
@@ -325,8 +463,124 @@ namespace KingdomRogue.Systems
             RunManager.MarkDirty();
         }
 
+        /// <summary>F3: launch the boat of every wharf that has not launched yet (skips collecting parts and building).</summary>
+        public static void DebugLaunchBoat()
+        {
+            var n = 0;
+            foreach (var w in GameAccess.FindAll<Wharf>(includeInactive: true))
+            {
+                if (w == null || w._boatLaunched)
+                    continue;
+                try
+                {
+                    w.LaunchBoat();
+                    n++;
+                    RogueLog.Info($"Debug: launched boat at wharf x={w.transform.position.x:F0}");
+                }
+                catch (Exception ex) { RogueLog.Warn("LaunchBoat: " + ex.Message); }
+            }
+            RunManager.Push(n > 0 ? $"调试：码头直接造好了船（{n}）" : "调试：没有可下水的码头", Color.cyan);
+        }
+
+        /// <summary>Ctrl+Shift+F3: spawn 8 farmers, workers, pikemen, knights and archers at the monarch (boat capacity tests).</summary>
+        public static void DebugSpawnCrew()
+        {
+            foreach (var tag in new[] { "Farmer", "Worker", "Pikeman", "Knight", "Archer" })
+                UnitSpawner.SpawnNearPlayer(tag, 8);
+            RogueLog.Info("Debug: spawned 8 x Farmer/Worker/Pikeman/Knight/Archer");
+            RunManager.Push("调试：生成农民/工人/长枪兵/骑士/弓手各 8 名", Color.cyan);
+        }
+
+        /// <summary>F2: sail the boat away now (Boat.SailAway, as if the monarch paid on deck).</summary>
+        public static void DebugSail()
+        {
+            var player = GameAccess.MainPlayer();
+            foreach (var b in GameAccess.FindAll<Boat>())
+            {
+                if (b == null)
+                    continue;
+                try { b.SailAway(player); RogueLog.Info($"Debug: SailAway at x={b.transform.position.x:F0} state={b.state}"); }
+                catch (Exception ex) { RogueLog.Warn("SailAway: " + ex.Message); }
+            }
+        }
+
+        /// <summary>Ctrl+F3: ring the boat bell (summon passengers) on every boat.</summary>
+        public static void DebugSummon()
+        {
+            foreach (var b in GameAccess.FindAll<Boat>())
+            {
+                if (b == null)
+                    continue;
+                try { b.OnBoatSummonBellRang(); RogueLog.Info($"Debug: rang boat bell at x={b.transform.position.x:F0}"); }
+                catch (Exception ex) { RogueLog.Warn("OnBoatSummonBellRang: " + ex.Message); }
+            }
+        }
+
+        /// <summary>Slot capacity and occupancy per unit type for every Embarkable (boats, Trojan horse, ...).</summary>
+        public static void DumpEmbarkables()
+        {
+            foreach (var r in GameAccess.FindAll<EmbarkableRegistrar>())
+            {
+                if (r == null)
+                    continue;
+                var idx = new List<string>();
+                try
+                {
+                    if (r._embarkables != null)
+                        foreach (var kv in r._embarkables)
+                            idx.Add($"{kv.Key?.Name}={kv.Value?.Count}");
+                    if (r._embarkees != null)
+                        foreach (var kv in r._embarkees)
+                            idx.Add($"embarkees.{kv.Key?.Name}={kv.Value?.Count}");
+                }
+                catch (Exception ex) { idx.Add("err " + ex.Message); }
+                RogueLog.Info($"[embark] registrar farmersPikemenMainBoat={r.CanPikemenAndFarmersEmbarkMainBoat} (vanilla {_vanillaFarmersEmbark}) {string.Join(" ", idx)}");
+            }
+            foreach (var e in GameAccess.FindAll<Embarkable>(includeInactive: true))
+            {
+                if (e == null)
+                    continue;
+                var parts = new List<string>();
+                try
+                {
+                    if (e._slots != null)
+                        foreach (var kv in e._slots)
+                        {
+                            var list = kv.Value;
+                            var occ = 0;
+                            for (var i = 0; list != null && i < list.Count; i++)
+                                if (list[i] != null && list[i].IsOccupied)
+                                    occ++;
+                            parts.Add($"{kv.Key?.Name}={occ}/{list?.Count}");
+                        }
+                }
+                catch (Exception ex) { parts.Add("slots err " + ex.Message); }
+                var counts = new List<string>();
+                try
+                {
+                    if (e._unitCounts != null)
+                        foreach (var kv in e._unitCounts)
+                            counts.Add($"{kv.Key?.Name}={kv.Value}");
+                }
+                catch { }
+                var perms = new List<string>();
+                try
+                {
+                    if (e._boardingPermissions != null)
+                        foreach (var kv in e._boardingPermissions)
+                            perms.Add($"{kv.Key?.Name}={(kv.Value ? 1 : 0)}");
+                }
+                catch { }
+                var boat = e.GetComponent<Boat>();
+                var boatInfo = boat != null ? $" boat(max f/w/p/k={boat.maxFarmers}/{boat.maxWorkers}/{boat.maxPikemen}/{boat.maxKnights} archerPos={boat._archerPositions?.Length} summoned={boat.HasSummonedPassengers} state={boat.state})" : "";
+                RogueLog.Info($"[embark] {e.name}@{e.transform.position.x:F0} active={e.gameObject.activeInHierarchy} group={e._sailAwayGroup}{boatInfo} slots[{string.Join(" ", parts)}] counts[{string.Join(" ", counts)}] perms[{string.Join(" ", perms)}] embarked[{Describe(CountPassengers())}]");
+            }
+        }
+
         public static void Dump()
         {
+            try { DumpEmbarkables(); }
+            catch (Exception ex) { RogueLog.Warn("DumpEmbarkables: " + ex.Message); }
             var parts = new List<string>();
             var player = GameAccess.MainPlayer();
             var wallet = player != null ? player.wallet : null;

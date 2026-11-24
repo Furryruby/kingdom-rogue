@@ -73,6 +73,15 @@ namespace KingdomRogue.Systems
             }
         }
 
+        private static readonly HashSet<string> Failed = new();
+
+        // One warning per tag, then silence: a broken promotion would otherwise repeat for every spawned unit.
+        private static void Fail(string tag, string message)
+        {
+            if (Failed.Add(tag))
+                RogueLog.Warn(message + " (further failures for this tag are not logged)");
+        }
+
         public static void Tick()
         {
             for (var i = Pending.Count - 1; i >= 0; i--)
@@ -86,13 +95,18 @@ namespace KingdomRogue.Systems
                 try
                 {
                     var character = p.Go.GetComponent<Character>();
-                    var promoted = character != null ? character.Promote(p.Tag, null) : null;
+                    // Knight.OnKnightPromote(squire, newKnight) dereferences the previous Knight component, so a knight must be
+                    // promoted from a squire, not straight from a peasant.
+                    var tag = p.Tag == "Knight" && p.Go.GetComponent<Knight>() == null ? "Squire" : p.Tag;
+                    var promoted = character != null ? character.Promote(tag, null) : null;
                     if (promoted == null)
-                        RogueLog.Warn($"Promote to {p.Tag} returned null");
+                        Fail(p.Tag, $"Promote to {tag} returned null");
+                    else if (tag == "Squire")
+                        Pending.Add(new PendingPromotion { Go = promoted.gameObject, Tag = "Knight", At = Time.time + 0.4f });
                 }
                 catch (Exception ex)
                 {
-                    RogueLog.Warn($"Promote to {p.Tag} failed: {ex.Message}");
+                    Fail(p.Tag, $"Promote to {p.Tag} failed: {ex.Message}");
                 }
             }
         }
