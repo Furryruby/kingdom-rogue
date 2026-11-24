@@ -39,6 +39,7 @@ namespace KingdomRogue
 
         // ───────────── [Difficulty] 难度管理器（docs/难度管理器.md §3 调参入口）─────────────
         internal static ConfigEntry<bool> Practice;
+        internal static ConfigEntry<bool> ForceDifficultyOnPeaceful;
         internal static ConfigEntry<float> CountStepMult, HealthStepMult, DamageStepMult, RampStepMult, BloodMoonStepDays;
         internal static ConfigEntry<float> EnemyHealthMult, EnemyCountMult, EnemyDamageMult;
         internal static ConfigEntry<float> ContractCostMult, ContractGainMult;
@@ -122,6 +123,7 @@ namespace KingdomRogue
             PurseRefillTarget = Config.Bind("Purse", "PurseRefillTarget", 0, "白天从备用钱袋补到主钱袋的目标金币数；0 = 自动（约为主钱袋容量的 90%）。补得太满会被物理挤出袋口");
             PurseRefillBelow = Config.Bind("Purse", "PurseRefillBelow", 0, "主钱袋金币少于此值时开始补袋；0 = 自动（主钱袋容量的一半）");
             Cfg = Config;
+            ForceDifficultyOnPeaceful = Config.Bind("Debug", "ForceDifficultyOnPeaceful", false, "仅测试用：和平存档也应用难度管理器（不当作练习模式）。正式游玩请保持 false");
             Practice = Config.Bind("Difficulty", "Practice", false, "练习模式：不替换难度、不应用王冠规则、不计入解锁与传承加成（存档难度为「和平」时也自动视为练习）");
             CountStepMult = Config.Bind("Difficulty", "CountStepMult", 1f, "怪物数量「一档」的倍率（1 = 原版 非常困难−困难 的差值）");
             HealthStepMult = Config.Bind("Difficulty", "HealthStepMult", 1f, "怪物血量「一档」的倍率（1 = 每档 +15%，传送门生命每档 +原版差值 30）");

@@ -37,7 +37,7 @@ namespace KingdomRogue.Run
                     return _practice;
                 _practiceFrame = Time.frameCount;
                 var p = Plugin.Practice != null && Plugin.Practice.Value;
-                if (!p)
+                if (!p && !(Plugin.ForceDifficultyOnPeaceful != null && Plugin.ForceDifficultyOnPeaceful.Value))
                 {
                     try { p = CampaignSaveData.current != null && CampaignSaveData.current.difficultyLevel == DifficultyData.DifficultyLevel.Peaceful; }
                     catch { p = false; }
