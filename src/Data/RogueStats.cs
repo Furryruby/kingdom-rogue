@@ -20,10 +20,16 @@ namespace KingdomRogue.Data
 
         // Hunt
         public float WildlifeDamageMult = 1f;
-        public int WildlifeCoinBonus;
-        public float WildlifeCoinMult = 1f;
-        public int DeerPerDawn;
-        public bool DeerDoubling;
+        // Rabbits (small critters): common hunt cards act on these.
+        public int RabbitsPerDawn;
+        public bool RabbitDoubling;
+        public int RabbitCoinBonus;
+        public float RabbitCoinMult = 1f;
+        public bool RabbitSnare;
+        // Deer: only fusion/king cards add coins now; the dawn count comes from the H3 bonds (not built yet).
+        public int DeerPerDawn = 0;
+        public int DeerCoinBonus;
+        public float DeerCoinMult = 1f;
         public float HuntRangeMult = 1f;
         public float GemShardChance;
 
@@ -95,6 +101,16 @@ namespace KingdomRogue.Data
         public float CatapultDamageMult = 1f;
         public float PikePerThreeFarmers;
         public float RoyalArtilleryMult = 1f;
+
+        // Map-bound siege cards (I3)
+        public float NinjaDamageMult = 1f;
+        public float NinjaTakenMult = 1f;
+        public float BerserkerDamageMult = 1f;
+        public float BerserkerHpMult = 1f;
+        public float GhostDamageMult = 1f;
+        public float GhostDurationMult = 1f;
+        public float BombPriceCut;
+        public float BombRollSpeedMult = 1f;
 
         // Bulwark / knight / crown extras
         public int WallRegenPerTick;

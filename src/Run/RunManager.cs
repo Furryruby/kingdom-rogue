@@ -237,6 +237,8 @@ namespace KingdomRogue.Run
             var newLand = Run.VisitedLands.Add(land);
             RogueLog.Info($"Land changed {Run.LastLand} -> {land} (new={newLand}, visited=[{string.Join(",", Run.VisitedLands)}])");
             Run.LastLand = land;
+            MapUnits.InvalidateCache();
+            RogueLog.Info("Map units: " + MapUnits.Dump());
             if (!first)
             {
                 if (newLand)
@@ -651,6 +653,30 @@ namespace KingdomRogue.Run
             RogueLog.Info("Heirloom offer: " + string.Join(",", offer));
         }
 
+        /// <summary>Debug (I3): repeats the simulation once per biome with the map forced, logging how often each map-bound card appeared.</summary>
+        private static void DebugSimulateBiomes(int n)
+        {
+            var mapCards = UpgradeCatalog.All.Where(u => u.RequiresUnits != UnitKind.None).ToList();
+            var saved = MapUnits.ForcedBiome;
+            try
+            {
+                for (var b = MapUnits.OakAndBirch; b <= MapUnits.Greece; b++)
+                {
+                    MapUnits.ForcedBiome = b;
+                    var counts = new Dictionary<string, int>();
+                    for (var i = 0; i < n; i++)
+                        foreach (var id in BuildOffer())
+                            counts[id] = counts.TryGetValue(id, out var c) ? c + 1 : 1;
+                    RogueLog.Info($"[draftsim/biome] biome={b} {MapUnits.BiomeName(b)} units={MapUnits.Current}: " +
+                                  string.Join(" ", mapCards.Select(u => $"{u.Id}={(counts.TryGetValue(u.Id, out var c) ? c : 0)}")));
+                }
+            }
+            finally
+            {
+                MapUnits.ForcedBiome = saved;
+            }
+        }
+
         /// <summary>Debug: builds <paramref name="n"/> offers from the current picks (state untouched) and logs how often each card appeared.</summary>
         public static void DebugSimulateDrafts(int n)
         {
@@ -662,6 +688,8 @@ namespace KingdomRogue.Run
                     counts[id] = counts.TryGetValue(id, out var c) ? c + 1 : 1;
             RogueLog.Info($"[draftsim] {n} offers, picks={Run.PickOrder.Count}: " +
                           string.Join(" ", counts.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}={kv.Value}")));
+            RogueLog.Info("[draftsim] current map: " + MapUnits.Dump());
+            DebugSimulateBiomes(n);
             var guarded = UpgradeCatalog.All.Where(u => u.Requires != null).Select(u => $"{u.Id}(needs {u.Requires}: {(Run.Stacks(u.Requires) > 0 ? "owned" : "missing")}, appeared {(counts.TryGetValue(u.Id, out var c) ? c : 0)})");
             RogueLog.Info("[draftsim] guarded cards: " + string.Join("; ", guarded));
             Push($"调试：模拟 {n} 次抽卡，结果已写入日志", Color.cyan);

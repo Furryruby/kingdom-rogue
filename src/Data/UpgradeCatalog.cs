@@ -30,6 +30,10 @@ namespace KingdomRogue.Data
         /// <summary>Specific card that must be owned first, on top of the tier rules.</summary>
         public string Requires;
         public string Tag;
+        /// <summary>Units this card acts on (any of them is enough). The card is kept out of the pool on maps with none of them (see <see cref="MapUnits"/>).</summary>
+        public UnitKind RequiresUnits = UnitKind.None;
+        /// <summary>For the card list export: maps (static table) on which the card can appear; empty = every map.</summary>
+        public string MapNote => RequiresUnits == UnitKind.None ? "" : MapUnits.Describe(RequiresUnits);
 
         public bool IsRepeatable => MaxStacks >= 99;
         public bool IsKing => Tier == Tier.King || Tier == Tier.KingAdvanced;
@@ -67,6 +71,35 @@ namespace KingdomRogue.Data
             AddFusions();
             AddKings();
             AddContracts();
+            AddMapRules();
+        }
+
+        /// <summary>I3: tags the engineering cards with the units they act on and makes their text list only the units present on the map.</summary>
+        private static void AddMapRules()
+        {
+            const UnitKind bp = UnitKind.Ballista | UnitKind.Pikeman;
+            MapCard("siege_catapult", UnitKind.Catapult, n => $"{MapUnits.NamesOf(UnitKind.Catapult)}伤害 +{50 * n}%");
+            MapCard("war_siege", bp, n => $"{MapUnits.NamesOf(bp)}伤害 +{50 * n}%");
+            MapCard("fus_pitchfork", bp, _ => $"每 3 名农民使{MapUnits.NamesOf(bp)}伤害 +10%");
+            const UnitKind cbp = UnitKind.Catapult | UnitKind.Ballista | UnitKind.Pikeman;
+            MapCard("fus_artillery", cbp, _ => $"君主附近 8 格内，{MapUnits.NamesOf(cbp)}伤害 ×1.5");
+            MapCard("fus_navygun", UnitKind.Pikeman, _ => $"每名老兵{MapUnits.NamesOf(UnitKind.Pikeman)}再使攻城伤害 +5%（按人数累加，最多 15 名，合计每名 +11%）");
+            MapCard("siege_ninja", UnitKind.Ninja, null);
+            MapCard("siege_berserker", UnitKind.Berserker, null);
+            MapCard("siege_ghost", UnitKind.Ghost, null);
+            MapCard("siege_bomb", UnitKind.Bomb, null);
+            // 兵工厂 always has fire damage, so it is never filtered; its text only lists the engineering units of this map.
+            MapCard("king_arsenal", UnitKind.None, _ => $"{MapUnits.NamesOf(cbp)}伤害 ×2，火焰伤害 ×1.5");
+        }
+
+        private static void MapCard(string id, UnitKind units, Func<int, string> desc)
+        {
+            var def = Get(id);
+            if (def == null)
+                return;
+            def.RequiresUnits = units;
+            if (desc != null)
+                def.Desc = desc;
         }
 
         private static void AddCard(string id, School school, Tier tier, Rarity rarity, int maxStacks, string name,
@@ -171,16 +204,19 @@ namespace KingdomRogue.Data
             {
                 Id = "hunt_fur", School = School.Hunt, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 3,
                 Name = "皮毛商人",
-                Desc = n => $"鹿被猎杀时多掉落 {n} 枚金币",
-                Apply = (s, n) => s.WildlifeCoinBonus += n,
+                Desc = n => $"兔子被猎杀时多掉落 {n} 枚金币",
+                Apply = (s, n) => s.RabbitCoinBonus += n,
             });
             Add(new UpgradeDef
             {
                 Id = "hunt_migration", School = School.Hunt, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 2,
-                Name = "鹿群迁徙",
-                Desc = n => $"每天黎明，森林里多出现 {n} 头鹿",
-                Apply = (s, n) => s.DeerPerDawn += n,
+                Name = "兔群繁衍",
+                Desc = n => $"每天黎明，草地上多出现 {2 * n} 只兔子（全图上限 30 只，冬天不生成）",
+                Apply = (s, n) => s.RabbitsPerDawn += 2 * n,
             });
+            AddCard("hunt_snare", School.Hunt, Tier.Advanced, Rarity.Rare, 1, "猎兔陷阱",
+                _ => "弓手射向兔子的箭必定命中（原版兔子本来就不会被吓跑，所以只强化命中）",
+                (s, _) => s.RabbitSnare = true);
             Add(new UpgradeDef
             {
                 Id = "hunt_hound", School = School.Hunt, Tier = Tier.Advanced, Rarity = Rarity.Rare, MaxStacks = 1,
@@ -325,6 +361,21 @@ namespace KingdomRogue.Data
             AddCard("siege_catapult", School.Siege, Tier.Basic, Rarity.Common, 2, "投石工匠",
                 n => $"投石机伤害 +{50 * n}%",
                 (s, n) => s.CatapultDamageMult += 0.5f * n);
+            // I3 map-bound cards: only drafted on maps that have the unit (RequiresUnits is set in AddMapRules).
+            AddCard("siege_ninja", School.Siege, Tier.Basic, Rarity.Rare, 2, "影流忍术",
+                n => $"忍者伤害 +{40 * n}%，受到的伤害 -{15 * n}%（只在 Shogun 地图出现）",
+                (s, n) => { s.NinjaDamageMult += 0.4f * n; s.NinjaTakenMult *= 1f - 0.15f * n; });
+            AddCard("siege_berserker", School.Siege, Tier.Basic, Rarity.Rare, 2, "狂战之怒",
+                n => $"狂战士伤害 +{30 * n}%，生命 +{50 * n}%（只在 Norse Lands 地图出现）",
+                (s, n) => { s.BerserkerDamageMult += 0.3f * n; s.BerserkerHpMult += 0.5f * n; });
+            AddCard("siege_ghost", School.Siege, Tier.Basic, Rarity.Rare, 2, "英灵护佑",
+                n => MapUnits.Biome == MapUnits.Greece
+                    ? $"限时召唤的战魂伤害 +{40 * n}%（本岛的冥犬战魂随坐骑存在、没有时限，所以只强化伤害）"
+                    : $"限时召唤的战魂伤害 +{40 * n}%，存在时间 +{50 * n}%（在 Norse Lands、Call of Olympus 地图出现）",
+                (s, n) => { s.GhostDamageMult += 0.4f * n; s.GhostDurationMult += 0.5f * n; });
+            AddCard("siege_bomb", School.Siege, Tier.Basic, Rarity.Rare, 2, "爆破专家",
+                n => $"炸弹价格 -{25 * n}%，工人搬运炸弹的速度 +{50 * n}%（只在有炸弹的地图出现）",
+                (s, n) => { s.BombPriceCut += 0.25f * n; s.BombRollSpeedMult += 0.5f * n; });
             AddCard("siege_oil", School.Siege, Tier.Advanced, Rarity.Rare, 2, "火油桶",
                 n => $"火焰伤害（含烽火台、火焰箭雨）+{50 * n}%",
                 (s, n) => s.FireDamageMult += 0.5f * n);
@@ -504,8 +555,8 @@ namespace KingdomRogue.Data
                 s => s.MintBonusCoins += 2,
                 () => StructureManager.PlaceMintNearCastle());
             AddFusion("fus_furtrade", School.Treasury, School.Hunt, "皮货贸易",
-                "鹿多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
-                s => { s.WildlifeCoinBonus += 1; s.GemShardChance += 0.2f; });
+                "兔子和鹿都多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
+                s => { s.RabbitCoinBonus += 1; s.DeerCoinBonus += 1; s.GemShardChance += 0.2f; });
             AddFusion("fus_huntereye", School.Hunt, School.Archery, "猎手之眼",
                 "弓手对野生动物伤害 ×3，弓箭对所有敌人伤害 +20%",
                 s => { s.WildlifeDamageMult *= 3f; s.ArrowDamageMult *= 1.2f; });
@@ -540,8 +591,8 @@ namespace KingdomRogue.Data
                 "利息上限 ×2，价格再降低 10%",
                 s => { s.InterestCapMult *= 2f; s.PriceDiscount += 0.10f; });
             AddKing("king_forest", School.Hunt, Tier.King, "森林之王",
-                "每天黎明鹿群数量翻倍（每天最多 +6 头），鹿掉落的金币 ×2",
-                s => { s.DeerDoubling = true; s.WildlifeCoinMult *= 2f; });
+                "每天黎明兔子数量翻倍（每天最多 +10 只），兔子和鹿掉落的金币 ×2",
+                s => { s.RabbitDoubling = true; s.RabbitCoinMult *= 2f; s.DeerCoinMult *= 2f; });
             AddKing("king_iron", School.Archery, Tier.King, "铁血王国",
                 "全体友军伤害 +25%",
                 s => s.GlobalOutgoingMult *= 1.25f);

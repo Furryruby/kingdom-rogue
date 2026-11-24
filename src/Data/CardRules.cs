@@ -23,11 +23,19 @@ namespace KingdomRogue.Data
         public static bool IsDormant(UpgradeDef def, IReadOnlyDictionary<string, int> picks) =>
             def != null && def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r <= 0);
 
+        /// <summary>A held card whose units do not exist on this island: kept, still counted for school points, but has nothing to act on (F6 shows 本岛无效).</summary>
+        public static bool IsMapInvalid(UpgradeDef def) => MapUnits.Blocks(def);
+
         public static bool IsAvailable(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
         {
             var have = picks.TryGetValue(def.Id, out var n) ? n : 0;
             if (have >= def.MaxStacks)
                 return false;
+            if (MapUnits.Blocks(def))
+            {
+                MapUnits.LogFiltered(def);
+                return false;
+            }
             if (def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r == 0))
                 return false;
 

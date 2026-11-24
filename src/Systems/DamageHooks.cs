@@ -347,6 +347,17 @@ namespace KingdomRogue.Systems
             _lastKingDist = origin != null && player != null ? Mathf.Abs(origin.transform.position.x - player.transform.position.x) : -1f;
             var nearKing = _lastKingDist >= 0f && _lastKingDist <= 8f;
 
+            // Map-bound unit cards: no DamageSource exists for these units, so look at who is attacking (stars/arrows resolve to their shooter).
+            if (origin != null)
+            {
+                if (s.NinjaDamageMult != 1f && origin.GetComponentInParent<Ninja>() != null)
+                    mult *= s.NinjaDamageMult;
+                if (s.BerserkerDamageMult != 1f && origin.GetComponentInParent<Berserker>() != null)
+                    mult *= s.BerserkerDamageMult;
+                if (s.GhostDamageMult != 1f && origin.GetComponentInParent<HelsGhost>() != null)
+                    mult *= s.GhostDamageMult;
+            }
+
             if ((source & DamageSource.Arrow) != 0)
             {
                 mult *= s.ArrowDamageMult;
@@ -413,6 +424,8 @@ namespace KingdomRogue.Systems
             var knight = victim.GetComponent<Knight>();
             if (knight != null)
                 mult *= s.KnightTakenMult;
+            if (s.NinjaTakenMult != 1f && victim.GetComponentInParent<Ninja>() != null)
+                mult *= s.NinjaTakenMult;
 
             var elite = EliteUnits.KindOf(victim);
             if (elite == EliteKind.Paladin)

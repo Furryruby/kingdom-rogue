@@ -48,6 +48,7 @@ namespace KingdomRogue.UI
                 UnitSpawner.Tick();
                 KingdomEffects.Tick();
                 VoyageEffects.Tick();
+                HuntEffects.Tick();
                 HandleInput();
             }
             catch (Exception ex)
@@ -230,7 +231,8 @@ namespace KingdomRogue.UI
                 }
                 var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
+                var alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                if (!ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F9))
                     RunManager.DebugOfferConfigured();
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F9))
                 {
@@ -241,7 +243,9 @@ namespace KingdomRogue.UI
                     VoyageEffects.DebugSimulateLanding();
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
                     RogueDebug.ToggleFastClock();
-                if (shift && !ctrl && Input.GetKeyDown(KeyCode.F9))
+                if (shift && !ctrl && !alt && Input.GetKeyDown(KeyCode.F9))
+                    HuntEffects.SpawnRabbits(RunManager.Stats, true);
+                if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
                     HuntEffects.SpawnDeer(RunManager.Stats, true);
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
                 {
@@ -702,6 +706,12 @@ namespace KingdomRogue.UI
                 {
                     var req = UpgradeCatalog.Get(def.Requires)?.Name ?? def.Requires;
                     sb.AppendLine($"  <color=#616161>{def.Name} {lv}  {UpgradeCatalog.TierName(def.Tier)}　（已失效：需要「{req}」）</color>");
+                    sb.AppendLine($"      <color=#616161>{def.Desc(stacks).Replace("\n", "　")}</color>");
+                    return;
+                }
+                if (CardRules.IsMapInvalid(def))
+                {
+                    sb.AppendLine($"  <color=#616161>{def.Name} {lv}  {UpgradeCatalog.TierName(def.Tier)}　（本岛无效：本岛没有「{MapUnits.NamesOf(def.RequiresUnits)}」，仍计流派点数）</color>");
                     sb.AppendLine($"      <color=#616161>{def.Desc(stacks).Replace("\n", "　")}</color>");
                     return;
                 }

@@ -26,7 +26,7 @@ var catalog = asm.GetType("KingdomRogue.Data.UpgradeCatalog", true);
 var all = (IEnumerable)catalog.GetField("All", BindingFlags.Public | BindingFlags.Static).GetValue(null);
 var schoolName = catalog.GetMethod("SchoolName", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
 
-object F(object o, string n) => o.GetType().GetField(n)?.GetValue(o);
+object F(object o, string n) => o.GetType().GetField(n)?.GetValue(o) ?? o.GetType().GetProperty(n)?.GetValue(o);
 string School(object s) => s == null ? "" : schoolName != null ? (string)schoolName.Invoke(null, new[] { s }) : s.ToString();
 
 var tierNames = new Dictionary<string, string>
@@ -43,6 +43,8 @@ string Desc(object def, int n)
     try { return ((Func<int, string>)F(def, "Desc"))?.Invoke(n) ?? ""; }
     catch (Exception ex) { return $"(desc error: {ex.GetType().Name})"; }
 }
+
+string MapNote(object d) => (string)F(d, "MapNote") is { Length: > 0 } m ? m : "全部";
 
 var defs = all.Cast<object>().ToList();
 var sb = new StringBuilder();
@@ -92,8 +94,8 @@ foreach (var group in defs.GroupBy(d => F(d, "Tier").ToString()).OrderBy(g => Ar
     }
     var isFusion = group.Key == "Fusion";
     sb.AppendLine(isFusion
-        ? "| 流派 | 名称 | id | 效果 |\n|---|---|---|---|"
-        : "| 流派 | 名称 | id | 稀有度 | 层数 | 效果（1 层） | 满层效果 | 前置 |\n|---|---|---|---|---|---|---|---|");
+        ? "| 流派 | 名称 | id | 效果 | 出现地图 |\n|---|---|---|---|---|"
+        : "| 流派 | 名称 | id | 稀有度 | 层数 | 效果（1 层） | 满层效果 | 前置 | 出现地图 |\n|---|---|---|---|---|---|---|---|---|");
     foreach (var d in group.OrderBy(d => (int)F(d, "School")).ThenBy(d => (string)F(d, "Id")))
     {
         var school = School(F(d, "School"));
@@ -107,8 +109,8 @@ foreach (var group in defs.GroupBy(d => F(d, "Tier").ToString()).OrderBy(g => Ar
         if (dMax == d1)
             dMax = "";
         sb.AppendLine(isFusion
-            ? $"| {school} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Cell(d1)} |"
-            : $"| {school} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Rarity(F(d, "Rarity"))} | {stacks} | {Cell(d1)} | {Cell(dMax)} | {Cell((string)F(d, "Requires"))} |");
+            ? $"| {school} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Cell(d1)} | {Cell(MapNote(d))} |"
+            : $"| {school} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Rarity(F(d, "Rarity"))} | {stacks} | {Cell(d1)} | {Cell(dMax)} | {Cell((string)F(d, "Requires"))} | {Cell(MapNote(d))} |");
     }
     sb.AppendLine();
 }
