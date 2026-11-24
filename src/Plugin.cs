@@ -5,6 +5,7 @@ using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using KingdomRogue.Core;
+using KingdomRogue.Run;
 using KingdomRogue.Systems;
 using KingdomRogue.UI;
 using UnityEngine;
@@ -31,11 +32,63 @@ namespace KingdomRogue
         internal static ConfigEntry<float> TeleportX;
         internal static ConfigFile Cfg;
 
+        /// <summary>总开关：关闭后 mod 的补丁、每帧系统、界面全部停用（只保留开始菜单上的开关本身）。</summary>
+        internal static ConfigEntry<bool> ModEnabled;
+
+        private static Plugin _instance;
         private Harmony _harmony;
+        private bool _patched;
+
+        /// <summary>切换 mod 总开关：写入 cfg，并立即安装/卸载补丁、挂起/恢复本局。</summary>
+        internal static void SetModEnabled(bool on)
+        {
+            if (_instance == null || ModEnabled == null)
+                return;
+            if (ModEnabled.Value == on && _instance._patched == on)
+                return;
+            ModEnabled.Value = on;
+            try { Cfg?.Save(); } catch (Exception ex) { RogueLog.Warn("保存配置失败: " + ex.Message); }
+            if (on)
+            {
+                _instance.ApplyPatches();
+                RunManager.Resume();
+            }
+            else
+            {
+                RunManager.Suspend();
+                _instance.RemovePatches();
+            }
+            RogueLog.Info($"Mod switch: {(on ? "ON" : "OFF")}");
+        }
+
+        private void ApplyPatches()
+        {
+            if (_patched)
+                return;
+            _harmony ??= new Harmony(Guid);
+            TryPatch("Economy", () => EconomyEffects.Patch(_harmony));
+            TryPatch("Damage", () => DamageHooks.Patch(_harmony));
+            TryPatch("Prices", () => StatApplier.Patch(_harmony));
+            TryPatch("Game", () => GamePatches.Patch(_harmony));
+            TryPatch("Voyage", () => VoyageEffects.Patch(_harmony));
+            _patched = true;
+        }
+
+        private void RemovePatches()
+        {
+            if (!_patched)
+                return;
+            try { _harmony?.UnpatchSelf(); }
+            catch (Exception ex) { Log.LogError("[FAIL] unpatch: " + ex); }
+            _patched = false;
+            Log.LogInfo("[OFF] all patches removed");
+        }
 
         public override void Load()
         {
+            _instance = this;
             RogueLog.Init(Log);
+            ModEnabled = Config.Bind("General", "ModEnabled", true, "mod 总开关：false 时 mod 完全不生效。可在游戏开始菜单左上角点击切换，或按 F4。");
             StartingDrafts = Config.Bind("Run", "StartingDrafts", 1, "新一局开始时获得的抽卡次数");
             DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 1, "每隔几个黎明获得一次抽卡");
             StructureScale = Config.Bind("Visual", "StructureScale", 1f, "特殊建筑的显示缩放");
@@ -53,12 +106,10 @@ namespace KingdomRogue
 
             RegisterTypeInIl2Cpp.RegisterAssembly(Assembly.GetExecutingAssembly());
 
-            _harmony = new Harmony(Guid);
-            TryPatch("Economy", () => EconomyEffects.Patch(_harmony));
-            TryPatch("Damage", () => DamageHooks.Patch(_harmony));
-            TryPatch("Prices", () => StatApplier.Patch(_harmony));
-            TryPatch("Game", () => GamePatches.Patch(_harmony));
-            TryPatch("Voyage", () => VoyageEffects.Patch(_harmony));
+            if (ModEnabled.Value)
+                ApplyPatches();
+            else
+                Log.LogInfo("[OFF] ModEnabled=false，补丁未安装（可在开始菜单左上角重新开启）");
 
             var go = new GameObject("KingdomRogue");
             UnityEngine.Object.DontDestroyOnLoad(go);

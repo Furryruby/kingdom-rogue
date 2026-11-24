@@ -6,6 +6,10 @@
     <AssemblyName>KingdomRogue</AssemblyName>
     <RootNamespace>KingdomRogue</RootNamespace>
     <Nullable>disable</Nullable>
+    <!-- 游戏目录：-p:GameDir=... > 环境变量 KINGDOM_GAMEDIR > 常见 Steam 路径（按顺序取第一个存在的） -->
+    <GameDir Condition="'$(GameDir)' == ''">$(KINGDOM_GAMEDIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' And Exists('C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns')">C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' And Exists('D:\SteamLibrary\steamapps\common\Kingdom Two Crowns')">D:\SteamLibrary\steamapps\common\Kingdom Two Crowns</GameDir>
     <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns</GameDir>
     <BepInExDir>$(GameDir)\BepInEx</BepInExDir>
     <CopyToPlugins Condition="'$(CopyToPlugins)' == ''">true</CopyToPlugins>

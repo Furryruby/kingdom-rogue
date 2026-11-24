@@ -42,6 +42,31 @@ namespace KingdomRogue.Run
 
         public const int ContractEveryNDawns = 3;
 
+        /// <summary>mod 总开关关闭时调用：本局进度落盘并卸下，所有加成清零（存档文件保留，重新开启后继续）。</summary>
+        public static void Suspend()
+        {
+            try
+            {
+                if (Run != null)
+                    RunStore.SaveRun(Run);
+            }
+            catch (Exception ex) { RogueLog.Warn("Suspend: save failed: " + ex.Message); }
+            _dirtySaveAt = -1f;
+            Run = null;
+            Stats = new RogueStats();
+            WardCharges = 0;
+            Toasts.Clear();
+            _wasDaytime = null;
+        }
+
+        /// <summary>mod 总开关重新开启时调用：下一帧 <see cref="Tick"/> 会按当前存档重新读取本局。</summary>
+        public static void Resume()
+        {
+            Run = null;
+            _wasDaytime = null;
+            StatApplier.ForceNextTick();
+        }
+
         public static void Tick()
         {
             if (!GameAccess.IsPlaying || !GameAccess.HasAuthority)

@@ -1,0 +1,49 @@
+﻿diff --git a/Cpp2IL.Core/Model/Contexts/PropertyAnalysisContext.cs b/Cpp2IL.Core/Model/Contexts/PropertyAnalysisContext.cs
+index d0e400d..849b27a 100644
+--- a/Cpp2IL.Core/Model/Contexts/PropertyAnalysisContext.cs
++++ b/Cpp2IL.Core/Model/Contexts/PropertyAnalysisContext.cs
+@@ -33,7 +33,7 @@ public class PropertyAnalysisContext : HasCustomAttributesAndName, IPropertyInfo
+     }
+ 
+     public virtual TypeAnalysisContext DefaultPropertyType => DeclaringType.DeclaringAssembly.ResolveIl2CppType(Definition?.RawPropertyType)
+-        ?? throw new($"Subclasses must override {nameof(DefaultPropertyType)}.");
++        ?? (Definition != null ? AppContext.SystemTypes.SystemObjectType : throw new($"Subclasses must override {nameof(DefaultPropertyType)}."));
+ 
+     public TypeAnalysisContext? OverridePropertyType { get; set; }
+ 
+diff --git a/Cpp2IL.Core/Utils/AsmResolver/AsmResolverAssemblyPopulator.cs b/Cpp2IL.Core/Utils/AsmResolver/AsmResolverAssemblyPopulator.cs
+index d0428fa..2e05b99 100644
+--- a/Cpp2IL.Core/Utils/AsmResolver/AsmResolverAssemblyPopulator.cs
++++ b/Cpp2IL.Core/Utils/AsmResolver/AsmResolverAssemblyPopulator.cs
+@@ -276,7 +276,11 @@ public static class AsmResolverAssemblyPopulator
+                     CopyCustomAttributes(field, field.GetExtraData<FieldDefinition>("AsmResolverField")!.CustomAttributes);
+ 
+                 foreach (var property in type.Properties)
+-                    CopyCustomAttributes(property, property.GetExtraData<PropertyDefinition>("AsmResolverProperty")!.CustomAttributes);
++                {
++                    var managedPropertyDef = property.GetExtraData<PropertyDefinition>("AsmResolverProperty");
++                    if (managedPropertyDef != null)
++                        CopyCustomAttributes(property, managedPropertyDef.CustomAttributes);
++                }
+ 
+                 foreach (var eventDefinition in type.Events)
+                     CopyCustomAttributes(eventDefinition, eventDefinition.GetExtraData<EventDefinition>("AsmResolverEvent")!.CustomAttributes);
+diff --git a/LibCpp2IL/Metadata/Il2CppPropertyDefinition.cs b/LibCpp2IL/Metadata/Il2CppPropertyDefinition.cs
+index 2d1b598..f570b97 100644
+--- a/LibCpp2IL/Metadata/Il2CppPropertyDefinition.cs
++++ b/LibCpp2IL/Metadata/Il2CppPropertyDefinition.cs
+@@ -39,11 +39,11 @@ public class Il2CppPropertyDefinition : ReadableClass, IIl2CppTokenProvider
+ 
+     public Il2CppMethodDefinition? Setter => LibCpp2IlMain.TheMetadata == null || set.IsNull || DeclaringType == null ? null : LibCpp2IlMain.TheMetadata.GetMethodDefinitionFromIndex(DeclaringType.FirstMethodIdx + set);
+ 
+-    public Il2CppTypeReflectionData? PropertyType => LibCpp2IlMain.TheMetadata == null ? null : Getter == null ? Setter!.Parameters![0].Type : Getter!.ReturnType;
++    public Il2CppTypeReflectionData? PropertyType => LibCpp2IlMain.TheMetadata == null ? null : Getter != null ? Getter.ReturnType : Setter?.Parameters?[0].Type;
+ 
+-    public Il2CppType? RawPropertyType => LibCpp2IlMain.TheMetadata == null ? null : Getter == null ? Setter!.Parameters![0].RawType : Getter!.RawReturnType;
++    public Il2CppType? RawPropertyType => LibCpp2IlMain.TheMetadata == null ? null : Getter != null ? Getter.RawReturnType : Setter?.Parameters?[0].RawType;
+ 
+-    public bool IsStatic => Getter == null ? Setter!.IsStatic : Getter!.IsStatic;
++    public bool IsStatic => Getter?.IsStatic ?? Setter?.IsStatic ?? false;
+     public uint Token => token;
+ 
+     public override void Read(ClassReadingBinaryReader reader)

@@ -30,6 +30,16 @@ namespace KingdomRogue.Core
             }
         }
 
+        /// <summary>游戏菜单（开始菜单 / 暂停菜单）是否打开：此时 Game.state == Menu。</summary>
+        public static bool InMenu
+        {
+            get
+            {
+                try { return Mgr?.game?.state == Game.State.Menu; }
+                catch { return false; }
+            }
+        }
+
         public static bool HasAuthority
         {
             get

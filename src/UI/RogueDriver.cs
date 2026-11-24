@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Text;
 using Il2CppInterop.Runtime.Attributes;
@@ -31,6 +31,13 @@ namespace KingdomRogue.UI
         {
             try
             {
+                // 总开关快捷键：仅在游戏菜单（开始菜单/暂停菜单）打开时有效。
+                if (GameAccess.InMenu && Input.GetKeyDown(KeyCode.F4))
+                    ToggleMod();
+
+                if (!Plugin.ModEnabled.Value)
+                    return;
+
                 RunManager.Tick();
                 StatApplier.Tick();
                 TechUnlocker.Tick();
@@ -46,8 +53,13 @@ namespace KingdomRogue.UI
             }
         }
 
-        private void LateUpdate() => DamageHooks.EndFrame();
+        private void LateUpdate()
+        {
+            if (Plugin.ModEnabled.Value)
+                DamageHooks.EndFrame();
+        }
 
+        private static void ToggleMod() => Plugin.SetModEnabled(!Plugin.ModEnabled.Value);
         private void HandleInput()
         {
             if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F10))
@@ -369,7 +381,13 @@ namespace KingdomRogue.UI
         {
             try
             {
-                if (!GameAccess.IsPlaying)
+                // 开始菜单（及暂停菜单）上的 mod 总开关：无论开关状态都要画出来，否则关掉后就没法再打开。
+                if (GameAccess.InMenu)
+                {
+                    EnsureStyles();
+                    DrawModSwitch();
+                }
+                if (!Plugin.ModEnabled.Value || !GameAccess.IsPlaying)
                     return;
                 EnsureStyles();
                 DrawToasts();
@@ -385,6 +403,35 @@ namespace KingdomRogue.UI
             {
                 if (ReportedGuiErrors.Add(ex.Message))
                     RogueLog.Warn("OnGUI: " + ex);
+            }
+        }
+
+        /// <summary>游戏菜单左上角的 mod 总开关：点击或 F4 切换。</summary>
+        private void DrawModSwitch()
+        {
+            var on = Plugin.ModEnabled.Value;
+            var rect = new Rect(Px(24), Px(20), Px(400), Px(66));
+            var ev = Event.current;
+            var hover = ev != null && Contains(rect, ev.mousePosition);
+
+            Fill(rect, hover ? _fillCardHover : _fillPanel);
+            GUI.color = on ? new Color(0.35f, 0.85f, 0.45f, 1f) : new Color(0.9f, 0.35f, 0.35f, 1f);
+            Fill(new Rect(rect.x, rect.y, Px(6), rect.height), _fillSolid);
+            GUI.color = Color.white;
+
+            var stateText = on ? "<color=#7CE08A>已开启</color>" : "<color=#FF6B6B>已关闭</color>";
+            GUI.Label(new Rect(rect.x + Px(18), rect.y + Px(6), rect.width - Px(24), Px(28)),
+                $"王国 Rogue Mod：{stateText}", _cardName);
+            var hint = on
+                ? "点击或按 F4 关闭（关闭后游戏恢复原版）"
+                : "点击或按 F4 开启（关闭期间不会改动游戏）";
+            GUI.Label(new Rect(rect.x + Px(18), rect.y + Px(36), rect.width - Px(24), Px(24)),
+                $"<color=#BDBDBD>{hint}</color>", _small);
+
+            if (hover && ev.type == EventType.MouseDown && ev.button == 0)
+            {
+                ev.Use();
+                ToggleMod();
             }
         }
 
