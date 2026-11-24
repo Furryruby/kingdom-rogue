@@ -1,11 +1,13 @@
 using System;
 using KingdomRogue.Core;
+using KingdomRogue.Run;
 using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
     /// <summary>
-    /// Freezes the game (Time.timeScale = 0 plus the game's own audio pause) while a demon contract is on screen.
+    /// Freezes the game (Time.timeScale = 0 plus the game's own audio pause) while a demon contract or the legacy shop
+    /// is on screen (<see cref="RunManager.WantsPause"/>; log lines still say "Contract pause").
     /// <see cref="Sync"/> is called every frame by the driver — also when the mod is switched off — and is the only
     /// code that touches timeScale, so every path ends with the original value restored.
     /// </summary>

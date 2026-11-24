@@ -12,7 +12,8 @@ namespace KingdomRogue.Systems
     /// <summary>Voyage school: boat capacity, wharf parts, landing rewards, veterans and the Hermes purse.</summary>
     internal static class VoyageEffects
     {
-        private const int VeteranCap = 15;
+        internal const int VeteranCap = 15;
+        internal static readonly string[] VeteranKinds = { "Archer", "Knight", "Worker", "Pikeman", "Farmer" };
         private const float TickInterval = 2f;
 
         private static readonly Dictionary<IntPtr, int[]> BoatBase = new();
@@ -178,7 +179,7 @@ namespace KingdomRogue.Systems
                 UnitSpawner.SpawnAt("Peasant", x, farmers * s.MigrantsPerFarmer);
                 RunManager.Push($"移民潮：{farmers * s.MigrantsPerFarmer} 名平民随船而来", RunManager.SchoolColor(School.Voyage));
             }
-            foreach (var kind in new[] { "Archer", "Knight", "Worker", "Pikeman", "Farmer" })
+            foreach (var kind in VeteranKinds)
             {
                 var n = Count(voyage, kind);
                 if (n > 0)

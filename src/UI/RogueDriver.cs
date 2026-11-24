@@ -57,7 +57,7 @@ namespace KingdomRogue.UI
             finally
             {
                 // Whatever happened above, the pause always follows the real contract state (or is released).
-                try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.ContractOpen); }
+                try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.WantsPause); }
                 catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
             }
         }
@@ -142,6 +142,27 @@ namespace KingdomRogue.UI
             if (!RunManager.HasRun)
                 return;
 
+            if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F5))
+            {
+                // Shift+F5 opens/closes the legacy shop mid-run, Ctrl+F5 gives 100 legacy points (plain F5 stays "unlocked fusion/king cards").
+                var ctrl5 = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                var shift5 = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                if (shift5 && !ctrl5)
+                    RunManager.DebugOpenLegacy();
+                else if (ctrl5 && !shift5)
+                    RunManager.DebugGrantLegacy(100);
+            }
+
+            // The legacy shop owns the keyboard while it is open (the game is paused): no draft, details or building keys.
+            if (RunManager.LegacyPanelOpen)
+            {
+                LegacyPanel.HandleKeys();
+                if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F11) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                    && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+                    RunManager.DumpLegacy();
+                return;
+            }
+
             if (GameAccess.IsPlaying && !RunManager.ContractOpen && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
                 && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift) && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
             {
@@ -193,7 +214,7 @@ namespace KingdomRogue.UI
                     else
                         RunManager.DebugGrantDraft();
                 }
-                if (Input.GetKeyDown(KeyCode.F5))
+                if (Input.GetKeyDown(KeyCode.F5) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl) && !shiftDown)
                     RunManager.DebugOfferHighTier();
                 if (Input.GetKeyDown(KeyCode.F11))
                 {
@@ -370,7 +391,10 @@ namespace KingdomRogue.UI
             }
 
             if (_title != null && _title.fontSize == Px(22))
+            {
+                SyncKit();
                 return;
+            }
 
             GUIStyle Make(int size, FontStyle style, TextAnchor anchor, bool wrap)
             {
@@ -395,6 +419,22 @@ namespace KingdomRogue.UI
             _hud = Make(15, FontStyle.Bold, TextAnchor.UpperLeft, false);
             _toast = Make(17, FontStyle.Bold, TextAnchor.MiddleRight, false);
             _detailsStyle = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, false);
+            SyncKit();
+        }
+
+        /// <summary>Hands the styles to the static panel classes (<see cref="LegacyPanel"/>).</summary>
+        private void SyncKit()
+        {
+            UiKit.Scale = _scale;
+            UiKit.Title = _title;
+            UiKit.Body = _body;
+            UiKit.Small = _small;
+            UiKit.CardName = _cardName;
+            UiKit.Hud = _hud;
+            UiKit.FillPanel = _fillPanel;
+            UiKit.FillCard = _fillCard;
+            UiKit.FillCardHover = _fillCardHover;
+            UiKit.FillSolid = _fillSolid;
         }
 
         private int Px(float v) => Mathf.RoundToInt(v * _scale);
@@ -417,6 +457,12 @@ namespace KingdomRogue.UI
                     EnsureStyles();
                     DrawModSwitch();
                 }
+                // The points summary of the run that just ended stays up (even on the game's loss screen) until clicked.
+                if (Plugin.ModEnabled.Value && RunManager.LastResult != null)
+                {
+                    EnsureStyles();
+                    LegacyPanel.DrawResult();
+                }
                 if (!Plugin.ModEnabled.Value || !GameAccess.IsPlaying)
                     return;
                 EnsureStyles();
@@ -424,6 +470,12 @@ namespace KingdomRogue.UI
                 if (!RunManager.HasRun)
                     return;
                 DrawHud();
+                // The legacy shop covers everything else while it is open.
+                if (RunManager.LegacyPanelOpen)
+                {
+                    LegacyPanel.Draw();
+                    return;
+                }
                 // The details panel never covers a mandatory contract.
                 if (_showDetails && RunManager.ContractOpen)
                     DrawDetails();
@@ -474,7 +526,7 @@ namespace KingdomRogue.UI
             var sb = new StringBuilder();
             var owned = run.Picks.Keys.Select(UpgradeCatalog.Get).Where(d => d != null).ToList();
             sb.Append($"<color=#FFD54F>王国 Rogue</color>  黎明 {run.DawnCount}  强化 {run.PickOrder.Count}" +
-                      $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡 {owned.Count(d => d.IsKing)}/{UpgradeCatalog.MaxKingCards}");
+                      $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡 {owned.Count(d => d.IsKing)}/{CardRules.KingCap}");
             if (run.PendingDrafts > 0 || RunManager.OfferOpen)
             {
                 var waiting = run.PendingDrafts + (RunManager.OfferOpen && !run.OfferIsContract ? 1 : 0);
@@ -556,6 +608,10 @@ namespace KingdomRogue.UI
             {
                 title = $"<color=#F06292>恶魔契约：必须做出选择（游戏已暂停）</color>　｜　按 1-{n} 或点击卡片签订";
             }
+            else if (run.OfferIsHeirloom)
+            {
+                title = $"<color=#FFD54F>传家宝：从 {n} 张基础卡中选 1 张</color>　｜　按 1-{n} 或点击卡片　｜　不能重抽";
+            }
             else
             {
                 var rerollText = RunManager.Stats.NoRerolls ? "已禁用" : run.FreeRerolls > 0 ? $"免费 ×{run.FreeRerolls}" : $"{RunManager.RerollCost} 金币";
@@ -575,7 +631,9 @@ namespace KingdomRogue.UI
             GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
                 run.OfferIsContract
                     ? "<color=#9E9E9E>契约必须签订一份：不能拒绝、收起或重抽。选择后游戏自动恢复。</color>"
-                    : "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
+                    : run.OfferIsHeirloom
+                        ? "<color=#9E9E9E>来自传承「传家宝」的额外选择，选完后才进入第一次正常抽卡。抽卡不会暂停游戏。</color>"
+                        : "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
         }
 
         [HideFromIl2Cpp]
@@ -686,7 +744,13 @@ namespace KingdomRogue.UI
             sb.AppendLine($"<b>背包</b>：{(StructureManager.BackpackTotal > 0 ? string.Join("，", StructureManager.BackpackOrder.Where(k => StructureManager.BackpackCount(k) > 0).Select(k => $"{StructureManager.KindNameCn(k)}×{StructureManager.BackpackCount(k)}")) : "空")}");
             var meta = RunManager.Meta;
             if (meta != null)
-                sb.AppendLine($"<b>传承</b>：{meta.Legacy} 点　已结束 {meta.RunsFinished} 局　最佳 {meta.BestDawns} 个黎明");
+            {
+                sb.AppendLine($"<b>传承</b>：可用 {LegacyShop.Available} 点（累计 {meta.Legacy}，已花 {meta.LegacySpent}）　已结束 {meta.RunsFinished} 局　最佳 {meta.BestDawns} 个黎明");
+                var owned2 = LegacyShop.OwnedSummary();
+                sb.AppendLine($"      <color=#9E9E9E>已购：{(owned2.Count > 0 ? string.Join("，", owned2) : "无")}（只读，传承商店只在新王朝开始时开放）</color>");
+                if (!string.IsNullOrEmpty(run.PreferredSchool))
+                    sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{(Enum.TryParse<School>(run.PreferredSchool, out var ps) ? UpgradeCatalog.SchoolName(ps) : run.PreferredSchool)}　王卡上限 {CardRules.KingCap}</color>");
+            }
             sb.AppendLine($"<b>击杀</b>：{run.Kills}");
 
             var lines = sb.ToString().Replace("\r", "").TrimEnd().Split('\n');

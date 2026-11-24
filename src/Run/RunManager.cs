@@ -35,6 +35,22 @@ namespace KingdomRogue.Run
         public static bool HasRun => Run != null && !Run.Ended;
         public static bool OfferOpen => HasRun && Run.CurrentOffer.Count > 0;
         public static bool ContractOpen => OfferOpen && Run.OfferIsContract;
+        public static bool HeirloomOpen => OfferOpen && Run.OfferIsHeirloom;
+
+        /// <summary>The legacy shop is on screen (new dynasty, or opened by the debug hotkey): the game is paused while it is.</summary>
+        public static bool LegacyPanelOpen => HasRun && (Run.LegacyOpen || DebugLegacyPanel);
+
+        /// <summary>Debug hotkey: reopen the shop mid-run; confirming only closes it (no start effects are handed out again).</summary>
+        public static bool DebugLegacyPanel;
+
+        /// <summary>Points breakdown of the run that just ended (shown on screen until dismissed).</summary>
+        public static RunResult LastResult;
+
+        /// <summary>Anything that must freeze the game: a mandatory contract or the legacy shop.</summary>
+        public static bool WantsPause => LegacyPanelOpen || ContractOpen;
+
+        /// <summary>Cards offered per contract: 3, +1 with 恶魔行家.</summary>
+        public static int ContractChoiceCount => Math.Min(MaxOfferSize, 3 + LegacyShop.ContractExtraChoices);
 
         /// <summary>Refreshed every frame from the director and enemy manager.</summary>
         public static bool IsNight { get; private set; }
@@ -56,6 +72,7 @@ namespace KingdomRogue.Run
             Run = null;
             Stats = new RogueStats();
             WardCharges = 0;
+            DebugLegacyPanel = false;
             Toasts.Clear();
             _wasDaytime = null;
         }
@@ -87,10 +104,17 @@ namespace KingdomRogue.Run
             DetectDayPhase();
             DetectRedMoon();
 
-            if (Run.CurrentOffer.Count == 0)
+            // No draft or contract is generated while the legacy shop is open: the first draft comes after it is confirmed.
+            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen)
             {
                 debugOfferOpen = false;
-                if (Run.PendingDrafts > 0)
+                if (Run.PendingHeirloom > 0)
+                {
+                    Run.PendingHeirloom--;
+                    GenerateHeirloomOffer();
+                    MarkDirty();
+                }
+                else if (Run.PendingDrafts > 0)
                 {
                     Run.PendingDrafts--;
                     GenerateOffer();
@@ -127,11 +151,21 @@ namespace KingdomRogue.Run
             {
                 Run.RewardedDawns.Add("start");
                 Run.PendingDrafts += Math.Max(1, Plugin.StartingDrafts.Value);
-                Run.FreeRerolls += 1 + Math.Min(4, Meta.Legacy / 10);
+                // Base free reroll only; the old "bonus rerolls by total legacy points" rule is gone (now the 命运丝线 shop item).
+                Run.FreeRerolls += 1;
                 Run.LastLand = GameAccess.CurrentLand;
-                Push($"新的王朝开始了！传承点 {Meta.Legacy}，免费重抽 {Run.FreeRerolls} 次", new Color(1f, 0.85f, 0.3f));
+                // The legacy shop opens (game paused) before the first draft; start effects are handed out when it is confirmed.
+                Run.LegacyOpen = true;
+                Run.LegacyApplied = false;
+                Push($"新的王朝开始了！可用传承点 {LegacyShop.Available}", new Color(1f, 0.85f, 0.3f));
                 RunStore.SaveRun(Run);
             }
+            else if (!Run.LegacyApplied && !Run.LegacyOpen)
+            {
+                // Run saved before the legacy shop existed: nothing to hand out, never open the panel for it.
+                Run.LegacyApplied = true;
+            }
+            Run.PreferredSchool ??= "";
 
             Run.VisitedLands ??= new HashSet<int>();
             Run.Veterans ??= new Dictionary<string, int>();
@@ -180,9 +214,12 @@ namespace KingdomRogue.Run
                     // The whole open offer vanished: give the draft/contract back so it is not lost.
                     if (run.OfferIsContract)
                         run.PendingContracts++;
+                    else if (run.OfferIsHeirloom)
+                        run.PendingHeirloom++;
                     else
                         run.PendingDrafts++;
                     run.OfferIsContract = false;
+                    run.OfferIsHeirloom = false;
                 }
                 run.CurrentOffer = kept;
             }
@@ -324,9 +361,10 @@ namespace KingdomRogue.Run
             if (!HasRun)
                 return;
             var picks = Run.PickOrder.Count;
-            var gained = Run.DawnCount / 3 + picks / 2 + Math.Max(0, Run.LastLand);
-            if (Stats.LegacyDouble)
-                gained *= 2;
+            var result = LegacyShop.ComputeGain(Run, Stats);
+            var gained = result.Total;
+            LastResult = result;
+            DebugLegacyPanel = false;
             Meta ??= RunStore.LoadMeta();
             Meta.Legacy += gained;
             Meta.RunsFinished++;
@@ -337,7 +375,7 @@ namespace KingdomRogue.Run
             Run.Ended = true;
             RunStore.SaveRun(Run);
             RunStore.ArchiveRun(Run);
-            RogueLog.Info($"Run ended: dawns={Run.DawnCount} picks={picks} legacy+{gained}");
+            RogueLog.Info($"Run ended: dawns={Run.DawnCount} picks={picks} legacy+{gained} ({result.Describe()}) total={Meta.Legacy} available={LegacyShop.Available}");
             Run = null;
             Stats = new RogueStats();
             StatsChanged?.Invoke();
@@ -350,6 +388,7 @@ namespace KingdomRogue.Run
             Run.Ended = true;
             RunStore.SaveRun(Run);
             Run = null;
+            DebugLegacyPanel = false;
             Stats = new RogueStats();
             StatsChanged?.Invoke();
             Push("本局 Rogue 进度已重置", Color.red);
@@ -368,9 +407,9 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
-            if (ContractOpen)
+            if (ContractOpen || HeirloomOpen)
             {
-                Push("契约待选中：调试选项被忽略", Color.cyan);
+                Push("契约/传家宝待选中：调试选项被忽略", Color.cyan);
                 return;
             }
             Plugin.Cfg.Reload();
@@ -396,9 +435,9 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
-            if (ContractOpen)
+            if (ContractOpen || HeirloomOpen)
             {
-                Push("契约待选中：调试选项被忽略", Color.cyan);
+                Push("契约/传家宝待选中：调试选项被忽略", Color.cyan);
                 return;
             }
             var cards = UpgradeCatalog.All
@@ -427,8 +466,11 @@ namespace KingdomRogue.Run
             {
                 if (Run.OfferIsContract)
                     Run.PendingContracts++;
+                else if (Run.OfferIsHeirloom)
+                    Run.PendingHeirloom++;
                 else
                     Run.PendingDrafts++;
+                Run.OfferIsHeirloom = false;
             }
             debugOfferOpen = true;
         }
@@ -448,6 +490,7 @@ namespace KingdomRogue.Run
                           $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
             RogueLog.Info("[stats] " + string.Join(" ", diffs));
             RogueLog.Info("[stats] picks: " + string.Join(",", Run.PickOrder));
+            DumpLegacy();
             try { StatApplier.DumpPrices(); }
             catch (Exception ex) { RogueLog.Warn("DumpPrices: " + ex.Message); }
             try { Systems.KingdomEffects.DumpWalls(); }
@@ -457,6 +500,53 @@ namespace KingdomRogue.Run
             try { Systems.RogueDebug.DumpNear(); Systems.RogueDebug.DumpFarms(); Systems.RogueDebug.DumpUnits(); }
             catch (Exception ex) { RogueLog.Warn("DebugTools dump: " + ex.Message); }
             Push("调试：属性已写入日志", Color.cyan);
+        }
+
+        /// <summary>Shift+F11 [legacy] line: shop purchases and the run-side flags they feed.</summary>
+        public static void DumpLegacy()
+        {
+            var meta = Meta;
+            if (meta == null)
+                return;
+            RogueLog.Info($"[legacy] points total={meta.Legacy} spent={meta.LegacySpent} available={LegacyShop.Available} runsFinished={meta.RunsFinished} crownLevel={CrownLevel.Current}");
+            RogueLog.Info("[legacy] owned: " + (meta.LegacyUpgrades.Count == 0 ? "(none)" : string.Join(" ", LegacyShop.Items.Where(i => LegacyShop.Level(i.Id) > 0).Select(i => $"{i.Id}={LegacyShop.Level(i.Id)}/{i.MaxLevel}"))));
+            if (Run != null)
+                RogueLog.Info($"[legacy] run: open={Run.LegacyOpen} applied={Run.LegacyApplied} pendingHeirloom={Run.PendingHeirloom} pityMisses={Run.PityMisses} " +
+                              $"preferredSchool='{Run.PreferredSchool}' kingCap={CardRules.KingCap} contractChoices={ContractChoiceCount} freeRerolls={Run.FreeRerolls} veterans={string.Join(",", Run.Veterans.Select(kv => kv.Key + "=" + kv.Value))}");
+            if (LastResult != null)
+                RogueLog.Info("[legacy] last result: " + LastResult.Describe());
+        }
+
+        /// <summary>Debug (Shift+F5): open the legacy shop mid-run, paused; confirming just closes it.</summary>
+        public static void DebugOpenLegacy()
+        {
+            if (!HasRun)
+                return;
+            DebugLegacyPanel = !DebugLegacyPanel;
+            Push(DebugLegacyPanel ? "调试：打开传承面板（游戏暂停；确认只关闭，不重复发放开局效果）" : "调试：关闭传承面板", Color.cyan);
+        }
+
+        /// <summary>Debug (Ctrl+F5): +100 legacy points.</summary>
+        public static void DebugGrantLegacy(int amount = 100)
+        {
+            Meta ??= RunStore.LoadMeta();
+            Meta.Legacy += amount;
+            RunStore.SaveMeta(Meta);
+            RogueLog.Info($"Debug: legacy +{amount} (total {Meta.Legacy}, available {LegacyShop.Available})");
+            Push($"调试：传承点 +{amount}（可用 {LegacyShop.Available}）", Color.cyan);
+        }
+
+        /// <summary>Confirm button / Enter in the shop.</summary>
+        public static void ConfirmLegacy()
+        {
+            if (!HasRun)
+                return;
+            if (Run.LegacyOpen)
+            {
+                LegacyShop.ConfirmStart(Run);
+                LastResult = null;
+            }
+            DebugLegacyPanel = false;
         }
 
         public static void DebugGrantContract()
@@ -482,8 +572,13 @@ namespace KingdomRogue.Run
                 w *= 0.6f;
             if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
                 w *= 1.8f;
+            // 流派偏好 (legacy): the chosen school of this dynasty is drawn more often (fusions count for both schools).
+            if (!string.IsNullOrEmpty(Run.PreferredSchool) && Enum.TryParse<School>(Run.PreferredSchool, out var pref) && def.HasSchool(pref))
+                w *= LegacyShop.SchoolWeight;
             return w;
         }
+
+        private static bool IsEpic(UpgradeDef def) => def != null && def.Rarity == Rarity.Epic;
 
         private static List<string> BuildOffer()
         {
@@ -509,6 +604,18 @@ namespace KingdomRogue.Run
                 offer.Add(pick.Id);
             }
 
+            // 史诗保底 (legacy): after PityThreshold picked drafts without an Epic card, this one must contain one.
+            if (LegacyShop.PityOwned && Run.PityMisses >= LegacyShop.PityThreshold && offer.Count > 0 && !offer.Any(id => IsEpic(UpgradeCatalog.Get(id))))
+            {
+                var epic = WeightedPick(pool.Where(u => IsEpic(u) && !offer.Contains(u.Id)).ToList());
+                if (epic != null)
+                {
+                    // Replace a random slot so the offer size and school spread stay as they were.
+                    offer[Rng.Next(offer.Count)] = epic.Id;
+                    RogueLog.Info($"Pity: forced epic {epic.Id} (misses={Run.PityMisses})");
+                }
+            }
+
             return offer;
         }
 
@@ -516,7 +623,32 @@ namespace KingdomRogue.Run
         {
             Run.CurrentOffer = BuildOffer();
             Run.OfferIsContract = false;
+            Run.OfferIsHeirloom = false;
             Run.PaidRerolls = 0;
+        }
+
+        /// <summary>传家宝: 3 random basic cards (different schools where possible), pick 1; no reroll.</summary>
+        private static void GenerateHeirloomOffer()
+        {
+            var pool = UpgradeCatalog.All.Where(u => u.Tier == Tier.Basic && IsAvailable(u)).ToList();
+            var offer = new List<string>();
+            var schools = new HashSet<School>();
+            while (offer.Count < 3 && pool.Count > offer.Count)
+            {
+                var cands = pool.Where(u => !offer.Contains(u.Id) && !schools.Contains(u.School)).ToList();
+                if (cands.Count == 0)
+                    cands = pool.Where(u => !offer.Contains(u.Id)).ToList();
+                var pick = cands[Rng.Next(cands.Count)];
+                offer.Add(pick.Id);
+                schools.Add(pick.School);
+            }
+            if (offer.Count == 0)
+                return;
+            Run.CurrentOffer = offer;
+            Run.OfferIsContract = false;
+            Run.OfferIsHeirloom = true;
+            Push("传家宝：从 3 张基础卡中选 1 张", new Color(1f, 0.85f, 0.3f));
+            RogueLog.Info("Heirloom offer: " + string.Join(",", offer));
         }
 
         /// <summary>Debug: builds <paramref name="n"/> offers from the current picks (state untouched) and logs how often each card appeared.</summary>
@@ -537,11 +669,12 @@ namespace KingdomRogue.Run
 
         private static void GenerateContractOffer()
         {
-            var pool = UpgradeCatalog.ContractIds.Where(id => Run.Stacks(id) == 0).OrderBy(_ => Rng.Next()).Take(3).ToList();
+            var pool = UpgradeCatalog.ContractIds.Where(id => Run.Stacks(id) == 0).OrderBy(_ => Rng.Next()).Take(ContractChoiceCount).ToList();
             if (pool.Count == 0)
                 return;
             Run.CurrentOffer = pool;
             Run.OfferIsContract = true;
+            Run.OfferIsHeirloom = false;
         }
 
         /// <summary>背叛之约: one random king the rules would not yet allow, paid for with two random non-king cards.</summary>
@@ -559,7 +692,7 @@ namespace KingdomRogue.Run
             }
 
             var kings = CardRules.KingCards(Run.Picks);
-            var king = kings >= UpgradeCatalog.MaxKingCards
+            var king = kings >= CardRules.KingCap
                 ? null
                 : UpgradeCatalog.All
                     .Where(d => d.Tier == Tier.King && Run.Stacks(d.Id) == 0)
@@ -607,7 +740,7 @@ namespace KingdomRogue.Run
 
         public static void Reroll()
         {
-            if (!OfferOpen || Run.OfferIsContract)
+            if (!OfferOpen || Run.OfferIsContract || Run.OfferIsHeirloom)
                 return;
             if (Stats.NoRerolls)
             {
@@ -639,8 +772,14 @@ namespace KingdomRogue.Run
             if (!OfferOpen || index < 0 || index >= Run.CurrentOffer.Count)
                 return;
             var def = UpgradeCatalog.Get(Run.CurrentOffer[index]);
+            if (!Run.OfferIsContract && !Run.OfferIsHeirloom)
+            {
+                // 史诗保底 bookkeeping: a draft whose offer showed an Epic card resets the counter, otherwise it counts as a miss.
+                Run.PityMisses = Run.CurrentOffer.Any(id => IsEpic(UpgradeCatalog.Get(id))) ? 0 : Run.PityMisses + 1;
+            }
             Run.CurrentOffer = new List<string>();
             Run.OfferIsContract = false;
+            Run.OfferIsHeirloom = false;
             if (def == null)
                 return;
 

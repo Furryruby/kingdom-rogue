@@ -50,12 +50,32 @@ namespace KingdomRogue.Run
         /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
         public Dictionary<string, int> Backpack { get; set; } = new();
 
+        // ───────────── Legacy shop (F) ─────────────
+        /// <summary>The legacy panel is waiting for this new dynasty (game paused, no draft is generated until confirmed).</summary>
+        public bool LegacyOpen { get; set; }
+        /// <summary>Start-of-run legacy effects were handed out once; never again (also not after reloading the save).</summary>
+        public bool LegacyApplied { get; set; }
+        /// <summary>Heirloom offers (3 random basic cards, pick 1) still to show.</summary>
+        public int PendingHeirloom { get; set; }
+        /// <summary>The open offer is an heirloom offer (not rerollable).</summary>
+        public bool OfferIsHeirloom { get; set; }
+        /// <summary>Consecutive picked drafts whose offer held no Epic card (for the 史诗保底 legacy item).</summary>
+        public int PityMisses { get; set; }
+        /// <summary>School id (School enum name) with ×1.5 draft weight this dynasty; empty = none.</summary>
+        public string PreferredSchool { get; set; } = "";
+
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }
 
     internal sealed class MetaState
     {
+        /// <summary>Total legacy points earned so far (spent points are tracked separately, available = Legacy - LegacySpent).</summary>
         public int Legacy { get; set; }
+        /// <summary>Legacy shop purchases: item id -> level. Missing in old meta.json = empty.</summary>
+        public Dictionary<string, int> LegacyUpgrades { get; set; } = new();
+        public int LegacySpent { get; set; }
+        /// <summary>Last school picked for 流派偏好 (default for the next dynasty).</summary>
+        public string LegacySchool { get; set; } = "";
         public int RunsFinished { get; set; }
         public int BestDawns { get; set; }
         public int BestPicks { get; set; }
@@ -90,6 +110,7 @@ namespace KingdomRogue.Run
                     if (run != null)
                     {
                         run.CampaignKey = key;
+                        run.PreferredSchool ??= "";
                         return run;
                     }
                 }
@@ -140,13 +161,20 @@ namespace KingdomRogue.Run
             try
             {
                 if (File.Exists(MetaPath))
-                    return JsonSerializer.Deserialize<MetaState>(File.ReadAllText(MetaPath), Json) ?? new MetaState();
+                {
+                    // Old meta.json files have no legacy-shop fields: the property initialisers give empty/0 defaults.
+                    var meta = JsonSerializer.Deserialize<MetaState>(File.ReadAllText(MetaPath), Json) ?? new MetaState();
+                    LegacyShop.Sanitize(meta);
+                    return meta;
+                }
             }
             catch (Exception ex)
             {
                 RogueLog.Warn("LoadMeta failed: " + ex.Message);
             }
-            return new MetaState();
+            var fresh = new MetaState();
+            LegacyShop.Sanitize(fresh);
+            return fresh;
         }
 
         public static void SaveMeta(MetaState meta)
