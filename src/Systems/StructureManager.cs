@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using KingdomRogue.Core;
@@ -192,6 +192,7 @@ namespace KingdomRogue.Systems
             public float X;
             public float Gap;
             public string What;
+            public string Name;
         }
 
         /// <summary>Everything a new structure must keep away from on the current island.</summary>
@@ -201,7 +202,7 @@ namespace KingdomRogue.Systems
             void Add(Component c, float g, string what)
             {
                 if (c != null)
-                    list.Add(new Blocker { X = c.transform.position.x, Gap = g, What = what });
+                    list.Add(new Blocker { X = c.transform.position.x, Gap = g, What = what, Name = c.gameObject.name });
             }
 
             try
@@ -369,7 +370,7 @@ namespace KingdomRogue.Systems
             if (blocked != null)
             {
                 RunManager.Push($"无法放下：这里离{blocked}太近（至少相距 {BackpackGap:0} 格）", Color.red, 3.5f);
-                RogueLog.Info($"Backpack place {kind} refused at x={x:F1}: too close to {blocked}");
+                RogueLog.Info($"Backpack place {kind} refused at x={x:F1}: too close to {blocked} [{string.Join(", ", blockers.Where(b => Mathf.Abs(b.X - x) < b.Gap).Select(b => b.Name + "@" + b.X.ToString("0.#")))}]");
                 return;
             }
 
