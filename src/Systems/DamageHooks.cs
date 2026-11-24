@@ -84,7 +84,10 @@ namespace KingdomRogue.Systems
                         // Fire arrows are rolled once per shot in SynergyEffects (vanilla fire-arrow asset: visuals + burning). Only archers
                         // without such an asset (vanilla Norse archers) keep the old damage-only extra point, rolled here at hit time.
                         if (arrow && s.FireArrowChance > 0f && SynergyEffects.LacksFireArrow(__1) && UnityEngine.Random.value < Mathf.Clamp01(s.FireArrowChance))
+                        {
                             __0 += Scale(1, s.FireDamageMult);
+                            SynergyEffects.IgniteTarget(victim, __1);   // 2026-11-24：命中时点燃（替换火箭资产会 NRE）
+                        }
                         // 烈焰弹 (siege bond II): a catapult hit ignites the enemies around the impact.
                         if (s.FlameShot && (__2 & DamageSource.BoulderFriendly) != 0 && MapUnits.Has(UnitKind.Catapult))
                             SynergyEffects.CatapultFlame(victim, __1);

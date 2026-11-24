@@ -278,7 +278,9 @@ namespace KingdomRogue.Systems
         public static void Patch(Harmony harmony)
         {
             P(harmony, typeof(Player), nameof(Player.CoinFellFromBag), prefix: nameof(CoinFell_Prefix));
-            P(harmony, typeof(IslandSaveData), "SerializeObjects", prefix: nameof(Serialize_Prefix));
+            // 2026-11-24 游戏内实测：补丁 IslandSaveData.SerializeObjects(Nullable<int>) 会让 il2cpp 蹦床抛 NullReferenceException
+            // （Buffer.Memmove，参数是可空值类型），每次存档 1 次，原函数没执行、存档变小。改补丁参数全是 int 的 Save(campaign, land, challengeId)。
+            P(harmony, typeof(IslandSaveData), nameof(IslandSaveData.Save), prefix: nameof(Serialize_Prefix), args: new[] { typeof(int), typeof(int), typeof(int) });
             P(harmony, typeof(Managers), "OnLevelLoaded", postfix: nameof(LevelLoaded_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.DoCharge), postfix: nameof(DoCharge_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.DisbandAdditionalFollowers), postfix: nameof(Disband_Postfix));
@@ -719,6 +721,30 @@ namespace KingdomRogue.Systems
         }
 
         // ───────────── H6: fire arrows ─────────────
+        // 2026-11-24 游戏内实测：把 Archer.ActiveArrowAttack 换成 _fireArrowAttack 后 ArrowAttack.FireArrowInternal 抛 NullReferenceException
+        // （火箭预制体没有预热，11 次异常，箭射不出去）。所以不再替换攻击资产：每一箭仍计数，命中时按概率「追加 1 点伤害 + 点燃目标」（原版灼烧 3×1）。
+
+        /// <summary>Hit-time fire arrow: ignite a single target (vanilla delayed fire damage, 3 ticks x 1, not stacking while burning).</summary>
+        public static void IgniteTarget(GameObject victim, GameObject damager)
+        {
+            try
+            {
+                var d = victim != null ? victim.GetComponent<Damageable>() : null;
+                if (d == null || d.isDead || !d.IsDamagedBy(DamageSource.Fire))
+                    return;
+                var now = Time.time;
+                if (BurnUntil.Count > 300)
+                    BurnUntil.Clear();
+                if (BurnUntil.TryGetValue(d.Pointer, out var until) && until > now)
+                    return;
+                BurnUntil[d.Pointer] = now + 3f;
+                _fireShots++;
+                d.ApplyDelayedDamage(1f, 1f, 1, 3, damager != null ? damager : victim, DamageSource.Fire, true);
+                if (Plugin.LogDamage.Value)
+                    RogueLog.Info($"[dmg] fire arrow -> {victim.name}");
+            }
+            catch (Exception ex) { RogueLog.Debug("IgniteTarget: " + ex.Message); }
+        }
 
         private static int _shots, _fireShots, _batchShots, _batchFire;
         public static int FireShotsTotal => _fireShots;
@@ -736,8 +762,7 @@ namespace KingdomRogue.Systems
                     return;
                 _shots++;
                 _batchShots++;
-                var fire = __instance._fireArrowAttack;
-                // Vanilla Norse archers have no fire attack asset: they keep the damage-only fallback in DamageHooks.
+                ArrowAttack fire = null;   // 不再替换攻击资产（会抛 NRE），见上方说明；火箭改在命中时结算（DamageHooks）
                 if (fire != null)
                 {
                     if (UnityEngine.Random.value < chance)
@@ -786,7 +811,7 @@ namespace KingdomRogue.Systems
                 var arrow = damager != null ? damager.GetComponent<Arrow>() : null;
                 var shooter = arrow != null ? arrow.archer : null;
                 var archer = shooter != null ? shooter.GetComponent<Archer>() : null;
-                return archer != null && archer._fireArrowAttack == null;
+                return archer != null;   // 所有弓手都走命中时结算（见 H6 说明）
             }
             catch { return false; }
         }

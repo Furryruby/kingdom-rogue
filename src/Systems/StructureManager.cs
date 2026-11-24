@@ -214,6 +214,10 @@ namespace KingdomRogue.Systems
                         var p = all[i];
                         if (p == null || !p.gameObject.activeInHierarchy || p.GetComponent<Wall>() != null)
                             continue;
+                        // 2026-11-24：可砍伐的树/灌木也是 Payable（价格 1），不能算「建筑/商店」，否则树林里和城里几乎无处可放
+                        var nm = p.gameObject.name;
+                        if (nm.IndexOf("Tree", StringComparison.OrdinalIgnoreCase) >= 0 || nm.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0)
+                            continue;
                         var wharf = p.TryCast<Wharf>() != null;
                         Add(p, wharf ? dockGap : gap, wharf ? "码头" : "建筑/商店");
                     }
