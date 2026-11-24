@@ -68,9 +68,16 @@ namespace KingdomRogue.Systems
                     var mult = 1f;
                     if (RunManager.HasRun)
                     {
-                        mult = OutgoingMultiplier(__1, __2, victim);
+                        mult = OutgoingMultiplier(__1, __2, victim) * DifficultyManager.TerrainBonus;
                         if (arrow && HuntEffects.IsWildlife(victim))
                             mult *= RunManager.Stats.WildlifeDamageMult;
+                        // 难度管理器: enemies have no editable health, so "more health" = the damage they take is divided (portals use DifficultyData instead).
+                        if (victim.GetComponent<Enemy>() != null && !IsPortal(victim) && !HuntEffects.IsWildlife(victim))
+                        {
+                            var hp = DifficultyManager.EnemyHealthMult;
+                            if (hp > 0.01f && !Mathf.Approximately(hp, 1f))
+                                mult /= hp;
+                        }
                         __0 = Scale(__0, mult);
                         var s = RunManager.Stats;
                         if (arrow && s.FireArrowChance > 0f && UnityEngine.Random.value < s.FireArrowChance)
@@ -101,7 +108,7 @@ namespace KingdomRogue.Systems
                 }
 
                 var raw = __0;
-                __0 = Scale(__0, IncomingMultiplier(victim, wall));
+                __0 = Scale(__0, IncomingMultiplier(victim, wall) * DifficultyManager.EnemyDamageMult);
                 if (wall != null)
                 {
                     if (Plugin.LogDamage.Value)

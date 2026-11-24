@@ -32,6 +32,14 @@ namespace KingdomRogue
         internal static ConfigEntry<float> TeleportX;
         internal static ConfigFile Cfg;
 
+        // ───────────── [Difficulty] 难度管理器（docs/难度管理器.md §3 调参入口）─────────────
+        internal static ConfigEntry<bool> Practice;
+        internal static ConfigEntry<float> CountStepMult, HealthStepMult, DamageStepMult, RampStepMult, BloodMoonStepDays;
+        internal static ConfigEntry<float> EnemyHealthMult, EnemyCountMult, EnemyDamageMult;
+        internal static ConfigEntry<float> ContractCostMult, ContractGainMult;
+        internal static ConfigEntry<float> ExtraWaveMult, ExtraWaveDelay;
+        internal static ConfigEntry<bool> LogDifficulty, WinOnAnyGreedDefeat;
+
         /// <summary>总开关：关闭后 mod 的补丁、每帧系统、界面全部停用（只保留开始菜单上的开关本身）。</summary>
         internal static ConfigEntry<bool> ModEnabled;
 
@@ -71,6 +79,7 @@ namespace KingdomRogue
             TryPatch("Prices", () => StatApplier.Patch(_harmony));
             TryPatch("Game", () => GamePatches.Patch(_harmony));
             TryPatch("Voyage", () => VoyageEffects.Patch(_harmony));
+            TryPatch("Difficulty", () => DifficultyHooks.Patch(_harmony));
             _patched = true;
         }
 
@@ -96,12 +105,27 @@ namespace KingdomRogue
             StructureYOffset = Config.Bind("Visual", "StructureYOffset", 0f, "特殊建筑的高度偏移（浮空调负，陷地调正）");
             StructureSortingOffset = Config.Bind("Visual", "StructureSortingOffset", 0, "特殊建筑的渲染层级偏移（被场景挡住调大，挡住单位调小）");
             UiScale = Config.Bind("Visual", "UiScale", 1f, "界面缩放（在 1080p 基础上）");
-            DebugHotkeys = Config.Bind("Debug", "DebugHotkeys", false, "启用调试热键：F8 额外抽卡，Shift+F8 额外一份恶魔契约，F10 在君主身旁生成弓箭手，F11 在君主脚下放烽火台，F5 只给已解锁的融合/王卡，Shift+F5 打开/关闭传承面板，Ctrl+F5 +100 传承点，F9 给出 OfferCards 里的卡，Shift+F9 立即触发鹿群迁徙，Ctrl+F9 重置本局");
+            DebugHotkeys = Config.Bind("Debug", "DebugHotkeys", false, "启用调试热键：F8 额外抽卡，Shift+F8 额外一份恶魔契约，F10 在君主身旁生成弓箭手，F11 在君主脚下放烽火台，F5 只给已解锁的融合/王卡，Shift+F5 打开/关闭传承面板，Ctrl+F5 +100 传承点，F9 给出 OfferCards 里的卡，Shift+F9 立即触发鹿群迁徙，Ctrl+F9 重置本局，Ctrl+F12 / Ctrl+Shift+F12 王冠等级 +1 / -1（即时生效），Shift+F12 把生效的难度参数与血月表写入日志，Alt+F12 解锁全部王冠等级");
             TestArcherDamageMult = Config.Bind("Test", "ArcherDamageMultiplier", 1f, "弓箭伤害的固定倍率，独立于抽卡（3 = +200%）");
             LogDamage = Config.Bind("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");
             OfferCards = Config.Bind("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");
             TeleportX = Config.Bind("Debug", "TeleportX", 0f, "按 Ctrl+F8 时重新读取本项，并把君主传送到该 x 坐标（Shift+F11 的价格日志里有各建筑的 x）");
             Cfg = Config;
+            Practice = Config.Bind("Difficulty", "Practice", false, "练习模式：不替换难度、不应用王冠规则、不计入解锁与传承加成（存档难度为「和平」时也自动视为练习）");
+            CountStepMult = Config.Bind("Difficulty", "CountStepMult", 1f, "怪物数量「一档」的倍率（1 = 原版 非常困难−困难 的差值）");
+            HealthStepMult = Config.Bind("Difficulty", "HealthStepMult", 1f, "怪物血量「一档」的倍率（1 = 每档 +15%，传送门生命每档 +原版差值 30）");
+            DamageStepMult = Config.Bind("Difficulty", "DamageStepMult", 1f, "怪物攻击力「一档」的倍率（1 = 每档 +10%）");
+            RampStepMult = Config.Bind("Difficulty", "RampStepMult", 1f, "成长速度偏离 ×1 的程度（1 = ×1.25 / ×1.5；2 = ×1.5 / ×2.0）");
+            BloodMoonStepDays = Config.Bind("Difficulty", "BloodMoonStepDays", 1f, "血月间隔每档缩短的天数（最短间隔 3 天）");
+            EnemyHealthMult = Config.Bind("Difficulty", "EnemyHealthMult", 1f, "全局：敌人血量倍率（叠加在王冠等级之上）");
+            EnemyCountMult = Config.Bind("Difficulty", "EnemyCountMult", 1f, "全局：每波敌人数量倍率（叠加在王冠等级之上）");
+            EnemyDamageMult = Config.Bind("Difficulty", "EnemyDamageMult", 1f, "全局：敌人对城墙/单位的伤害倍率（叠加在王冠等级之上）");
+            ContractCostMult = Config.Bind("Difficulty", "ContractCostMult", 1f, "契约代价倍率（叠加在王冠等级的契约强度之上）");
+            ContractGainMult = Config.Bind("Difficulty", "ContractGainMult", 1f, "契约好处倍率（叠加在王冠等级的契约强度之上）");
+            ExtraWaveMult = Config.Bind("Difficulty", "ExtraWaveMult", 0.3f, "19 级「余波」：追加小波的数量相对原波次的比例");
+            ExtraWaveDelay = Config.Bind("Difficulty", "ExtraWaveDelay", 25f, "19 级「余波」：追加小波比原波晚多少秒（游戏内时间）");
+            WinOnAnyGreedDefeat = Config.Bind("Difficulty", "WinOnAnyGreedDefeat", false, "通关判定：false = 只有在最后一座岛击败贪婪（Game.DefeatGreed）才算通关并解锁下一级；true = 任何一座岛击败贪婪都算（最后一座岛的判定不准时用）");
+            LogDifficulty = Config.Bind("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收");
             RogueLog.Verbose = Config.Bind("Debug", "VerboseLogging", false, "输出详细日志").Value;
 
             RegisterTypeInIl2Cpp.RegisterAssembly(Assembly.GetExecutingAssembly());
