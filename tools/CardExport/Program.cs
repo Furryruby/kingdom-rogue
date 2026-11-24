@@ -94,14 +94,15 @@ foreach (var group in defs.GroupBy(d => F(d, "Tier").ToString()).OrderBy(g => Ar
     }
     var isFusion = group.Key == "Fusion";
     sb.AppendLine(isFusion
-        ? "| 流派 | 名称 | id | 效果 | 出现地图 |\n|---|---|---|---|---|"
-        : "| 流派 | 名称 | id | 稀有度 | 层数 | 效果（1 层） | 满层效果 | 前置 | 出现地图 |\n|---|---|---|---|---|---|---|---|---|");
+        ? "| 流派 | 计点 | 名称 | id | 效果 | 出现地图 |\n|---|---|---|---|---|---|"
+        : "| 流派 | 计点 | 名称 | id | 稀有度 | 层数 | 效果（1 层） | 满层效果 | 前置 | 出现地图 |\n|---|---|---|---|---|---|---|---|---|---|");
     foreach (var d in group.OrderBy(d => (int)F(d, "School")).ThenBy(d => (string)F(d, "Id")))
     {
         var school = School(F(d, "School"));
         var school2 = F(d, "School2");
         if (school2 != null)
             school += " + " + School(school2);
+        var pts = Cell(F(d, "PointText") as string);
         var max = (int)F(d, "MaxStacks");
         var stacks = max >= 99 ? "∞" : max.ToString();
         var d1 = Desc(d, 1);
@@ -109,8 +110,8 @@ foreach (var group in defs.GroupBy(d => F(d, "Tier").ToString()).OrderBy(g => Ar
         if (dMax == d1)
             dMax = "";
         sb.AppendLine(isFusion
-            ? $"| {school} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Cell(d1)} | {Cell(MapNote(d))} |"
-            : $"| {school} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Rarity(F(d, "Rarity"))} | {stacks} | {Cell(d1)} | {Cell(dMax)} | {Cell((string)F(d, "Requires"))} | {Cell(MapNote(d))} |");
+            ? $"| {school} | {pts} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Cell(d1)} | {Cell(MapNote(d))} |"
+            : $"| {school} | {pts} | {Cell((string)F(d, "Name"))} | `{F(d, "Id")}` | {Rarity(F(d, "Rarity"))} | {stacks} | {Cell(d1)} | {Cell(dMax)} | {Cell((string)F(d, "Requires"))} | {Cell(MapNote(d))} |");
     }
     sb.AppendLine();
 }
