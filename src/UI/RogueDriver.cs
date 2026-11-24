@@ -190,6 +190,8 @@ namespace KingdomRogue.UI
                 }
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F7))
                     VoyageEffects.DebugSimulateLanding();
+                if (ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
+                    RogueDebug.ToggleFastClock();
                 if (shift && !ctrl && Input.GetKeyDown(KeyCode.F9))
                     HuntEffects.SpawnDeer(RunManager.Stats, true);
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
@@ -654,3 +656,4 @@ namespace KingdomRogue.UI
         };
     }
 }
+
