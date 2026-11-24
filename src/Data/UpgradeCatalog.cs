@@ -115,7 +115,7 @@ namespace KingdomRogue.Data
                 Apply = (s, n) => { s.InterestPct += 0.08f * n; s.InterestCap += 4 * n; },
             });
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",
-                "在君主当前位置建造铸币所：每天黎明产出 2 枚金币");
+                "在城堡附近的空位自动建造铸币所：每天黎明产出 2 枚金币");
             AddCard("eco_hermes", School.Treasury, Tier.Basic, Rarity.Rare, 1, "赫尔墨斯钱袋",
                 _ => "钱袋换成奥林匹斯的赫尔墨斯钱袋，能装下更多金币（多出的金币不再从袋口掉出）",
                 (s, _) => s.HermesPurse = true);
@@ -500,9 +500,9 @@ namespace KingdomRogue.Data
                 "骑士反伤击杀敌人时 50% 概率掉落 1 枚金币",
                 s => s.KnightKillCoinChance += 0.5f);
             AddFusion("fus_mintmaster", School.Treasury, School.Crown, "铸币税",
-                "立即在君主脚下建造一座铸币所；每座铸币所每天多产出 2 枚金币",
+                "立即在城堡附近的空位建造一座铸币所；每座铸币所每天多产出 2 枚金币",
                 s => s.MintBonusCoins += 2,
-                () => StructureManager.PlaceAtPlayer(StructureKind.Mint));
+                () => StructureManager.PlaceMintNearCastle());
             AddFusion("fus_furtrade", School.Treasury, School.Hunt, "皮货贸易",
                 "鹿多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
                 s => { s.WildlifeCoinBonus += 1; s.GemShardChance += 0.2f; });
@@ -656,7 +656,7 @@ namespace KingdomRogue.Data
                 Id = id, School = school, Tier = Tier.Advanced, Rarity = rarity, MaxStacks = 99, Tag = "★特殊建筑",
                 Name = name,
                 Desc = _ => desc,
-                OnAcquire = _ => StructureManager.PlaceAtPlayer(kind),
+                OnAcquire = _ => { if (kind == StructureKind.Mint) StructureManager.PlaceMintNearCastle(); else StructureManager.PlaceAtPlayer(kind); },
             });
         }
 

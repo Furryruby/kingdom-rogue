@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KingdomRogue.Core;
@@ -164,19 +164,175 @@ namespace KingdomRogue.Systems
         public static void PlaceAtPlayer(StructureKind kind)
         {
             var player = GameAccess.MainPlayer();
-            var run = RunManager.Run;
-            if (player == null || run == null)
+            if (player == null)
                 return;
+            PlaceAt(kind, player.transform.position.x);
+        }
 
+        private static void PlaceAt(StructureKind kind, float x)
+        {
+            var run = RunManager.Run;
+            if (run == null)
+                return;
             var record = new StructureRecord
             {
                 Land = GameAccess.CurrentLand,
                 Kind = kind.ToString(),
-                X = player.transform.position.x,
+                X = x,
             };
             run.Structures.Add(record);
             Spawn(record);
             RunManager.MarkDirty();
+        }
+
+        // ───────────── Placement helpers ─────────────
+
+        private struct Blocker
+        {
+            public float X;
+            public float Gap;
+            public string What;
+        }
+
+        /// <summary>Everything a new structure must keep away from on the current island.</summary>
+        private static List<Blocker> CollectBlockers(float gap, float dockGap, float wallGap)
+        {
+            var list = new List<Blocker>();
+            void Add(Component c, float g, string what)
+            {
+                if (c != null)
+                    list.Add(new Blocker { X = c.transform.position.x, Gap = g, What = what });
+            }
+
+            try
+            {
+                var all = GameAccess.Mgr?.payables?.AllPayables;
+                if (all != null)
+                {
+                    for (var i = 0; i < all.Length; i++)
+                    {
+                        var p = all[i];
+                        if (p == null || !p.gameObject.activeInHierarchy || p.GetComponent<Wall>() != null)
+                            continue;
+                        var wharf = p.TryCast<Wharf>() != null;
+                        Add(p, wharf ? dockGap : gap, wharf ? "码头" : "建筑/商店");
+                    }
+                }
+            }
+            catch (Exception ex) { RogueLog.Debug("CollectBlockers payables: " + ex.Message); }
+
+            foreach (var f in GameAccess.FindAll<Farmland>()) Add(f, gap, "农田");
+            foreach (var w in GameAccess.FindAll<Wharf>()) Add(w, dockGap, "码头");
+            foreach (var b in GameAccess.FindAll<Boat>()) Add(b, dockGap, "船");
+            foreach (var d in GameAccess.FindAll<HermesDock>()) Add(d, dockGap, "码头");
+            foreach (var p in GameAccess.FindAll<Portal>()) Add(p, dockGap, "传送门");
+            foreach (var p in GameAccess.FindAll<BombablePortal>()) Add(p, dockGap, "传送门");
+            foreach (var w in GameAccess.FindAll<Wall>())
+            {
+                var dmg = w != null ? w._damageable : null;
+                if (w != null && (dmg == null || !dmg.isDead))
+                    Add(w, wallGap, "城墙");
+            }
+            foreach (var r in RecordsHere())
+                list.Add(new Blocker { X = r.X, Gap = gap, What = "特殊建筑" });
+            return list;
+        }
+
+        private static string BlockedBy(float x, List<Blocker> blockers)
+        {
+            foreach (var b in blockers)
+                if (Mathf.Abs(b.X - x) < b.Gap)
+                    return b.What;
+            return null;
+        }
+
+        /// <summary>Playable land extent from the ground collider (anything outside is water), shrunk by a margin.</summary>
+        private static bool TryLandRange(out float min, out float max)
+        {
+            min = float.NegativeInfinity;
+            max = float.PositiveInfinity;
+            try
+            {
+                var col = GameAccess.Mgr?.level?.GroundCollider;
+                if (col == null)
+                    return false;
+                var bounds = col.bounds;
+                if (bounds.size.x < 10f)
+                    return false;
+                min = bounds.min.x + 4f;
+                max = bounds.max.x - 4f;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private static string OutOfLand(float x)
+        {
+            return TryLandRange(out var min, out var max) && (x < min || x > max) ? "水面" : null;
+        }
+
+        /// <summary>铸币所: built automatically at the free spot nearest the castle, independent of the monarch.</summary>
+        public static void PlaceMintNearCastle()
+        {
+            var run = RunManager.Run;
+            if (run == null)
+                return;
+            var castle = GameAccess.Kingdom?.castle;
+            var player = GameAccess.MainPlayer();
+            var castleX = castle != null ? castle.transform.position.x : player != null ? player.transform.position.x : 0f;
+
+            float left = castleX - 15f, right = castleX + 15f;
+            float outerLeft = float.PositiveInfinity, outerRight = float.NegativeInfinity;
+            foreach (var w in GameAccess.FindAll<Wall>())
+            {
+                var dmg = w != null ? w._damageable : null;
+                if (w == null || (dmg != null && dmg.isDead))
+                    continue;
+                var wx = w.transform.position.x;
+                if (wx < castleX - 3f) outerLeft = Mathf.Min(outerLeft, wx);
+                if (wx > castleX + 3f) outerRight = Mathf.Max(outerRight, wx);
+            }
+            if (!float.IsInfinity(outerLeft)) left = outerLeft;
+            if (!float.IsInfinity(outerRight)) right = outerRight;
+
+            var blockers = CollectBlockers(gap: 3f, dockGap: 6f, wallGap: 1.5f);
+            var span = Mathf.CeilToInt(Mathf.Max(right - castleX, castleX - left));
+            var tested = 0;
+            float? chosen = null;
+            for (var k = 0; k <= span && chosen == null; k++)
+            {
+                foreach (var sign in k == 0 ? new[] { 1 } : new[] { 1, -1 })
+                {
+                    var x = castleX + sign * k;
+                    if (x <= left + 1.5f || x >= right - 1.5f)
+                        continue;
+                    tested++;
+                    if (BlockedBy(x, blockers) == null && OutOfLand(x) == null)
+                    {
+                        chosen = x;
+                        break;
+                    }
+                }
+            }
+
+            float placeX;
+            if (chosen != null)
+            {
+                placeX = chosen.Value;
+                RogueLog.Info($"Mint placed at x={placeX:F1} (castle x={castleX:F1}, search={tested})");
+            }
+            else
+            {
+                // No free spot inside the walls: tuck the mint 2 tiles inside the outermost wall, alternating sides.
+                var mints = RecordsHere().Count(r => r.Kind == nameof(StructureKind.Mint));
+                var useRight = mints % 2 == 0;
+                var extra = (mints / 2) * 1f;
+                placeX = useRight ? right - 2f - extra : left + 2f + extra;
+                RogueLog.Info($"Mint placed at x={placeX:F1} (castle x={castleX:F1}, search={tested}, fallback inside {(useRight ? "right" : "left")} wall)");
+                RunManager.Push("城内空间不足，铸币所建在城墙内侧", Color.yellow, 7f);
+            }
+            PlaceAt(StructureKind.Mint, placeX);
+            RunManager.Push($"铸币所建在城堡附近（x={placeX:F0}）", RunManager.SchoolColor(School.Treasury));
         }
 
         private static void Spawn(StructureRecord record)
