@@ -175,7 +175,10 @@ namespace KingdomRogue.Systems
                     continue;
                 FarmlandCount++;
                 var b = GetBase(f, () => new float[] { f.coinYield });
-                f.coinYield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
+                var yield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
+                if (s.FarmYieldBonus < 0)
+                    yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
+                f.coinYield = DifficultyManager.CutDrop(yield);
             }
             foreach (var h in GameAccess.FindAll<Farmhouse>())
             {
@@ -205,7 +208,7 @@ namespace KingdomRogue.Systems
                     _vanillaDeerCoins = d.numCoinsDropped;
                     return new float[] { d.numCoinsDropped };
                 });
-                var coins = Mathf.RoundToInt(((int)b[0] + s.WildlifeCoinBonus) * s.WildlifeCoinMult);
+                var coins = DifficultyManager.CutDrop(Mathf.RoundToInt(((int)b[0] + s.WildlifeCoinBonus) * s.WildlifeCoinMult));
                 if (d.numCoinsDropped != coins)
                 {
                     RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {(int)b[0]})");

@@ -8,11 +8,11 @@ namespace KingdomRogue.Data
     /// a king needs two cards of its school, and a run holds at most <see cref="UpgradeCatalog.MaxKingCards"/> kings.</summary>
     internal static class CardRules
     {
-        /// <summary>Kings a run may hold: the base cap plus 王冠扩容 (legacy). TODO difficulty manager: crown level 17 subtracts 1 here (min 1).</summary>
-        public static int KingCap => Math.Max(1, UpgradeCatalog.MaxKingCards + Run.LegacyShop.KingCapBonus);
+        /// <summary>Kings a run may hold: the base cap plus 王冠扩容 (legacy), minus 1 from crown level 17 (never below 1).</summary>
+        public static int KingCap => Math.Max(1, UpgradeCatalog.MaxKingCards + Run.LegacyShop.KingCapBonus - Run.DifficultyManager.KingCapCut);
 
         private static IEnumerable<UpgradeDef> Owned(IReadOnlyDictionary<string, int> picks) =>
-            picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null && !d.IsContract);
+            picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null && !d.IsContract && !d.IsCurse);
 
         public static int SchoolCards(IReadOnlyDictionary<string, int> picks, School s) =>
             Owned(picks).Count(d => d.HasSchool(s));
@@ -34,6 +34,7 @@ namespace KingdomRogue.Data
             switch (def.Tier)
             {
                 case Tier.Contract:
+                case Tier.Curse:
                     return false;
                 case Tier.Advanced:
                     return Owned(picks).Any(d => d.School == def.School && d.Tier == Tier.Basic);
