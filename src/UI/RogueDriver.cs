@@ -36,7 +36,10 @@ namespace KingdomRogue.UI
                     ToggleMod();
 
                 if (!Plugin.ModEnabled.Value)
+                {
+                    ContractPause.Sync(false);
                     return;
+                }
 
                 RunManager.Tick();
                 StatApplier.Tick();
@@ -51,7 +54,17 @@ namespace KingdomRogue.UI
             {
                 RogueLog.Error("RogueDriver.Update: " + ex);
             }
+            finally
+            {
+                // Whatever happened above, the pause always follows the real contract state (or is released).
+                try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.ContractOpen); }
+                catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
+            }
         }
+
+        private void OnDestroy() => ContractPause.ForceRelease();
+
+        private void OnApplicationQuit() => ContractPause.ForceRelease();
 
         private void LateUpdate()
         {
@@ -129,7 +142,11 @@ namespace KingdomRogue.UI
             if (!RunManager.HasRun)
                 return;
 
-            if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+            // A contract is mandatory: it cannot be collapsed (F7), declined (X) or rerolled (R).
+            var contractOpen = RunManager.ContractOpen;
+            if (contractOpen)
+                _draftCollapsed = false;
+            else if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
                 _draftCollapsed = !_draftCollapsed;
 
             if (RunManager.OfferOpen && !_draftCollapsed)
@@ -143,9 +160,7 @@ namespace KingdomRogue.UI
                         return;
                     }
                 }
-                if (RunManager.ContractOpen && Input.GetKeyDown(KeyCode.X))
-                    RunManager.SkipContract();
-                else if (Input.GetKeyDown(KeyCode.R))
+                if (!contractOpen && Input.GetKeyDown(KeyCode.R))
                     RunManager.Reroll();
             }
 
@@ -400,9 +415,12 @@ namespace KingdomRogue.UI
                 if (!RunManager.HasRun)
                     return;
                 DrawHud();
-                if (RunManager.OfferOpen && !_draftCollapsed)
+                // The details panel never covers a mandatory contract.
+                if (_showDetails && RunManager.ContractOpen)
+                    DrawDetails();
+                if (RunManager.OfferOpen && (!_draftCollapsed || RunManager.ContractOpen))
                     DrawDraft();
-                if (_showDetails)
+                if (_showDetails && !RunManager.ContractOpen)
                     DrawDetails();
             }
             catch (Exception ex)
@@ -510,7 +528,7 @@ namespace KingdomRogue.UI
             string title;
             if (run.OfferIsContract)
             {
-                title = $"<color=#F06292>恶魔契约：按 1-{n} 签订</color>　｜　X 拒绝　｜　F7 稍后再选";
+                title = $"<color=#F06292>恶魔契约：必须做出选择（游戏已暂停）</color>　｜　按 1-{n} 或点击卡片签订";
             }
             else
             {
@@ -529,7 +547,9 @@ namespace KingdomRogue.UI
             }
 
             GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
-                "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
+                run.OfferIsContract
+                    ? "<color=#9E9E9E>契约必须签订一份：不能拒绝、收起或重抽。选择后游戏自动恢复。</color>"
+                    : "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
         }
 
         [HideFromIl2Cpp]

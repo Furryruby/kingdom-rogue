@@ -45,6 +45,7 @@ namespace KingdomRogue.Run
         /// <summary>mod 总开关关闭时调用：本局进度落盘并卸下，所有加成清零（存档文件保留，重新开启后继续）。</summary>
         public static void Suspend()
         {
+            ContractPause.ForceRelease();
             try
             {
                 if (Run != null)
@@ -360,6 +361,11 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
+            if (ContractOpen)
+            {
+                Push("契约待选中：调试选项被忽略", Color.cyan);
+                return;
+            }
             Plugin.Cfg.Reload();
             var ids = Plugin.OfferCards.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var cards = ids.Select(UpgradeCatalog.Get).Where(u => u != null && Run.Stacks(u.Id) < u.MaxStacks).ToList();
@@ -383,6 +389,11 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
+            if (ContractOpen)
+            {
+                Push("契约待选中：调试选项被忽略", Color.cyan);
+                return;
+            }
             var cards = UpgradeCatalog.All
                 .Where(u => (u.Tier == Tier.Fusion || u.IsKing) && IsAvailable(u))
                 .OrderBy(_ => Rng.Next())
@@ -524,17 +535,6 @@ namespace KingdomRogue.Run
                 return;
             Run.CurrentOffer = pool;
             Run.OfferIsContract = true;
-        }
-
-        public static void SkipContract()
-        {
-            if (!ContractOpen)
-                return;
-            Run.CurrentOffer = new List<string>();
-            Run.OfferIsContract = false;
-            Push("你拒绝了恶魔的契约", new Color(0.7f, 0.7f, 0.7f));
-            RogueLog.Info("Contract skipped");
-            RunStore.SaveRun(Run);
         }
 
         /// <summary>背叛之约: one random king the rules would not yet allow, paid for with two random non-king cards.</summary>
