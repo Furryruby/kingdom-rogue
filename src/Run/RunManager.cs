@@ -396,6 +396,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Warn("DumpWalls: " + ex.Message); }
             try { Systems.VoyageEffects.Dump(); }
             catch (Exception ex) { RogueLog.Warn("VoyageDump: " + ex.Message); }
+            try { Systems.RogueDebug.DumpNear(); Systems.RogueDebug.DumpFarms(); Systems.RogueDebug.DumpUnits(); }
+            catch (Exception ex) { RogueLog.Warn("DebugTools dump: " + ex.Message); }
             Push("调试：属性已写入日志", Color.cyan);
         }
 
@@ -653,3 +655,4 @@ namespace KingdomRogue.Run
         };
     }
 }
+

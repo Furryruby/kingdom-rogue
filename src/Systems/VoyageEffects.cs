@@ -286,7 +286,17 @@ namespace KingdomRogue.Systems
             if (target == null || wallet._currencyBag == target)
                 return;
             handler.ChangeCurrencyBag(want, 0);
-            RogueLog.Info($"Purse switched to {want} ({wallet._currencyBag?.name})");
+            if (!s.HermesPurse)
+            {
+                // ChangeCurrencyBag also writes the campaign save; put it back so a reload does not bring Hermes back.
+                try
+                {
+                    if (CampaignSaveData.current != null && CampaignSaveData.current.unlockedCurrencyBagType != CurrencyBagType.Bag)
+                        CampaignSaveData.current.unlockedCurrencyBagType = CurrencyBagType.Bag;
+                }
+                catch (Exception ex) { RogueLog.Debug("reset unlockedCurrencyBagType: " + ex.Message); }
+            }
+            RogueLog.Info($"Purse switched to {want} ({wallet._currencyBag?.name}), saved bag={CampaignSaveData.current?.unlockedCurrencyBagType}");
             if (s.HermesPurse)
                 RunManager.Push("赫尔墨斯钱袋：钱袋扩容了", RunManager.SchoolColor(School.Treasury));
         }

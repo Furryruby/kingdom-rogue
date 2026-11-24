@@ -3,6 +3,10 @@ param(
     [int]$Ms = 1500
 )
 
+$focus = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "Focus.ps1"
+& $focus | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Error "game window not focused, keys not sent"; exit 1 }
+
 Add-Type -Namespace Win32 -Name Kbd -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 '@
