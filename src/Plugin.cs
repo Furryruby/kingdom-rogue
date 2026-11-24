@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
@@ -105,7 +105,7 @@ namespace KingdomRogue
             StructureYOffset = Config.Bind("Visual", "StructureYOffset", 0f, "特殊建筑的高度偏移（浮空调负，陷地调正）");
             StructureSortingOffset = Config.Bind("Visual", "StructureSortingOffset", 0, "特殊建筑的渲染层级偏移（被场景挡住调大，挡住单位调小）");
             UiScale = Config.Bind("Visual", "UiScale", 1f, "界面缩放（在 1080p 基础上）");
-            DebugHotkeys = Config.Bind("Debug", "DebugHotkeys", false, "启用调试热键：F8 额外抽卡，Shift+F8 额外一份恶魔契约，F10 在君主身旁生成弓箭手，F11 在君主脚下放烽火台，F5 只给已解锁的融合/王卡，Shift+F5 打开/关闭传承面板，Ctrl+F5 +100 传承点，F9 给出 OfferCards 里的卡，Shift+F9 立即触发鹿群迁徙，Ctrl+F9 重置本局，Ctrl+F12 / Ctrl+Shift+F12 王冠等级 +1 / -1（即时生效），Shift+F12 把生效的难度参数与血月表写入日志，Alt+F12 解锁全部王冠等级");
+            DebugHotkeys = Config.Bind("Debug", "DebugHotkeys", false, "启用调试热键：F8 额外抽卡，Shift+F8 额外一份恶魔契约，F10 在君主身旁生成弓箭手，F11 在君主脚下放烽火台，F5 只给已解锁的融合/王卡，Shift+F5 打开/关闭传承面板，Ctrl+F5 +100 传承点，F9 给出 OfferCards 里的卡，Shift+F9 立即触发鹿群迁徙，Ctrl+F9 重置本局，Ctrl+F3 / Ctrl+Shift+F3 王冠等级 +1 / -1（即时生效），Shift+F3 把生效的难度参数与血月表写入日志，Alt+F3 解锁全部王冠等级");
             TestArcherDamageMult = Config.Bind("Test", "ArcherDamageMultiplier", 1f, "弓箭伤害的固定倍率，独立于抽卡（3 = +200%）");
             LogDamage = Config.Bind("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");
             OfferCards = Config.Bind("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");

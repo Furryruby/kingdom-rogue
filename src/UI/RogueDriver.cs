@@ -144,7 +144,7 @@ namespace KingdomRogue.UI
             if (!RunManager.HasRun)
                 return;
 
-            if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F12))
+            if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F3))
             {
                 var c12 = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var s12 = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
@@ -154,7 +154,7 @@ namespace KingdomRogue.UI
                 else if (c12 && s12)
                     DifficultyManager.DebugSetLevel(-1);
                 else if (s12)
-                    DifficultyManager.Dump("Shift+F12");
+                    DifficultyManager.Dump("Shift+F3");
                 else if (a12)
                     DifficultyManager.DebugUnlockAll();
             }
