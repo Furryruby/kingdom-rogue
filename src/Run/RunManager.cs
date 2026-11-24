@@ -114,6 +114,7 @@ namespace KingdomRogue.Run
         private static void LoadRunFor(string key)
         {
             Meta ??= RunStore.LoadMeta();
+            RogueKeys.Resolve();
             Run = RunStore.LoadRun(key);
             SkipUnknownCards(Run);
             if (Run.Ended)
@@ -135,6 +136,12 @@ namespace KingdomRogue.Run
             Run.VisitedLands ??= new HashSet<int>();
             Run.Veterans ??= new Dictionary<string, int>();
             Run.LastVoyage ??= new Dictionary<string, int>();
+            Run.Backpack ??= new Dictionary<string, int>();
+            foreach (var bad in Run.Backpack.Where(kv => kv.Value <= 0 || !Enum.TryParse<StructureKind>(kv.Key, out _)).Select(kv => kv.Key).ToList())
+            {
+                RogueLog.Info($"Unknown backpack entry skipped: {bad}");
+                Run.Backpack.Remove(bad);
+            }
             if (Run.LastLand >= 0)
                 Run.VisitedLands.Add(Run.LastLand);
             RebuildStats();

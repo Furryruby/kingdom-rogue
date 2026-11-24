@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -47,6 +47,8 @@ namespace KingdomRogue.Run
         public Dictionary<string, int> Veterans { get; set; } = new();
         public int Voyages { get; set; }
         public HashSet<int> VisitedLands { get; set; } = new();
+        /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
+        public Dictionary<string, int> Backpack { get; set; } = new();
 
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }

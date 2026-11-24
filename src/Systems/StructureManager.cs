@@ -271,6 +271,113 @@ namespace KingdomRogue.Systems
             return TryLandRange(out var min, out var max) && (x < min || x > max) ? "水面" : null;
         }
 
+        // ───────────── Backpack (D) ─────────────
+
+        public static readonly StructureKind[] BackpackOrder = { StructureKind.Brazier, StructureKind.Barracks, StructureKind.Banner };
+        private static StructureKind _selected = StructureKind.Brazier;
+        private const float BackpackGap = 2f;
+
+        public static string KindNameCn(StructureKind kind) => kind switch
+        {
+            StructureKind.Mint => "铸币所",
+            StructureKind.Banner => "战旗",
+            StructureKind.Brazier => "烽火台",
+            StructureKind.Barracks => "兵营",
+            _ => kind.ToString(),
+        };
+
+        public static int BackpackCount(StructureKind kind)
+        {
+            var bp = RunManager.Run?.Backpack;
+            return bp != null && bp.TryGetValue(kind.ToString(), out var n) ? n : 0;
+        }
+
+        public static int BackpackTotal => BackpackOrder.Sum(BackpackCount);
+
+        /// <summary>Currently selected backpack building (falls back to one that is actually in the pack).</summary>
+        public static StructureKind Selected
+        {
+            get
+            {
+                if (BackpackCount(_selected) <= 0)
+                    foreach (var k in BackpackOrder)
+                        if (BackpackCount(k) > 0) { _selected = k; break; }
+                return _selected;
+            }
+        }
+
+        public static void AddToBackpack(StructureKind kind, int amount = 1)
+        {
+            var run = RunManager.Run;
+            if (run == null)
+                return;
+            run.Backpack ??= new Dictionary<string, int>();
+            var key = kind.ToString();
+            run.Backpack[key] = (run.Backpack.TryGetValue(key, out var n) ? n : 0) + amount;
+            if (BackpackTotal == amount)
+                _selected = kind;
+            RogueLog.Info($"Backpack +{amount} {kind} (now {run.Backpack[key]})");
+            RunManager.Push($"背包 +{amount}：{KindNameCn(kind)}（{RogueKeys.Label(RogueKeys.BackpackCycle)} 切换 / {RogueKeys.Label(RogueKeys.BackpackPlace)} 放下）", RunManager.SchoolColor(School.Siege));
+            RunManager.MarkDirty();
+        }
+
+        /// <summary>B: select the next building type that is in the backpack.</summary>
+        public static void CycleBackpack()
+        {
+            if (BackpackTotal <= 0)
+                return;
+            var start = Array.IndexOf(BackpackOrder, Selected);
+            for (var i = 1; i <= BackpackOrder.Length; i++)
+            {
+                var k = BackpackOrder[(start + i) % BackpackOrder.Length];
+                if (BackpackCount(k) > 0)
+                {
+                    _selected = k;
+                    break;
+                }
+            }
+            RunManager.Push($"背包选中：{KindNameCn(_selected)} ×{BackpackCount(_selected)}", Color.white, 2.5f);
+        }
+
+        /// <summary>G: puts the selected building down at the monarch. Placed buildings cannot be picked up again.</summary>
+        public static void TryPlaceFromBackpack()
+        {
+            var run = RunManager.Run;
+            var player = GameAccess.MainPlayer();
+            if (run == null || player == null)
+                return;
+            if (BackpackTotal <= 0)
+            {
+                RunManager.Push("背包是空的", Color.red, 2.5f);
+                return;
+            }
+            var kind = Selected;
+            var x = player.transform.position.x;
+            var land = OutOfLand(x);
+            var blockers = CollectBlockers(gap: BackpackGap, dockGap: 4f, wallGap: 1.5f);
+            var blocked = BlockedBy(x, blockers);
+            if (land != null)
+            {
+                RunManager.Push("无法放下：不能放在水面/码头", Color.red, 3.5f);
+                RogueLog.Info($"Backpack place {kind} refused at x={x:F1}: {land}");
+                return;
+            }
+            if (blocked != null)
+            {
+                RunManager.Push($"无法放下：这里离{blocked}太近（至少相距 {BackpackGap:0} 格）", Color.red, 3.5f);
+                RogueLog.Info($"Backpack place {kind} refused at x={x:F1}: too close to {blocked}");
+                return;
+            }
+
+            run.Backpack[kind.ToString()] = BackpackCount(kind) - 1;
+            if (run.Backpack[kind.ToString()] <= 0)
+                run.Backpack.Remove(kind.ToString());
+            PlaceAt(kind, x);
+            RunStore.SaveRun(run);
+            RogueLog.Info($"Backpack placed {kind} at x={x:F1} (left {BackpackCount(kind)})");
+            RunManager.Push($"放下了{KindNameCn(kind)}（不能收回）", RunManager.SchoolColor(School.Siege));
+        }
+
         /// <summary>铸币所: built automatically at the free spot nearest the castle, independent of the monarch.</summary>
         public static void PlaceMintNearCastle()
         {

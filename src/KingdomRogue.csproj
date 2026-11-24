@@ -29,6 +29,7 @@
     <Reference Include="Il2Cppmscorlib"><HintPath>$(BepInExDir)\interop\Il2Cppmscorlib.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Il2CppSystem"><HintPath>$(BepInExDir)\interop\Il2CppSystem.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Il2CppSystem.Core"><HintPath>$(BepInExDir)\interop\Il2CppSystem.Core.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Rewired_Core"><HintPath>$(BepInExDir)\interop\Rewired_Core.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(BepInExDir)\interop\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(BepInExDir)\interop\UnityEngine.IMGUIModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(BepInExDir)\interop\UnityEngine.InputLegacyModule.dll</HintPath><Private>False</Private></Reference>

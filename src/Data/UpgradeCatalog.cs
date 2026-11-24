@@ -230,7 +230,7 @@ namespace KingdomRogue.Data
             });
             AddBlessing("build_bless_archer", School.Archery, "神像祝福·弓", "弓手", s => s.BlessArcher = true);
             AddStructure("struct_barracks", School.Archery, StructureKind.Barracks, Rarity.Epic, "兵营",
-                "在君主当前位置建造兵营：每 2 个黎明训练 1 名弓手");
+                "获得 1 座兵营放入背包（{B} 切换，{G} 在君主位置放下，放下后不能收回）：每 2 个黎明训练 1 名弓手");
             AddCard("war_trueaim", School.Archery, Tier.Advanced, Rarity.Rare, 1, "必中之誓",
                 _ => "所有弓手百发百中；已有弓手神像祝福时，弓箭另有 15% 概率暴击造成 ×3 伤害",
                 (s, _) => s.PerfectAim = true);
@@ -301,7 +301,7 @@ namespace KingdomRogue.Data
             });
             AddBlessing("build_bless_knight", School.Knight, "神像祝福·骑", "骑士", s => s.BlessKnight = true);
             AddStructure("struct_banner", School.Knight, StructureKind.Banner, Rarity.Rare, "战旗",
-                "在君主当前位置插下战旗：半径 8 内友军伤害 +40%，受到伤害 -25%");
+                "获得 1 面战旗放入背包（{B} 切换，{G} 在君主位置放下，放下后不能收回）：半径 8 内友军伤害 +40%，受到伤害 -25%");
             AddCard("knight_squire", School.Knight, Tier.Basic, Rarity.Common, 2, "侍从学徒",
                 n => $"盾牌价格 -{n} 枚金币，骑士受到的伤害 -{10 * n}%",
                 (s, n) => { s.ShieldPriceCut += n; s.KnightTakenMult *= 1f - 0.1f * n; });
@@ -321,7 +321,7 @@ namespace KingdomRogue.Data
                 Apply = (s, n) => s.SiegeDamageMult += 0.5f * n,
             });
             AddStructure("struct_brazier", School.Siege, StructureKind.Brazier, Rarity.Rare, "烽火台",
-                "在君主当前位置建造烽火台：夜间每 3 秒灼烧半径 7 内的敌人");
+                "获得 1 座烽火台放入背包（{B} 切换，{G} 在君主位置放下，放下后不能收回）：夜间每 3 秒灼烧半径 7 内的敌人");
             AddCard("siege_catapult", School.Siege, Tier.Basic, Rarity.Common, 2, "投石工匠",
                 n => $"投石机伤害 +{50 * n}%",
                 (s, n) => s.CatapultDamageMult += 0.5f * n);
@@ -525,9 +525,9 @@ namespace KingdomRogue.Data
                 "城墙受到的伤害再 -25%",
                 s => s.WallDamageTakenMult *= 0.75f);
             AddFusion("fus_crusade", School.Knight, School.Crown, "圣战",
-                "立即在君主脚下插一面战旗；战旗光环半径 ×2，对圣骑士效果翻倍",
+                "立即获得 1 面战旗放入背包（{B} 切换，{G} 放下）；战旗光环半径 ×2，对圣骑士效果翻倍",
                 s => { s.BannerRadiusMult *= 2f; s.BannerDoubleOnPaladin = true; },
-                () => StructureManager.PlaceAtPlayer(StructureKind.Banner));
+                () => StructureManager.AddToBackpack(StructureKind.Banner));
         }
 
         // ───────────── 王卡 ─────────────
@@ -649,14 +649,18 @@ namespace KingdomRogue.Data
             });
         }
 
+        /// <summary>Fills the backpack hotkey placeholders so descriptions follow the keys actually in use.</summary>
+        private static string Keys(string text) =>
+            text.Replace("{B}", Core.RogueKeys.Label(Core.RogueKeys.BackpackCycle)).Replace("{G}", Core.RogueKeys.Label(Core.RogueKeys.BackpackPlace));
+
         private static void AddStructure(string id, School school, StructureKind kind, Rarity rarity, string name, string desc)
         {
             Add(new UpgradeDef
             {
                 Id = id, School = school, Tier = Tier.Advanced, Rarity = rarity, MaxStacks = 99, Tag = "★特殊建筑",
                 Name = name,
-                Desc = _ => desc,
-                OnAcquire = _ => { if (kind == StructureKind.Mint) StructureManager.PlaceMintNearCastle(); else StructureManager.PlaceAtPlayer(kind); },
+                Desc = _ => Keys(desc),
+                OnAcquire = _ => { if (kind == StructureKind.Mint) StructureManager.PlaceMintNearCastle(); else StructureManager.AddToBackpack(kind); },
             });
         }
 
@@ -666,7 +670,7 @@ namespace KingdomRogue.Data
             {
                 Id = id, School = a, School2 = b, Tier = Tier.Fusion, Rarity = Rarity.Epic, MaxStacks = 1, Requires = requires,
                 Name = name,
-                Desc = _ => desc,
+                Desc = _ => Keys(desc),
                 Apply = (s, _) => apply(s),
                 OnAcquire = onAcquire == null ? null : _ => onAcquire(),
             });

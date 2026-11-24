@@ -142,6 +142,15 @@ namespace KingdomRogue.UI
             if (!RunManager.HasRun)
                 return;
 
+            if (GameAccess.IsPlaying && !RunManager.ContractOpen && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
+                && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift) && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
+            {
+                if (Input.GetKeyDown(RogueKeys.BackpackCycle))
+                    StructureManager.CycleBackpack();
+                if (Input.GetKeyDown(RogueKeys.BackpackPlace))
+                    StructureManager.TryPlaceFromBackpack();
+            }
+
             // A contract is mandatory: it cannot be collapsed (F7), declined (X) or rerolled (R).
             var contractOpen = RunManager.ContractOpen;
             if (contractOpen)
@@ -490,6 +499,23 @@ namespace KingdomRogue.UI
             GUI.Label(new Rect(rect.x + 1, rect.y + 1, rect.width, rect.height), StripColor(sb.ToString()), _hud);
             GUI.color = Color.white;
             GUI.Label(rect, sb.ToString(), _hud);
+
+            if (StructureManager.BackpackTotal > 0)
+            {
+                var bp = new StringBuilder("背包：");
+                var sel = StructureManager.Selected;
+                foreach (var kind in StructureManager.BackpackOrder)
+                {
+                    var text = $"{StructureManager.KindNameCn(kind)} ×{StructureManager.BackpackCount(kind)}";
+                    bp.Append(kind == sel ? $"<color=#FFD54F>[{text}]</color>  " : $"<color=#BDBDBD>{text}</color>  ");
+                }
+                bp.Append($"<color=#9E9E9E>[{RogueKeys.Label(RogueKeys.BackpackCycle)} 切换 / {RogueKeys.Label(RogueKeys.BackpackPlace)} 放下]</color>");
+                var rect2 = new Rect(Px(12), Px(34), Px(900), Px(26));
+                GUI.color = new Color(0, 0, 0, 0.7f);
+                GUI.Label(new Rect(rect2.x + 1, rect2.y + 1, rect2.width, rect2.height), StripColor(bp.ToString()), _hud);
+                GUI.color = Color.white;
+                GUI.Label(rect2, bp.ToString(), _hud);
+            }
         }
 
         private static string StripColor(string s) => System.Text.RegularExpressions.Regex.Replace(s, "<.*?>", "");
@@ -657,6 +683,7 @@ namespace KingdomRogue.UI
             var here = StructureManager.RecordsHere().GroupBy(r => r.Kind).Select(g => $"{KindName(g.Key)}×{g.Count()}").ToList();
             sb.AppendLine();
             sb.AppendLine($"<b>本岛特殊建筑</b>：{(here.Count > 0 ? string.Join("，", here) : "无")}");
+            sb.AppendLine($"<b>背包</b>：{(StructureManager.BackpackTotal > 0 ? string.Join("，", StructureManager.BackpackOrder.Where(k => StructureManager.BackpackCount(k) > 0).Select(k => $"{StructureManager.KindNameCn(k)}×{StructureManager.BackpackCount(k)}")) : "空")}");
             var meta = RunManager.Meta;
             if (meta != null)
                 sb.AppendLine($"<b>传承</b>：{meta.Legacy} 点　已结束 {meta.RunsFinished} 局　最佳 {meta.BestDawns} 个黎明");
