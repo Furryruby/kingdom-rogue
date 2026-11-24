@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Text;
 using Il2CppInterop.Runtime.Attributes;
@@ -110,7 +110,11 @@ namespace KingdomRogue.UI
                 && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))
                 DebugEnemies(redMoon: true);
 
-            if (Input.GetKeyDown(KeyCode.F6))
+            var f6Ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            var f6Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && Input.GetKeyDown(KeyCode.F6))
+                RunManager.DebugSimulateDrafts(200);
+            else if (Input.GetKeyDown(KeyCode.F6))
             {
                 _showDetails = !_showDetails;
                 _detailsLine = 0;
@@ -590,6 +594,13 @@ namespace KingdomRogue.UI
             void AppendCard(UpgradeDef def, int stacks)
             {
                 var lv = def.IsRepeatable ? $"×{stacks}" : def.MaxStacks > 1 ? $"Lv{stacks}" : "";
+                if (CardRules.IsDormant(def, run.Picks))
+                {
+                    var req = UpgradeCatalog.Get(def.Requires)?.Name ?? def.Requires;
+                    sb.AppendLine($"  <color=#616161>{def.Name} {lv}  {UpgradeCatalog.TierName(def.Tier)}　（已失效：需要「{req}」）</color>");
+                    sb.AppendLine($"      <color=#616161>{def.Desc(stacks).Replace("\n", "　")}</color>");
+                    return;
+                }
                 sb.AppendLine($"  {def.Name} {lv}  <color=#757575>{UpgradeCatalog.TierName(def.Tier)}</color>");
                 sb.AppendLine($"      <color=#9E9E9E>{def.Desc(stacks).Replace("\n", "　")}</color>");
             }

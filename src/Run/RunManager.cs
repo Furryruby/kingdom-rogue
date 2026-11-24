@@ -114,6 +114,7 @@ namespace KingdomRogue.Run
         {
             Meta ??= RunStore.LoadMeta();
             Run = RunStore.LoadRun(key);
+            SkipUnknownCards(Run);
             if (Run.Ended)
             {
                 RunStore.ArchiveRun(Run);
@@ -138,6 +139,45 @@ namespace KingdomRogue.Run
             RebuildStats();
             WardCharges = Stats.CrownWardPerNight;
             RogueLog.Info($"Run loaded for {key}: picks={Run.PickOrder.Count} dawns={Run.DawnCount} pending={Run.PendingDrafts}");
+        }
+
+        /// <summary>Drops card ids that no longer exist (removed cards in old saves) instead of failing.</summary>
+        private static void SkipUnknownCards(RunState run)
+        {
+            foreach (var id in run.Picks.Keys.ToList())
+            {
+                if (UpgradeCatalog.Get(id) != null)
+                    continue;
+                RogueLog.Info($"Unknown card id skipped: {id}");
+                run.Picks.Remove(id);
+            }
+            foreach (var id in run.PickOrder.Where(i => UpgradeCatalog.Get(i) == null).Distinct().ToList())
+            {
+                if (!run.Picks.ContainsKey(id))
+                    RogueLog.Info($"Unknown card id skipped: {id}");
+                run.PickOrder.RemoveAll(i => i == id);
+            }
+            if (run.CurrentOffer.Count > 0)
+            {
+                var kept = new List<string>();
+                foreach (var id in run.CurrentOffer)
+                {
+                    if (UpgradeCatalog.Get(id) != null)
+                        kept.Add(id);
+                    else
+                        RogueLog.Info($"Unknown card id skipped: {id}");
+                }
+                if (kept.Count == 0)
+                {
+                    // The whole open offer vanished: give the draft/contract back so it is not lost.
+                    if (run.OfferIsContract)
+                        run.PendingContracts++;
+                    else
+                        run.PendingDrafts++;
+                    run.OfferIsContract = false;
+                }
+                run.CurrentOffer = kept;
+            }
         }
 
         private static void DetectLandChange()
@@ -427,7 +467,7 @@ namespace KingdomRogue.Run
             return w;
         }
 
-        private static void GenerateOffer()
+        private static List<string> BuildOffer()
         {
             var pool = UpgradeCatalog.All.Where(IsAvailable).ToList();
             var offer = new List<string>();
@@ -451,9 +491,30 @@ namespace KingdomRogue.Run
                 offer.Add(pick.Id);
             }
 
-            Run.CurrentOffer = offer;
+            return offer;
+        }
+
+        private static void GenerateOffer()
+        {
+            Run.CurrentOffer = BuildOffer();
             Run.OfferIsContract = false;
             Run.PaidRerolls = 0;
+        }
+
+        /// <summary>Debug: builds <paramref name="n"/> offers from the current picks (state untouched) and logs how often each card appeared.</summary>
+        public static void DebugSimulateDrafts(int n)
+        {
+            if (!HasRun)
+                return;
+            var counts = new Dictionary<string, int>();
+            for (var i = 0; i < n; i++)
+                foreach (var id in BuildOffer())
+                    counts[id] = counts.TryGetValue(id, out var c) ? c + 1 : 1;
+            RogueLog.Info($"[draftsim] {n} offers, picks={Run.PickOrder.Count}: " +
+                          string.Join(" ", counts.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}={kv.Value}")));
+            var guarded = UpgradeCatalog.All.Where(u => u.Requires != null).Select(u => $"{u.Id}(needs {u.Requires}: {(Run.Stacks(u.Requires) > 0 ? "owned" : "missing")}, appeared {(counts.TryGetValue(u.Id, out var c) ? c : 0)})");
+            RogueLog.Info("[draftsim] guarded cards: " + string.Join("; ", guarded));
+            Push($"调试：模拟 {n} 次抽卡，结果已写入日志", Color.cyan);
         }
 
         private static void GenerateContractOffer()
@@ -600,7 +661,12 @@ namespace KingdomRogue.Run
             if (Run != null)
             {
                 foreach (var kv in Run.Picks)
-                    UpgradeCatalog.Get(kv.Key)?.Apply?.Invoke(stats, kv.Value);
+                {
+                    var def = UpgradeCatalog.Get(kv.Key);
+                    if (def == null || CardRules.IsDormant(def, Run.Picks))
+                        continue;
+                    def.Apply?.Invoke(stats, kv.Value);
+                }
             }
 
             if (Run != null)

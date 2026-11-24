@@ -15,6 +15,10 @@ namespace KingdomRogue.Data
 
         public static int KingCards(IReadOnlyDictionary<string, int> picks) => Owned(picks).Count(d => d.IsKing);
 
+        /// <summary>A card whose required card is no longer owned (e.g. taken by 背叛之约) stays in the run but has no effect.</summary>
+        public static bool IsDormant(UpgradeDef def, IReadOnlyDictionary<string, int> picks) =>
+            def != null && def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r <= 0);
+
         public static bool IsAvailable(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
         {
             var have = picks.TryGetValue(def.Id, out var n) ? n : 0;
