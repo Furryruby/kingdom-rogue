@@ -1,0 +1,57 @@
+{
+  "Version": 1,
+  "CampaignKey": "ch0_c2",
+  "RunId": "a889764b",
+  "Picks": {
+    "eco_guild": 1,
+    "war_arrow": 1,
+    "eco_tax": 1,
+    "eco_gems": 1,
+    "unit_merc": 1,
+    "eco_windfall": 1,
+    "war_knight": 1,
+    "unit_militia": 1,
+    "fus_mintmaster": 1,
+    "king_empire": 1,
+    "king_iron": 1
+  },
+  "PickOrder": [
+    "eco_guild",
+    "war_arrow",
+    "eco_tax",
+    "eco_gems",
+    "unit_merc",
+    "eco_windfall",
+    "war_knight",
+    "unit_militia",
+    "fus_mintmaster",
+    "king_empire",
+    "king_iron"
+  ],
+  "PendingDrafts": 0,
+  "CurrentOffer": [
+    "eco_tax",
+    "unit_merc",
+    "struct_banner"
+  ],
+  "FreeRerolls": 0,
+  "PaidRerolls": 0,
+  "RewardedDawns": [
+    "start",
+    "L0_D5"
+  ],
+  "DawnCount": 1,
+  "LastIslandDay": -1,
+  "LastLand": 0,
+  "Structures": [
+    {
+      "Land": 0,
+      "Kind": "Mint",
+      "X": 17.00197,
+      "Counter": 1
+    }
+  ],
+  "Kills": 4,
+  "GemShards": 0,
+  "Ended": true
+}

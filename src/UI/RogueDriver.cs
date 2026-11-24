@@ -1,0 +1,609 @@
+using System;
+using System.Linq;
+using System.Text;
+using Il2CppInterop.Runtime.Attributes;
+using KingdomRogue.Core;
+using KingdomRogue.Data;
+using KingdomRogue.Run;
+using KingdomRogue.Systems;
+using UnityEngine;
+
+namespace KingdomRogue.UI
+{
+    /// <summary>Per-frame driver for all systems plus the IMGUI draft panel, HUD and details panel.</summary>
+    [RegisterTypeInIl2Cpp]
+    public class RogueDriver : MonoBehaviour
+    {
+        private bool _showDetails;
+        private bool _draftCollapsed;
+        private int _detailsLine;
+
+        private Font _font;
+        private bool _fontTried;
+        private GUIStyle _title, _body, _small, _cardName, _hud, _toast, _detailsStyle;
+        private GUIStyle _fillPanel, _fillCard, _fillCardHover, _fillSolid;
+        private Texture2D _texPanel, _texCard, _texCardHover, _texShade;
+        private float _scale = 1f;
+
+        public RogueDriver(IntPtr ptr) : base(ptr) { }
+
+        private void Update()
+        {
+            try
+            {
+                RunManager.Tick();
+                StatApplier.Tick();
+                TechUnlocker.Tick();
+                StructureManager.Tick();
+                UnitSpawner.Tick();
+                KingdomEffects.Tick();
+                VoyageEffects.Tick();
+                HandleInput();
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Error("RogueDriver.Update: " + ex);
+            }
+        }
+
+        private void LateUpdate() => DamageHooks.EndFrame();
+
+        private void HandleInput()
+        {
+            if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F10))
+            {
+                var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                if (ctrl && shift)
+                {
+                    var n = 0;
+                    var found = 0;
+                    foreach (var b in GameAccess.FindAll<ConstructionBuildingComponent>(includeInactive: true))
+                    {
+                        if (b == null)
+                            continue;
+                        found++;
+                        if (b._currentBuildPoints >= b._buildPoints)
+                            continue;
+                        try { b.ForceComplete(); n++; }
+                        catch (System.Exception ex) { RogueLog.Warn("ForceComplete: " + ex.Message); }
+                    }
+                    RogueLog.Info($"Debug: completed {n} scaffoldings (found {found} construction components)");
+                    RunManager.Push($"调试：瞬间完成 {n} 处建造", Color.cyan);
+                }
+                else if (ctrl)
+                    DebugEnemies(redMoon: false);
+                else if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                {
+                    var n = 0;
+                    foreach (var w in GameAccess.FindAll<Wall>())
+                    {
+                        var d = w != null ? w._damageable : null;
+                        if (d == null || d.isDead)
+                            continue;
+                        d.hitPoints = 1;
+                        n++;
+                    }
+                    RogueLog.Info($"Debug: {n} walls set to 1 hp");
+                    RunManager.Push($"调试：{n} 座城墙血量设为 1", Color.cyan);
+                }
+                else
+                {
+                    UnitSpawner.SpawnNearPlayer("Archer", 1);
+                    RunManager.Push("调试：生成 1 名弓箭手", Color.cyan);
+                }
+            }
+            if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F11)
+                && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+                && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))
+                DebugEnemies(redMoon: true);
+
+            if (Input.GetKeyDown(KeyCode.F6))
+            {
+                _showDetails = !_showDetails;
+                _detailsLine = 0;
+            }
+            if (_showDetails)
+            {
+                if (Input.GetKeyDown(KeyCode.PageDown))
+                    _detailsLine += 10;
+                if (Input.GetKeyDown(KeyCode.PageUp))
+                    _detailsLine = Math.Max(0, _detailsLine - 10);
+            }
+            if (!RunManager.HasRun)
+                return;
+
+            if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+                _draftCollapsed = !_draftCollapsed;
+
+            if (RunManager.OfferOpen && !_draftCollapsed)
+            {
+                for (var i = 0; i < RunManager.Run.CurrentOffer.Count && i < RunManager.MaxOfferSize; i++)
+                {
+                    if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                    {
+                        RunManager.Pick(i);
+                        StatApplier.ForceNextTick();
+                        return;
+                    }
+                }
+                if (RunManager.ContractOpen && Input.GetKeyDown(KeyCode.X))
+                    RunManager.SkipContract();
+                else if (Input.GetKeyDown(KeyCode.R))
+                    RunManager.Reroll();
+            }
+
+            if (Plugin.DebugHotkeys.Value)
+            {
+                var shiftDown = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                if (Input.GetKeyDown(KeyCode.F8))
+                {
+                    var ctrlDown = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                    if (ctrlDown && shiftDown)
+                    {
+                        var p = GameAccess.MainPlayer();
+                        var taken = p == null ? 0 : GameAccess.TakeCoins(p, GameAccess.Coins(p));
+                        RogueLog.Info($"Debug: emptied purse ({taken} coins)");
+                        RunManager.Push($"调试：清空钱袋（{taken} 金币）", Color.cyan);
+                    }
+                    else if (ctrlDown)
+                        DebugTeleport();
+                    else if (shiftDown)
+                        RunManager.DebugGrantContract();
+                    else
+                        RunManager.DebugGrantDraft();
+                }
+                if (Input.GetKeyDown(KeyCode.F5))
+                    RunManager.DebugOfferHighTier();
+                if (Input.GetKeyDown(KeyCode.F11))
+                {
+                    if (shiftDown && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))
+                        DebugForceUpgradeNearest();
+                    else if (shiftDown)
+                        RunManager.DebugDumpStats();
+                    else if (!Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+                    {
+                        StructureManager.PlaceAtPlayer(StructureKind.Brazier);
+                        RunManager.Push("调试：在君主脚下建造了烽火台（夜间灼烧附近敌人）", Color.cyan);
+                    }
+                }
+                var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
+                    RunManager.DebugOfferConfigured();
+                if (ctrl && shift && Input.GetKeyDown(KeyCode.F9))
+                {
+                    GameAccess.GiveCoins(GameAccess.MainPlayer(), 50);
+                    RogueLog.Info("Debug: +50 coins");
+                }
+                if (ctrl && shift && Input.GetKeyDown(KeyCode.F7))
+                    VoyageEffects.DebugSimulateLanding();
+                if (shift && !ctrl && Input.GetKeyDown(KeyCode.F9))
+                    HuntEffects.SpawnDeer(RunManager.Stats, true);
+                if (ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
+                {
+                    StructureManager.ResetForRunEnd();
+                    RunManager.ResetRunManually();
+                }
+            }
+        }
+
+        private static void DebugForceUpgradeNearest()
+        {
+            var player = GameAccess.MainPlayer();
+            if (player == null)
+                return;
+            var px = player.transform.position.x;
+            PayableUpgrade best = null;
+            var bestDist = 6f;
+            foreach (var u in GameAccess.FindAll<PayableUpgrade>())
+            {
+                if (u == null || !u.HasUpgrade())
+                    continue;
+                var dist = Mathf.Abs(u.transform.position.x - px);
+                if (dist < bestDist)
+                {
+                    best = u;
+                    bestDist = dist;
+                }
+            }
+            if (best == null)
+            {
+                RunManager.Push("调试：君主 6 格内没有可升级的建筑", Color.cyan);
+                return;
+            }
+            var name = best.name;
+            try { best.UpgradeNow(); }
+            catch (System.Exception ex) { RogueLog.Warn("UpgradeNow: " + ex.Message); return; }
+            RogueLog.Info($"Debug: force-upgraded {name} at x={best.transform.position.x:F1}");
+            RunManager.Push($"调试：强制升级 {name}", Color.cyan);
+        }
+
+        private static void DebugTeleport()
+        {
+            Plugin.Cfg.Reload();
+            var player = GameAccess.MainPlayer();
+            if (player == null)
+                return;
+            var x = Plugin.TeleportX.Value;
+            var pos = player.transform.position;
+            player.transform.position = new Vector3(x, pos.y, pos.z);
+            RogueLog.Info($"Debug: teleported king {pos.x:F1} -> {x:F1}");
+            RunManager.Push($"调试：传送到 x={x:F0}", Color.cyan);
+        }
+
+        private static void DebugEnemies(bool redMoon)
+        {
+            try
+            {
+                var enemies = GameAccess.Mgr?.enemies;
+                if (enemies == null)
+                    return;
+                if (redMoon)
+                {
+                    enemies.RecvRedMoonStart();
+                    RunManager.Push("调试：强制开启血月", Color.cyan);
+                }
+                else
+                {
+                    var waves = Resources.FindObjectsOfTypeAll<Wave>();
+                    Wave pick = null;
+                    foreach (var w in waves)
+                    {
+                        if (w.type != WaveType.Regular)
+                            continue;
+                        if (pick == null || w.name == "Regular")
+                            pick = w;
+                    }
+                    if (pick != null)
+                    {
+                        enemies.SpawnWaveImmediate(pick);
+                        RunManager.Push($"调试：刷出一波敌人（{pick.name}）", Color.cyan);
+                    }
+                    else
+                    {
+                        enemies.SpawnRetaliation();
+                        RunManager.Push("调试：没有找到普通波次，尝试反击波", Color.cyan);
+                    }
+                }
+                RogueLog.Info($"Debug enemies redMoon={redMoon}");
+            }
+            catch (System.Exception ex)
+            {
+                RogueLog.Warn("Debug enemies failed: " + ex.Message);
+            }
+        }
+
+        // ───────────── IMGUI ─────────────
+
+        private static Texture2D SolidTexture(Color c)
+        {
+            var t = new Texture2D(1, 1);
+            t.SetPixel(0, 0, c);
+            t.Apply();
+            t.hideFlags = HideFlags.HideAndDontSave;
+            return t;
+        }
+
+        // GUI.DrawTexture, GUI.Button and scroll views are stripped from this IL2CPP build;
+        // only GUI.Label(Rect, string, GUIStyle) is known to survive, so all drawing goes through it.
+        private static GUIStyle FillStyle(Texture2D tex)
+        {
+            var s = new GUIStyle();
+            s.normal.background = tex;
+            return s;
+        }
+
+        private static void Fill(Rect r, GUIStyle fill) => GUI.Label(r, "", fill);
+
+        private static bool Contains(Rect r, Vector2 p) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+
+        private void EnsureStyles()
+        {
+            _scale = Mathf.Max(0.6f, Screen.height / 1080f * Plugin.UiScale.Value);
+            if (!_fontTried)
+            {
+                _fontTried = true;
+                try
+                {
+                    _font = Font.CreateDynamicFontFromOSFont("Microsoft YaHei", 18);
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Info("OS font unavailable, using default IMGUI font: " + ex.Message);
+                }
+            }
+
+            if (_texPanel == null)
+            {
+                _texPanel = SolidTexture(new Color(0.05f, 0.04f, 0.06f, 0.82f));
+                _texCard = SolidTexture(new Color(0.12f, 0.1f, 0.12f, 0.95f));
+                _texCardHover = SolidTexture(new Color(0.22f, 0.18f, 0.16f, 0.97f));
+                _texShade = SolidTexture(new Color(1f, 1f, 1f, 1f));
+                _fillPanel = FillStyle(_texPanel);
+                _fillCard = FillStyle(_texCard);
+                _fillCardHover = FillStyle(_texCardHover);
+                _fillSolid = FillStyle(_texShade);
+                _title = null;
+            }
+
+            if (_title != null && _title.fontSize == Px(22))
+                return;
+
+            GUIStyle Make(int size, FontStyle style, TextAnchor anchor, bool wrap)
+            {
+                var s = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = Px(size),
+                    fontStyle = style,
+                    alignment = anchor,
+                    wordWrap = wrap,
+                    richText = true,
+                };
+                if (_font != null)
+                    s.font = _font;
+                s.normal.textColor = Color.white;
+                return s;
+            }
+
+            _title = Make(22, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _cardName = Make(21, FontStyle.Bold, TextAnchor.UpperLeft, true);
+            _body = Make(16, FontStyle.Normal, TextAnchor.UpperLeft, true);
+            _small = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, true);
+            _hud = Make(15, FontStyle.Bold, TextAnchor.UpperLeft, false);
+            _toast = Make(17, FontStyle.Bold, TextAnchor.MiddleRight, false);
+            _detailsStyle = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, false);
+        }
+
+        private int Px(float v) => Mathf.RoundToInt(v * _scale);
+
+        private static string Hex(Color c)
+        {
+            static int B(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 255f), 0, 255);
+            return $"{B(c.r):X2}{B(c.g):X2}{B(c.b):X2}";
+        }
+
+        private static readonly System.Collections.Generic.HashSet<string> ReportedGuiErrors = new();
+
+        private void OnGUI()
+        {
+            try
+            {
+                if (!GameAccess.IsPlaying)
+                    return;
+                EnsureStyles();
+                DrawToasts();
+                if (!RunManager.HasRun)
+                    return;
+                DrawHud();
+                if (RunManager.OfferOpen && !_draftCollapsed)
+                    DrawDraft();
+                if (_showDetails)
+                    DrawDetails();
+            }
+            catch (Exception ex)
+            {
+                if (ReportedGuiErrors.Add(ex.Message))
+                    RogueLog.Warn("OnGUI: " + ex);
+            }
+        }
+
+        private void DrawHud()
+        {
+            var run = RunManager.Run;
+            var sb = new StringBuilder();
+            var owned = run.Picks.Keys.Select(UpgradeCatalog.Get).Where(d => d != null).ToList();
+            sb.Append($"<color=#FFD54F>王国 Rogue</color>  黎明 {run.DawnCount}  强化 {run.PickOrder.Count}" +
+                      $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡 {owned.Count(d => d.IsKing)}/{UpgradeCatalog.MaxKingCards}");
+            if (run.PendingDrafts > 0 || RunManager.OfferOpen)
+            {
+                var waiting = run.PendingDrafts + (RunManager.OfferOpen && !run.OfferIsContract ? 1 : 0);
+                if (waiting > 0)
+                    sb.Append($"  <color=#FF9E40>待选 {waiting}</color>");
+                if (_draftCollapsed)
+                    sb.Append("（F7 展开）");
+            }
+            var contracts = run.PendingContracts + (RunManager.ContractOpen ? 1 : 0);
+            if (contracts > 0)
+                sb.Append($"  <color=#F06292>契约 {contracts}</color>");
+            if (RunManager.IsRedMoon)
+                sb.Append("  <color=#FF5252>血月</color>");
+            if (run.RedMoonsSurvived > 0)
+                sb.Append($"  <color=#E57373>血月存活 {run.RedMoonsSurvived}</color>");
+            if (RunManager.WardCharges > 0)
+                sb.Append($"  <color=#C9B6FF>护符 {RunManager.WardCharges}</color>");
+            sb.Append("   <color=#9E9E9E>F6 详情</color>");
+
+            var rect = new Rect(Px(12), Px(10), Px(900), Px(26));
+            GUI.color = new Color(0, 0, 0, 0.7f);
+            GUI.Label(new Rect(rect.x + 1, rect.y + 1, rect.width, rect.height), StripColor(sb.ToString()), _hud);
+            GUI.color = Color.white;
+            GUI.Label(rect, sb.ToString(), _hud);
+        }
+
+        private static string StripColor(string s) => System.Text.RegularExpressions.Regex.Replace(s, "<.*?>", "");
+
+        private void DrawToasts()
+        {
+            var now = Time.realtimeSinceStartup;
+            RunManager.Toasts.RemoveAll(t => t.Until < now);
+            var y = Px(44);
+            foreach (var t in RunManager.Toasts)
+            {
+                var rect = new Rect(Screen.width - Px(820), y, Px(800), Px(28));
+                GUI.color = new Color(0, 0, 0, 0.75f);
+                GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), t.Text, _toast);
+                GUI.color = t.Color;
+                GUI.Label(rect, t.Text, _toast);
+                y += Px(30);
+            }
+            GUI.color = Color.white;
+        }
+
+        private void DrawDraft()
+        {
+            var run = RunManager.Run;
+            var offer = run.CurrentOffer;
+            var n = offer.Count;
+            float cardH = Px(230), gap = Px(14);
+            var cardW = Mathf.Min(Px(310), (Screen.width - Px(80) - (n - 1) * gap) / Mathf.Max(1, n));
+            var cardsW = n * cardW + (n - 1) * gap;
+            var totalW = Mathf.Max(cardsW, Px(960));
+            var x0 = (Screen.width - totalW) / 2f;
+            var cardsX0 = (Screen.width - cardsW) / 2f;
+            var y0 = Px(70);
+
+            Fill(new Rect(x0 - Px(16), y0 - Px(48), totalW + Px(32), cardH + Px(96)), _fillPanel);
+            string title;
+            if (run.OfferIsContract)
+            {
+                title = $"<color=#F06292>恶魔契约：按 1-{n} 签订</color>　｜　X 拒绝　｜　F7 稍后再选";
+            }
+            else
+            {
+                var rerollText = RunManager.Stats.NoRerolls ? "已禁用" : run.FreeRerolls > 0 ? $"免费 ×{run.FreeRerolls}" : $"{RunManager.RerollCost} 金币";
+                title = $"选择一项强化：按 1-{n}　｜　R 重抽（{rerollText}）　｜　F7 稍后再选";
+            }
+            GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)), title, _title);
+
+            for (var i = 0; i < n; i++)
+            {
+                var def = UpgradeCatalog.Get(offer[i]);
+                if (def == null)
+                    continue;
+                var rect = new Rect(cardsX0 + i * (cardW + gap), y0, cardW, cardH);
+                DrawCard(rect, i, def, run);
+            }
+
+            GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
+                "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
+        }
+
+        [HideFromIl2Cpp]
+        private void DrawCard(Rect rect, int index, UpgradeDef def, RunState run)
+        {
+            var ev = Event.current;
+            var hover = ev != null && Contains(rect, ev.mousePosition);
+            Fill(rect, hover ? _fillCardHover : _fillCard);
+
+            var branchColor = RunManager.SchoolColor(def.School);
+            GUI.color = branchColor;
+            if (def.School2.HasValue)
+            {
+                Fill(new Rect(rect.x, rect.y, rect.width / 2f, Px(6)), _fillSolid);
+                GUI.color = RunManager.SchoolColor(def.School2.Value);
+                Fill(new Rect(rect.x + rect.width / 2f, rect.y, rect.width / 2f, Px(6)), _fillSolid);
+            }
+            else
+            {
+                Fill(new Rect(rect.x, rect.y, rect.width, Px(6)), _fillSolid);
+            }
+            GUI.color = Color.white;
+
+            var have = run.Stacks(def.Id);
+            var next = have + 1;
+            var pad = Px(12);
+            var inner = new Rect(rect.x + pad, rect.y + Px(14), rect.width - pad * 2, rect.height - Px(20));
+
+            GUI.Label(new Rect(inner.x, inner.y, inner.width, Px(30)), $"<color=#{Hex(branchColor)}>[{index + 1}] {def.Name}</color>", _cardName);
+
+            var rarityColor = def.Rarity switch { Rarity.Epic => "#E1A0FF", Rarity.Rare => "#80CFFF", _ => "#BDBDBD" };
+            var level = def.IsRepeatable ? (have > 0 ? $"已获得 ×{have}" : "可重复") : def.MaxStacks > 1 ? $"Lv {have} → {next} / {def.MaxStacks}" : "唯一";
+            var tag = def.Tag != null ? $"  <color=#FFB74D>{def.Tag}</color>" : "";
+            GUI.Label(new Rect(inner.x, inner.y + Px(30), inner.width, Px(22)),
+                $"{UpgradeCatalog.SchoolLabel(def)} · {UpgradeCatalog.TierName(def.Tier)} · <color={rarityColor}>{UpgradeCatalog.RarityName(def.Rarity)}</color> · {level}{tag}", _small);
+
+            GUI.Label(new Rect(inner.x, inner.y + Px(56), inner.width, Px(90)), def.Desc(next), _body);
+
+            var unlocks = CardRules.UnlockedBy(def, run.Picks);
+            if (unlocks.Count > 0)
+            {
+                var names = string.Join("、", unlocks.Take(3).Select(u => u.Name)) + (unlocks.Count > 3 ? $" 等 {unlocks.Count} 张" : "");
+                GUI.Label(new Rect(inner.x, inner.y + Px(146), inner.width, Px(70)), $"<color=#FF9E40>◆ 解锁：{names}</color>", _small);
+            }
+
+            if (hover && ev.type == EventType.MouseDown && ev.button == 0)
+            {
+                ev.Use();
+                RunManager.Pick(index);
+                StatApplier.ForceNextTick();
+            }
+        }
+
+        private void DrawDetails()
+        {
+            var run = RunManager.Run;
+            var rect = new Rect(Px(12), Px(44), Px(720), Screen.height - Px(90));
+            Fill(rect, _fillPanel);
+
+            var sb = new StringBuilder();
+            sb.AppendLine("<b><color=#FFD54F>本局强化</color></b>");
+            void AppendCard(UpgradeDef def, int stacks)
+            {
+                var lv = def.IsRepeatable ? $"×{stacks}" : def.MaxStacks > 1 ? $"Lv{stacks}" : "";
+                sb.AppendLine($"  {def.Name} {lv}  <color=#757575>{UpgradeCatalog.TierName(def.Tier)}</color>");
+                sb.AppendLine($"      <color=#9E9E9E>{def.Desc(stacks).Replace("\n", "　")}</color>");
+            }
+
+            var owned = run.Picks.Select(kv => (def: UpgradeCatalog.Get(kv.Key), n: kv.Value)).Where(p => p.def != null).ToList();
+            foreach (School s in Enum.GetValues(typeof(School)))
+            {
+                var mine = owned.Where(p => p.def.School == s && p.def.Tier is Tier.Basic or Tier.Advanced).ToList();
+                if (mine.Count == 0)
+                    continue;
+                sb.AppendLine($"<color=#{Hex(RunManager.SchoolColor(s))}>{UpgradeCatalog.SchoolName(s)}（{CardRules.SchoolCards(run.Picks, s)} 张）</color>");
+                foreach (var p in mine)
+                    AppendCard(p.def, p.n);
+            }
+            if (owned.Count == 0)
+                sb.AppendLine("  <color=#757575>—</color>");
+
+            foreach (var (title, tiers) in new[] { ("融合", new[] { Tier.Fusion }), ("王卡", new[] { Tier.King, Tier.KingAdvanced }), ("契约", new[] { Tier.Contract }) })
+            {
+                var mine = owned.Where(p => tiers.Contains(p.def.Tier)).ToList();
+                if (mine.Count == 0)
+                    continue;
+                sb.AppendLine($"<b><color=#FF9E40>{title}</color></b>");
+                foreach (var p in mine)
+                    AppendCard(p.def, p.n);
+            }
+
+            var ready = UpgradeCatalog.All.Where(u => u.Tier != Tier.Basic && run.Stacks(u.Id) == 0 && CardRules.IsAvailable(u, run.Picks)).ToList();
+            sb.AppendLine();
+            sb.AppendLine($"<b>已解锁的进阶/融合/王卡</b>：{(ready.Count > 0 ? "" : "无")}");
+            for (var i = 0; i < ready.Count; i += 6)
+                sb.AppendLine("  " + string.Join("、", ready.Skip(i).Take(6).Select(u => u.Name)));
+
+            var here = StructureManager.RecordsHere().GroupBy(r => r.Kind).Select(g => $"{KindName(g.Key)}×{g.Count()}").ToList();
+            sb.AppendLine();
+            sb.AppendLine($"<b>本岛特殊建筑</b>：{(here.Count > 0 ? string.Join("，", here) : "无")}");
+            var meta = RunManager.Meta;
+            if (meta != null)
+                sb.AppendLine($"<b>传承</b>：{meta.Legacy} 点　已结束 {meta.RunsFinished} 局　最佳 {meta.BestDawns} 个黎明");
+            sb.AppendLine($"<b>击杀</b>：{run.Kills}");
+
+            var lines = sb.ToString().Replace("\r", "").TrimEnd().Split('\n');
+            var lineH = Px(20);
+            var visible = Math.Max(1, (int)((rect.height - Px(44)) / lineH));
+            _detailsLine = Mathf.Clamp(_detailsLine, 0, Math.Max(0, lines.Length - visible));
+            var y = rect.y + Px(10);
+            for (var i = _detailsLine; i < lines.Length && i < _detailsLine + visible; i++)
+            {
+                GUI.Label(new Rect(rect.x + Px(12), y, rect.width - Px(24), lineH), lines[i], _detailsStyle);
+                y += lineH;
+            }
+            if (lines.Length > visible)
+                GUI.Label(new Rect(rect.x + Px(12), rect.y + rect.height - Px(30), rect.width - Px(24), lineH),
+                    $"<color=#9E9E9E>PageUp / PageDown 翻页（{_detailsLine + 1}-{Math.Min(lines.Length, _detailsLine + visible)} / {lines.Length}）</color>", _detailsStyle);
+        }
+
+        private static string KindName(string kind) => kind switch
+        {
+            nameof(StructureKind.Mint) => "铸币所",
+            nameof(StructureKind.Banner) => "战旗",
+            nameof(StructureKind.Brazier) => "烽火台",
+            nameof(StructureKind.Barracks) => "兵营",
+            _ => kind,
+        };
+    }
+}

@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using KingdomRogue.Core;
+using KingdomRogue.Data;
+using KingdomRogue.Run;
+using UnityEngine;
+
+namespace KingdomRogue.Systems
+{
+    /// <summary>
+    /// Periodically rewrites unit/building fields from cached vanilla values, so effects stack correctly,
+    /// follow newly spawned units and revert when a run ends.
+    /// </summary>
+    internal static class StatApplier
+    {
+        private const float Interval = 1.5f;
+        private static float _next;
+
+        private static readonly Dictionary<IntPtr, float[]> Base = new();
+        private static readonly Dictionary<IntPtr, PriceEntry> Prices = new();
+        private static readonly HashSet<IntPtr> Seen = new();
+
+        public static int FarmlandCount { get; private set; }
+        public static int FarmerCount { get; private set; }
+        private static int _vanillaDeerCoins = -1;
+
+        private sealed class PriceEntry
+        {
+            public bool Eligible;
+            public bool Shop;
+            public bool Shield;
+            public int Original;
+            public int LastSet = int.MinValue;
+        }
+
+        public static void Patch(Harmony harmony)
+        {
+            var select = AccessTools.Method(typeof(Payable), nameof(Payable.Select));
+            if (select != null)
+                harmony.Patch(select, prefix: new HarmonyMethod(typeof(StatApplier), nameof(PayableSelect_Prefix)));
+        }
+
+        private static void PayableSelect_Prefix(Payable __instance)
+        {
+            try { ApplyDiscount(__instance, RunManager.Stats); }
+            catch (Exception ex) { RogueLog.Debug("PayableSelect_Prefix: " + ex.Message); }
+        }
+
+        public static void ForceNextTick() => _next = 0f;
+
+        public static void Tick()
+        {
+            if (!GameAccess.IsPlaying || Time.time < _next)
+                return;
+            _next = Time.time + Interval;
+
+            var s = RunManager.Stats;
+            Seen.Clear();
+            try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
+            try { ApplyKnights(s); } catch (Exception ex) { RogueLog.Debug("ApplyKnights: " + ex.Message); }
+            try { ApplyCivilians(s); } catch (Exception ex) { RogueLog.Debug("ApplyCivilians: " + ex.Message); }
+            try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
+            try { ApplySteeds(s); } catch (Exception ex) { RogueLog.Debug("ApplySteeds: " + ex.Message); }
+            try { ApplyWildlife(s); } catch (Exception ex) { RogueLog.Debug("ApplyWildlife: " + ex.Message); }
+            try { ApplyPrices(s); } catch (Exception ex) { RogueLog.Debug("ApplyPrices: " + ex.Message); }
+            Prune();
+        }
+
+        private static float[] GetBase(Il2CppSystem.Object obj, Func<float[]> capture)
+        {
+            var ptr = obj.Pointer;
+            Seen.Add(ptr);
+            if (!Base.TryGetValue(ptr, out var values))
+            {
+                values = capture();
+                Base[ptr] = values;
+            }
+            return values;
+        }
+
+        private static void Prune()
+        {
+            if (Base.Count > Seen.Count * 2 + 64)
+            {
+                var stale = new List<IntPtr>();
+                foreach (var key in Base.Keys)
+                    if (!Seen.Contains(key))
+                        stale.Add(key);
+                foreach (var key in stale)
+                    Base.Remove(key);
+            }
+        }
+
+        private static void ApplyArchers(RogueStats s)
+        {
+            var archers = GameAccess.FindAll<Archer>();
+            var desiredMarksmen = s.MarksmanEvery > 0 ? archers.Length / s.MarksmanEvery : 0;
+            EliteUnits.Balance(archers, EliteKind.Marksman, desiredMarksmen);
+
+            foreach (var a in archers)
+            {
+                if (a == null)
+                    continue;
+                var scanner = a._wildlifeScanner;
+                var b = GetBase(a, () => new[]
+                {
+                    a.shootCooldownTime, a.shootCooldownWithKnightTime, a.shootRange, a.towerShootRange, a.perfectArrowProbability,
+                    a.borderHuntRange.max, scanner != null ? scanner.range : 0f,
+                });
+                var hunt = a.borderHuntRange;
+                hunt.max = Mathf.Max(hunt.min, b[5] * s.HuntRangeMult);
+                a.borderHuntRange = hunt;
+                if (scanner != null && b[6] > 0f)
+                    scanner.range = b[6] * s.HuntRangeMult;
+                var elite = EliteUnits.Is(a.gameObject, EliteKind.Marksman);
+                var cd = s.ArcherCooldownMult * (elite ? 0.7f : 1f);
+                if (RunManager.IsNight)
+                    cd *= s.NightArcherCooldownMult;
+                if (s.WallsideCooldownMult < 1f && KingdomEffects.NearWall(a.transform.position.x, 3f))
+                    cd *= s.WallsideCooldownMult;
+                cd = Mathf.Max(0.25f, cd);
+                var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
+                a.shootCooldownTime = b[0] * cd;
+                a.shootCooldownWithKnightTime = b[1] * cd;
+                a.shootRange = b[2] * range;
+                a.towerShootRange = b[3] * range;
+                a.perfectArrowProbability = elite || s.PerfectAim ? 1f : b[4];
+            }
+        }
+
+        private static void ApplyKnights(RogueStats s)
+        {
+            var knights = GameAccess.FindAll<Knight>();
+            EliteUnits.Balance(knights, EliteKind.Paladin, s.Paladins ? knights.Length : 0);
+            foreach (var k in knights)
+            {
+                if (k == null)
+                    continue;
+                var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage });
+                k._slashCooldown = b[0] * s.KnightCooldownMult;
+                k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult));
+            }
+        }
+
+        private static void ApplyCivilians(RogueStats s)
+        {
+            var farmers = 0;
+            foreach (var f in GameAccess.FindAll<Farmer>())
+            {
+                if (f == null)
+                    continue;
+                farmers++;
+                var b = GetBase(f, () => new float[] { f._attackDamage });
+                f._attackDamage = (int)b[0] + s.MilitiaAttackBonus;
+            }
+            FarmerCount = farmers;
+            foreach (var w in GameAccess.FindAll<Worker>())
+            {
+                if (w == null)
+                    continue;
+                var b = GetBase(w, () => new[] { w.attackDamage, w.workTime });
+                w.attackDamage = (int)b[0] + s.MilitiaAttackBonus;
+                w.workTime = b[1] * s.WorkerWorkTimeMult;
+            }
+        }
+
+        private static void ApplyFarmlands(RogueStats s)
+        {
+            var lands = GameAccess.FindAll<Farmland>();
+            FarmlandCount = 0;
+            foreach (var f in lands)
+            {
+                if (f == null)
+                    continue;
+                FarmlandCount++;
+                var b = GetBase(f, () => new float[] { f.coinYield });
+                f.coinYield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
+            }
+            foreach (var h in GameAccess.FindAll<Farmhouse>())
+            {
+                if (h == null)
+                    continue;
+                var b = GetBase(h, () => new float[] { h.maxFarmlands });
+                var target = (int)b[0] + s.ExtraFarmlandsPerFarmhouse;
+                if (h.maxFarmlands != target)
+                {
+                    RogueLog.Info($"Farmhouse {h.name} maxFarmlands {h.maxFarmlands} -> {target}");
+                    h.maxFarmlands = target;
+                }
+            }
+        }
+
+        private static void ApplyWildlife(RogueStats s)
+        {
+            foreach (var d in GameAccess.FindAll<Deer>())
+            {
+                if (d == null)
+                    continue;
+                // Cloned deer inherit the already-boosted value, so they take the vanilla one instead.
+                var b = GetBase(d, () =>
+                {
+                    if (d.gameObject.name.Contains("(Clone)") && _vanillaDeerCoins >= 0)
+                        return new float[] { _vanillaDeerCoins };
+                    _vanillaDeerCoins = d.numCoinsDropped;
+                    return new float[] { d.numCoinsDropped };
+                });
+                var coins = Mathf.RoundToInt(((int)b[0] + s.WildlifeCoinBonus) * s.WildlifeCoinMult);
+                if (d.numCoinsDropped != coins)
+                {
+                    RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {(int)b[0]})");
+                    d.numCoinsDropped = coins;
+                }
+            }
+        }
+
+        private static void ApplySteeds(RogueStats s)
+        {
+            foreach (var p in GameAccess.ActivePlayers())
+            {
+                var steed = p.steed;
+                if (steed == null)
+                    continue;
+                var b = GetBase(steed, () => new[]
+                {
+                    steed.walkSpeed, steed.runSpeed, steed.walkStaminaRate, steed.runStaminaRate,
+                    steed.forestSpeedMultiplier, steed.eatFullStaminaDelay,
+                });
+                steed.walkSpeed = b[0] * s.SteedSpeedMult;
+                steed.runSpeed = b[1] * s.SteedSpeedMult;
+                steed.walkStaminaRate = b[2] * s.SteedStaminaMult;
+                steed.runStaminaRate = b[3] * s.SteedStaminaMult;
+                steed.forestSpeedMultiplier = s.SteedForestBoost > 0f ? Mathf.Max(1f, b[4]) : b[4];
+                steed.eatFullStaminaDelay = b[5] * s.SteedRestMult;
+            }
+        }
+
+        private static void ApplyPrices(RogueStats s)
+        {
+            var mgr = GameAccess.Mgr?.payables;
+            var all = mgr?.AllPayables;
+            if (all == null)
+                return;
+            for (var i = 0; i < all.Length; i++)
+            {
+                var p = all[i];
+                if (p == null || p.interactingPlayer != null)
+                    continue;
+                ApplyDiscount(p, s);
+            }
+        }
+
+        public static void ApplyDiscount(Payable p, RogueStats s)
+        {
+            if (p == null)
+                return;
+            var ptr = p.Pointer;
+            if (!Prices.TryGetValue(ptr, out var entry))
+            {
+                var shield = p.TryCast<PayableShield>() != null;
+                var shop = shield || p.TryCast<PayableShop>() != null || p.TryCast<PayableWorkshop>() != null;
+                entry = new PriceEntry
+                {
+                    Shop = shop,
+                    Shield = shield,
+                    Eligible = shop
+                               || p.TryCast<PayableUpgrade>() != null
+                               || p.TryCast<CitizenHousePayable>() != null
+                               || p.TryCast<PayableWorkshopBarrel>() != null,
+                };
+                Prices[ptr] = entry;
+            }
+            if (!entry.Eligible)
+                return;
+
+            var current = p.Price;
+            if (current != entry.LastSet)
+                entry.Original = current;
+            if (entry.Original <= 1)
+                return;
+
+            var discount = s.PriceDiscount;
+            if (entry.Shop)
+                discount += s.ShopDiscount;
+            if (IsCastlePayable(p))
+                discount += s.CastleDiscount;
+            discount = Mathf.Clamp(discount, -0.5f, 0.75f);
+            var cut = entry.Shield ? s.ShieldPriceCut : 0;
+            var target = Mathf.Abs(discount) > 0.001f || cut > 0
+                ? Mathf.Max(1, Mathf.FloorToInt(entry.Original * (1f - discount) + 0.5001f) - cut)
+                : entry.Original;
+            if (target != current)
+                p.Price = target;
+            entry.LastSet = target;
+        }
+
+        public static void DumpPrices()
+        {
+            var all = GameAccess.Mgr?.payables?.AllPayables;
+            if (all == null)
+                return;
+            var parts = new List<string>();
+            for (var i = 0; i < all.Length; i++)
+            {
+                var p = all[i];
+                if (p == null || !Prices.TryGetValue(p.Pointer, out var e) || !e.Eligible)
+                    continue;
+                var tag = e.Shield ? "盾" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "";
+                parts.Add($"{p.name}{tag}@{p.transform.position.x:0} {e.Original}->{p.Price}");
+            }
+            RogueLog.Info("[prices] " + string.Join("; ", parts));
+        }
+
+        private static bool IsCastlePayable(Payable p)
+        {
+            try
+            {
+                var castle = GameAccess.Kingdom?.castle?._payableUpgrade;
+                return castle != null && castle.Pointer == p.Pointer;
+            }
+            catch { return false; }
+        }
+    }
+}

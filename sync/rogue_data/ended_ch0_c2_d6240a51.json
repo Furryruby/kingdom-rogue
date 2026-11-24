@@ -1,0 +1,57 @@
+{
+  "Version": 1,
+  "CampaignKey": "ch0_c2",
+  "RunId": "d6240a51",
+  "Picks": {
+    "unit_merc": 1,
+    "eco_windfall": 1,
+    "war_steed": 1,
+    "eco_refuge": 1
+  },
+  "PickOrder": [
+    "unit_merc",
+    "eco_windfall",
+    "war_steed",
+    "eco_refuge"
+  ],
+  "PendingDrafts": 0,
+  "CurrentOffer": [
+    "eco_interest",
+    "struct_banner",
+    "war_arrow"
+  ],
+  "FreeRerolls": 1,
+  "PaidRerolls": 0,
+  "RewardedDawns": [
+    "start",
+    "L0_D1",
+    "L0_D2",
+    "L0_D3",
+    "L0_D4"
+  ],
+  "DawnCount": 4,
+  "LastIslandDay": -1,
+  "LastLand": 0,
+  "Structures": [
+    {
+      "Land": 0,
+      "Kind": "Brazier",
+      "X": 7.529571,
+      "Counter": 2
+    },
+    {
+      "Land": 0,
+      "Kind": "Brazier",
+      "X": 11.030332,
+      "Counter": 2
+    },
+    {
+      "Land": 0,
+      "Kind": "Brazier",
+      "X": 12.3838,
+      "Counter": 2
+    }
+  ],
+  "Kills": 12,
+  "Ended": true
+}

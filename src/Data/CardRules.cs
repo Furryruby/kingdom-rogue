@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace KingdomRogue.Data
+{
+    /// <summary>Draft prerequisites: advanced needs a basic of the same school, fusion needs both schools,
+    /// a king needs two cards of its school, and a run holds at most <see cref="UpgradeCatalog.MaxKingCards"/> kings.</summary>
+    internal static class CardRules
+    {
+        private static IEnumerable<UpgradeDef> Owned(IReadOnlyDictionary<string, int> picks) =>
+            picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null && !d.IsContract);
+
+        public static int SchoolCards(IReadOnlyDictionary<string, int> picks, School s) =>
+            Owned(picks).Count(d => d.HasSchool(s));
+
+        public static int KingCards(IReadOnlyDictionary<string, int> picks) => Owned(picks).Count(d => d.IsKing);
+
+        public static bool IsAvailable(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
+        {
+            var have = picks.TryGetValue(def.Id, out var n) ? n : 0;
+            if (have >= def.MaxStacks)
+                return false;
+            if (def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r == 0))
+                return false;
+
+            switch (def.Tier)
+            {
+                case Tier.Contract:
+                    return false;
+                case Tier.Advanced:
+                    return Owned(picks).Any(d => d.School == def.School && d.Tier == Tier.Basic);
+                case Tier.Fusion:
+                    return SchoolCards(picks, def.School) > 0 && SchoolCards(picks, def.School2.Value) > 0;
+                case Tier.King:
+                case Tier.KingAdvanced:
+                    return KingCards(picks) < UpgradeCatalog.MaxKingCards &&
+                           Owned(picks).Count(d => d.HasSchool(def.School) && !d.IsKing) >= 2;
+                default:
+                    return true;
+            }
+        }
+
+        /// <summary>Cards that become draftable only after picking <paramref name="def"/>.</summary>
+        public static List<UpgradeDef> UnlockedBy(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
+        {
+            var after = new Dictionary<string, int>(picks);
+            after[def.Id] = (after.TryGetValue(def.Id, out var n) ? n : 0) + 1;
+            return UpgradeCatalog.All
+                .Where(u => u.Id != def.Id && !IsAvailable(u, picks) && (picks.TryGetValue(u.Id, out var h) ? h : 0) == 0 && IsAvailable(u, after))
+                .ToList();
+        }
+    }
+}

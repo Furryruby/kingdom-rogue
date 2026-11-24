@@ -1,0 +1,630 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using KingdomRogue.Core;
+using KingdomRogue.Data;
+using KingdomRogue.Systems;
+using UnityEngine;
+
+namespace KingdomRogue.Run
+{
+    internal sealed class Toast
+    {
+        public string Text;
+        public float Until;
+        public Color Color;
+    }
+
+    /// <summary>Owns the run lifecycle: loading, dawn rewards, drafts, picks and run end.</summary>
+    internal static class RunManager
+    {
+        public static RunState Run { get; private set; }
+        public static MetaState Meta { get; private set; }
+        public static RogueStats Stats { get; private set; } = new();
+        public static readonly List<Toast> Toasts = new();
+
+        /// <summary>Remaining crown-ward blocks for the current night (not persisted).</summary>
+        public static int WardCharges;
+
+        public static event Action StatsChanged;
+
+        private static bool? _wasDaytime;
+        private static float _dirtySaveAt = -1f;
+        private static readonly System.Random Rng = new();
+
+        public static bool HasRun => Run != null && !Run.Ended;
+        public static bool OfferOpen => HasRun && Run.CurrentOffer.Count > 0;
+        public static bool ContractOpen => OfferOpen && Run.OfferIsContract;
+
+        /// <summary>Refreshed every frame from the director and enemy manager.</summary>
+        public static bool IsNight { get; private set; }
+        public static bool IsRedMoon { get; private set; }
+
+        public const int ContractEveryNDawns = 3;
+
+        public static void Tick()
+        {
+            if (!GameAccess.IsPlaying || !GameAccess.HasAuthority)
+            {
+                _wasDaytime = null;
+                return;
+            }
+
+            var key = GameAccess.CampaignKey;
+            if (key == null)
+                return;
+
+            if (Run == null || Run.CampaignKey != key || Run.Ended)
+                LoadRunFor(key);
+
+            DetectLandChange();
+            DetectDayPhase();
+            DetectRedMoon();
+
+            if (Run.CurrentOffer.Count == 0)
+            {
+                debugOfferOpen = false;
+                if (Run.PendingDrafts > 0)
+                {
+                    Run.PendingDrafts--;
+                    GenerateOffer();
+                    MarkDirty();
+                }
+                else if (Run.PendingContracts > 0)
+                {
+                    Run.PendingContracts--;
+                    GenerateContractOffer();
+                    MarkDirty();
+                }
+            }
+
+            if (_dirtySaveAt > 0 && Time.realtimeSinceStartup >= _dirtySaveAt)
+            {
+                _dirtySaveAt = -1f;
+                RunStore.SaveRun(Run);
+            }
+        }
+
+        private static void LoadRunFor(string key)
+        {
+            Meta ??= RunStore.LoadMeta();
+            Run = RunStore.LoadRun(key);
+            if (Run.Ended)
+            {
+                RunStore.ArchiveRun(Run);
+                Run = new RunState { CampaignKey = key };
+            }
+
+            if (Run.PickOrder.Count == 0 && !Run.RewardedDawns.Contains("start"))
+            {
+                Run.RewardedDawns.Add("start");
+                Run.PendingDrafts += Math.Max(1, Plugin.StartingDrafts.Value);
+                Run.FreeRerolls += 1 + Math.Min(4, Meta.Legacy / 10);
+                Run.LastLand = GameAccess.CurrentLand;
+                Push($"新的王朝开始了！传承点 {Meta.Legacy}，免费重抽 {Run.FreeRerolls} 次", new Color(1f, 0.85f, 0.3f));
+                RunStore.SaveRun(Run);
+            }
+
+            Run.VisitedLands ??= new HashSet<int>();
+            Run.Veterans ??= new Dictionary<string, int>();
+            Run.LastVoyage ??= new Dictionary<string, int>();
+            if (Run.LastLand >= 0)
+                Run.VisitedLands.Add(Run.LastLand);
+            RebuildStats();
+            WardCharges = Stats.CrownWardPerNight;
+            RogueLog.Info($"Run loaded for {key}: picks={Run.PickOrder.Count} dawns={Run.DawnCount} pending={Run.PendingDrafts}");
+        }
+
+        private static void DetectLandChange()
+        {
+            var land = GameAccess.CurrentLand;
+            if (land < 0 || land == Run.LastLand)
+                return;
+            var first = Run.LastLand < 0;
+            Run.VisitedLands ??= new HashSet<int>();
+            if (Run.LastLand >= 0)
+                Run.VisitedLands.Add(Run.LastLand);
+            var newLand = Run.VisitedLands.Add(land);
+            RogueLog.Info($"Land changed {Run.LastLand} -> {land} (new={newLand}, visited=[{string.Join(",", Run.VisitedLands)}])");
+            Run.LastLand = land;
+            if (!first)
+            {
+                if (newLand)
+                {
+                    Run.PendingDrafts += 1;
+                    Push("登陆新岛屿：获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f));
+                }
+                try { Systems.VoyageEffects.OnLanding(Run, Stats, newLand); }
+                catch (Exception ex) { RogueLog.Error("VoyageEffects.OnLanding: " + ex); }
+                RebuildStats();
+            }
+            MarkDirty();
+        }
+
+        private static void DetectDayPhase()
+        {
+            var director = GameAccess.Director;
+            if (director == null)
+                return;
+
+            bool day;
+            try { day = director.IsDaytime; }
+            catch { return; }
+            IsNight = !day;
+
+            if (_wasDaytime == null)
+            {
+                _wasDaytime = day;
+                return;
+            }
+
+            if (_wasDaytime.Value == day)
+                return;
+            _wasDaytime = day;
+
+            if (day)
+                OnDawn();
+            else
+                OnNightfall();
+        }
+
+        private static bool _redMoonAnnounced;
+
+        private static void DetectRedMoon()
+        {
+            bool red;
+            try { red = GameAccess.Mgr?.enemies?.isRedMoon ?? false; }
+            catch { red = false; }
+            if (red && !IsRedMoon && !_redMoonAnnounced)
+            {
+                _redMoonAnnounced = true;
+                Push("血月升起了！", new Color(0.9f, 0.2f, 0.25f), 6f);
+            }
+            IsRedMoon = red;
+            if (red && IsNight && !Run.RedMoonTonight)
+            {
+                Run.RedMoonTonight = true;
+                RogueLog.Info("Red moon detected tonight");
+                MarkDirty();
+            }
+        }
+
+        private static void OnNightfall()
+        {
+            RogueLog.Info($"Nightfall (dawn {Run.DawnCount}, redMoon={IsRedMoon})");
+            WardCharges = Stats.CrownWardPerNight;
+            if (WardCharges > 0)
+                Push($"王冠护符已充能（{WardCharges} 次）", new Color(0.8f, 0.7f, 1f));
+            KingdomEffects.OnNightfall();
+        }
+
+        private static void OnDawn()
+        {
+            _redMoonAnnounced = false;
+            var dawnKey = $"L{GameAccess.CurrentLand}_D{GameAccess.IslandDay}";
+            if (!Run.RewardedDawns.Add(dawnKey))
+                return;
+
+            Run.DawnCount++;
+            RogueLog.Info($"Dawn {Run.DawnCount}");
+            var every = Math.Max(1, Plugin.DraftEveryNDawns.Value);
+            if (Run.DawnCount % every == 0)
+                Run.PendingDrafts += Math.Max(1, Stats.DraftsPerDawn);
+            if (Run.DawnCount % ContractEveryNDawns == 0)
+            {
+                Run.PendingContracts++;
+                Push("恶魔低语：一份契约等待你签订……", SchoolColor(School.Blood), 6f);
+            }
+
+            var survivedRedMoon = Run.RedMoonTonight;
+            Run.RedMoonTonight = false;
+            if (survivedRedMoon)
+            {
+                Run.RedMoonsSurvived++;
+                Run.PendingDrafts++;
+                Push($"熬过了血月！获得 1 次额外抽卡（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
+                RogueLog.Info($"Red moon survived: total {Run.RedMoonsSurvived}");
+            }
+            if (Run.GreedNightsLeft > 0)
+                Run.GreedNightsLeft--;
+
+            Run.FreeRerolls += Stats.FreeRerollsPerDawn;
+
+            try { KingdomEffects.OnDawn(Run, Stats, survivedRedMoon); }
+            catch (Exception ex) { RogueLog.Error("KingdomEffects.OnDawn: " + ex); }
+
+            try { EconomyEffects.OnDawn(Run, Stats); }
+            catch (Exception ex) { RogueLog.Error("EconomyEffects.OnDawn: " + ex); }
+            try { TechUnlocker.ApplyNow(); TechUnlocker.ApplyBlessings(); }
+            catch (Exception ex) { RogueLog.Error("TechUnlocker dawn: " + ex); }
+            try { StructureManager.OnDawn(); }
+            catch (Exception ex) { RogueLog.Error("StructureManager.OnDawn: " + ex); }
+            try { HuntEffects.OnDawn(Stats); }
+            catch (Exception ex) { RogueLog.Error("HuntEffects.OnDawn: " + ex); }
+
+            Push($"第 {Run.DawnCount} 个黎明：王国存活！", new Color(1f, 0.95f, 0.6f));
+            MarkDirty();
+        }
+
+        public static void OnGameLost()
+        {
+            if (!HasRun)
+                return;
+            var picks = Run.PickOrder.Count;
+            var gained = Run.DawnCount / 3 + picks / 2 + Math.Max(0, Run.LastLand);
+            if (Stats.LegacyDouble)
+                gained *= 2;
+            Meta ??= RunStore.LoadMeta();
+            Meta.Legacy += gained;
+            Meta.RunsFinished++;
+            Meta.BestDawns = Math.Max(Meta.BestDawns, Run.DawnCount);
+            Meta.BestPicks = Math.Max(Meta.BestPicks, picks);
+            RunStore.SaveMeta(Meta);
+
+            Run.Ended = true;
+            RunStore.SaveRun(Run);
+            RunStore.ArchiveRun(Run);
+            RogueLog.Info($"Run ended: dawns={Run.DawnCount} picks={picks} legacy+{gained}");
+            Run = null;
+            Stats = new RogueStats();
+            StatsChanged?.Invoke();
+        }
+
+        public static void ResetRunManually()
+        {
+            if (Run == null)
+                return;
+            Run.Ended = true;
+            RunStore.SaveRun(Run);
+            Run = null;
+            Stats = new RogueStats();
+            StatsChanged?.Invoke();
+            Push("本局 Rogue 进度已重置", Color.red);
+        }
+
+        public static void DebugGrantDraft()
+        {
+            if (!HasRun)
+                return;
+            Run.PendingDrafts++;
+            MarkDirty();
+        }
+
+        /// <summary>Offers the card ids listed in the config, ignoring prerequisites, to test specific cards.</summary>
+        public static void DebugOfferConfigured()
+        {
+            if (!HasRun)
+                return;
+            Plugin.Cfg.Reload();
+            var ids = Plugin.OfferCards.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var cards = ids.Select(UpgradeCatalog.Get).Where(u => u != null && Run.Stacks(u.Id) < u.MaxStacks).ToList();
+            var unknown = ids.Where(id => UpgradeCatalog.Get(id) == null).ToList();
+            if (unknown.Count > 0)
+                RogueLog.Warn("OfferCards: unknown ids " + string.Join(",", unknown));
+            if (cards.Count == 0)
+            {
+                Push("调试：OfferCards 里没有可用的卡", Color.cyan);
+                return;
+            }
+            RequeueCurrentOffer();
+            Run.CurrentOffer = cards.Take(MaxOfferSize).Select(u => u.Id).ToList();
+            Run.OfferIsContract = Run.CurrentOffer.All(id => UpgradeCatalog.Get(id).IsContract);
+            Push($"调试：给出指定的 {Run.CurrentOffer.Count} 张卡", Color.cyan);
+            MarkDirty();
+        }
+
+        /// <summary>Replaces the current offer with unlocked fusion and king cards so they can be tested directly.</summary>
+        public static void DebugOfferHighTier()
+        {
+            if (!HasRun)
+                return;
+            var cards = UpgradeCatalog.All
+                .Where(u => (u.Tier == Tier.Fusion || u.IsKing) && IsAvailable(u))
+                .OrderBy(_ => Rng.Next())
+                .Take(Math.Max(3, ChoiceCount))
+                .ToList();
+            if (cards.Count == 0)
+            {
+                Push("调试：还没有解锁任何融合卡或王卡", Color.cyan);
+                return;
+            }
+            RequeueCurrentOffer();
+            Run.CurrentOffer = cards.Select(u => u.Id).ToList();
+            Run.OfferIsContract = false;
+            Push($"调试：给出 {cards.Count} 张已解锁的融合/王卡", Color.cyan);
+            MarkDirty();
+        }
+
+        /// <summary>Debug offers replace the open one; give the replaced draft or contract back so it isn't lost.</summary>
+        static bool debugOfferOpen;
+
+        static void RequeueCurrentOffer()
+        {
+            if (Run.CurrentOffer.Count > 0 && !debugOfferOpen)
+            {
+                if (Run.OfferIsContract)
+                    Run.PendingContracts++;
+                else
+                    Run.PendingDrafts++;
+            }
+            debugOfferOpen = true;
+        }
+
+        /// <summary>Logs every stat that differs from neutral, plus run counters, to compare before/after reloads.</summary>
+        public static void DebugDumpStats()
+        {
+            if (!HasRun)
+                return;
+            var neutral = new RogueStats();
+            var diffs = typeof(RogueStats).GetFields()
+                .Select(f => (f.Name, Now: f.GetValue(Stats), Base: f.GetValue(neutral)))
+                .Where(x => !Equals(x.Now, x.Base))
+                .Select(x => $"{x.Name}={x.Now}");
+            RogueLog.Info($"[stats] dawn={Run.DawnCount} picks={Run.PickOrder.Count} drafts={Run.PendingDrafts} contracts={Run.PendingContracts} " +
+                          $"redMoons={Run.RedMoonsSurvived} loan={Run.LoanDawnsLeft} greed={Run.GreedNightsLeft} night={IsNight} redMoon={IsRedMoon} " +
+                          $"land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
+            RogueLog.Info("[stats] " + string.Join(" ", diffs));
+            RogueLog.Info("[stats] picks: " + string.Join(",", Run.PickOrder));
+            try { StatApplier.DumpPrices(); }
+            catch (Exception ex) { RogueLog.Warn("DumpPrices: " + ex.Message); }
+            try { Systems.KingdomEffects.DumpWalls(); }
+            catch (Exception ex) { RogueLog.Warn("DumpWalls: " + ex.Message); }
+            try { Systems.VoyageEffects.Dump(); }
+            catch (Exception ex) { RogueLog.Warn("VoyageDump: " + ex.Message); }
+            Push("调试：属性已写入日志", Color.cyan);
+        }
+
+        public static void DebugGrantContract()
+        {
+            if (!HasRun)
+                return;
+            Run.PendingContracts++;
+            MarkDirty();
+        }
+
+        // ───────────── Drafting ─────────────
+
+        public const int MaxOfferSize = 6;
+
+        public static int ChoiceCount => Math.Min(MaxOfferSize, 3 + Stats.ExtraDraftChoices);
+
+        public static bool IsAvailable(UpgradeDef def) => CardRules.IsAvailable(def, Run.Picks);
+
+        private static float Weight(UpgradeDef def)
+        {
+            float w = def.IsKing ? 2f : def.Rarity switch { Rarity.Common => 10f, Rarity.Rare => 6f, _ => 3f };
+            if (def.IsRepeatable && Run.Stacks(def.Id) > 0)
+                w *= 0.6f;
+            if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
+                w *= 1.8f;
+            return w;
+        }
+
+        private static void GenerateOffer()
+        {
+            var pool = UpgradeCatalog.All.Where(IsAvailable).ToList();
+            var offer = new List<string>();
+            var count = Math.Min(ChoiceCount, pool.Count);
+
+            // Prefer one card per school so every draft is a real choice of direction.
+            var schools = new HashSet<School>();
+            while (offer.Count < count)
+            {
+                var pick = WeightedPick(pool.Where(u => !offer.Contains(u.Id) && !schools.Contains(u.School)).ToList());
+                if (pick == null)
+                    break;
+                offer.Add(pick.Id);
+                schools.Add(pick.School);
+            }
+            while (offer.Count < count)
+            {
+                var pick = WeightedPick(pool.Where(u => !offer.Contains(u.Id)).ToList());
+                if (pick == null)
+                    break;
+                offer.Add(pick.Id);
+            }
+
+            Run.CurrentOffer = offer;
+            Run.OfferIsContract = false;
+            Run.PaidRerolls = 0;
+        }
+
+        private static void GenerateContractOffer()
+        {
+            var pool = UpgradeCatalog.ContractIds.Where(id => Run.Stacks(id) == 0).OrderBy(_ => Rng.Next()).Take(3).ToList();
+            if (pool.Count == 0)
+                return;
+            Run.CurrentOffer = pool;
+            Run.OfferIsContract = true;
+        }
+
+        public static void SkipContract()
+        {
+            if (!ContractOpen)
+                return;
+            Run.CurrentOffer = new List<string>();
+            Run.OfferIsContract = false;
+            Push("你拒绝了恶魔的契约", new Color(0.7f, 0.7f, 0.7f));
+            RogueLog.Info("Contract skipped");
+            RunStore.SaveRun(Run);
+        }
+
+        /// <summary>背叛之约: one random king the rules would not yet allow, paid for with two random non-king cards.</summary>
+        public static void BetrayalPact()
+        {
+            if (!HasRun)
+                return;
+            var victims = Run.Picks.Keys.Select(UpgradeCatalog.Get)
+                .Where(d => d != null && !d.IsKing && !d.IsContract && d.Tier != Tier.Fusion)
+                .OrderBy(_ => Rng.Next()).Take(2).ToList();
+            foreach (var v in victims)
+            {
+                Run.Picks.Remove(v.Id);
+                Run.PickOrder.RemoveAll(id => id == v.Id);
+            }
+
+            var kings = CardRules.KingCards(Run.Picks);
+            var king = kings >= UpgradeCatalog.MaxKingCards
+                ? null
+                : UpgradeCatalog.All
+                    .Where(d => d.Tier == Tier.King && Run.Stacks(d.Id) == 0)
+                    .OrderByDescending(d => CardRules.SchoolCards(Run.Picks, d.School))
+                    .ThenBy(_ => Rng.Next())
+                    .FirstOrDefault();
+            if (king != null)
+            {
+                Run.Picks[king.Id] = 1;
+                Run.PickOrder.Add(king.Id);
+                try { king.OnAcquire?.Invoke(1); }
+                catch (Exception ex) { RogueLog.Error($"OnAcquire {king.Id}: {ex}"); }
+            }
+            RebuildStats();
+            Push($"背叛之约：失去 {string.Join("、", victims.Select(v => v.Name))}" + (king != null ? $"，获得王卡「{king.Name}」" : "（王卡已满，没有获得王卡）"),
+                SchoolColor(School.Blood), 8f);
+            RogueLog.Info($"Betrayal: lost [{string.Join(",", victims.Select(v => v.Id))}] gained {king?.Id ?? "none"}");
+        }
+
+        public static void OnPortalDestroyed()
+        {
+            if (!HasRun)
+                return;
+            Run.PendingDrafts++;
+            Push("摧毁了传送门！获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f), 6f);
+            MarkDirty();
+        }
+
+        private static UpgradeDef WeightedPick(List<UpgradeDef> candidates)
+        {
+            if (candidates.Count == 0)
+                return null;
+            var total = candidates.Sum(Weight);
+            var roll = (float)Rng.NextDouble() * total;
+            foreach (var c in candidates)
+            {
+                roll -= Weight(c);
+                if (roll <= 0f)
+                    return c;
+            }
+            return candidates[candidates.Count - 1];
+        }
+
+        public static int RerollCost => Run.FreeRerolls > 0 ? 0 : 2 + Run.PaidRerolls * 2;
+
+        public static void Reroll()
+        {
+            if (!OfferOpen || Run.OfferIsContract)
+                return;
+            if (Stats.NoRerolls)
+            {
+                Push("噤声之约：你已经不能重抽", Color.red);
+                return;
+            }
+            if (Run.FreeRerolls > 0)
+            {
+                Run.FreeRerolls--;
+            }
+            else
+            {
+                var player = GameAccess.MainPlayer();
+                var cost = RerollCost;
+                if (player == null || player.wallet == null || player.wallet.Coins < cost)
+                {
+                    Push($"金币不足，重抽需要 {cost} 枚", Color.red);
+                    return;
+                }
+                player.wallet.RemoveCurrency(CurrencyType.Coins, cost);
+                Run.PaidRerolls++;
+            }
+            GenerateOffer();
+            MarkDirty();
+        }
+
+        public static void Pick(int index)
+        {
+            if (!OfferOpen || index < 0 || index >= Run.CurrentOffer.Count)
+                return;
+            var def = UpgradeCatalog.Get(Run.CurrentOffer[index]);
+            Run.CurrentOffer = new List<string>();
+            Run.OfferIsContract = false;
+            if (def == null)
+                return;
+
+            var unlocked = CardRules.UnlockedBy(def, Run.Picks);
+            var stacks = Run.Stacks(def.Id) + 1;
+            Run.Picks[def.Id] = stacks;
+            Run.PickOrder.Add(def.Id);
+            RebuildStats();
+
+            try { def.OnAcquire?.Invoke(stacks); }
+            catch (Exception ex) { RogueLog.Error($"OnAcquire {def.Id}: {ex}"); }
+
+            Push($"{(def.IsContract ? "签订契约" : "获得")}：{def.Name}{(def.MaxStacks > 1 && !def.IsRepeatable ? $" Lv{stacks}" : "")}", SchoolColor(def.School));
+            if (unlocked.Count > 0)
+                Push($"◆ 解锁 {unlocked.Count} 张新卡：{string.Join("、", unlocked.Take(4).Select(u => u.Name))}{(unlocked.Count > 4 ? "…" : "")}",
+                    new Color(1f, 0.6f, 0.2f), 8f);
+            RogueLog.Info($"Picked {def.Id} ({UpgradeCatalog.SchoolLabel(def)}/{UpgradeCatalog.TierName(def.Tier)}) unlocked=[{string.Join(",", unlocked.Select(u => u.Id))}]");
+
+            RunStore.SaveRun(Run);
+        }
+
+        public static void RebuildStats()
+        {
+            var stats = new RogueStats();
+            if (Run != null)
+            {
+                foreach (var kv in Run.Picks)
+                    UpgradeCatalog.Get(kv.Key)?.Apply?.Invoke(stats, kv.Value);
+            }
+
+            if (Run != null)
+                Systems.VoyageEffects.ApplyVeterans(Run, stats);
+            stats.InterestCap = Mathf.RoundToInt(stats.InterestCap * stats.InterestCapMult);
+            if (stats.SniperSquad && stats.MarksmanEvery == 0)
+                stats.MarksmanEvery = 4;
+            if (stats.NoDiscounts)
+            {
+                stats.PriceDiscount = Mathf.Min(0f, stats.PriceDiscount);
+                stats.ShopDiscount = 0f;
+                stats.CastleDiscount = 0f;
+                stats.ShieldPriceCut = 0;
+            }
+            stats.PriceDiscount = Mathf.Clamp(stats.PriceDiscount, -0.5f, 0.6f);
+            stats.ArcherCooldownMult = Mathf.Max(0.35f, stats.ArcherCooldownMult);
+            stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
+            stats.UnitDamageTakenMult = Mathf.Max(0.3f, stats.UnitDamageTakenMult);
+            stats.WallDamageTakenMult = Mathf.Max(0.2f, stats.WallDamageTakenMult);
+            stats.KnightDamageTakenMult = Mathf.Max(0.3f, stats.KnightDamageTakenMult);
+            Stats = stats;
+            StatsChanged?.Invoke();
+        }
+
+        public static void MarkDirty()
+        {
+            if (_dirtySaveAt < 0)
+                _dirtySaveAt = Time.realtimeSinceStartup + 2f;
+        }
+
+        public static void Push(string text, Color color, float seconds = 5f)
+        {
+            Toasts.Add(new Toast { Text = text, Color = color, Until = Time.realtimeSinceStartup + seconds });
+            if (Toasts.Count > 6)
+                Toasts.RemoveAt(0);
+            RogueLog.Info("[toast] " + text);
+        }
+
+        public static Color SchoolColor(School s) => s switch
+        {
+            School.Treasury => new Color(1f, 0.82f, 0.25f),
+            School.Harvest => new Color(0.55f, 0.88f, 0.42f),
+            School.Hunt => new Color(0.82f, 0.6f, 0.38f),
+            School.Archery => new Color(1f, 0.42f, 0.38f),
+            School.Bulwark => new Color(0.78f, 0.8f, 0.84f),
+            School.Knight => new Color(0.45f, 0.68f, 1f),
+            School.Siege => new Color(1f, 0.62f, 0.22f),
+            School.Crown => new Color(0.78f, 0.55f, 1f),
+            School.Blood => new Color(0.88f, 0.3f, 0.48f),
+            School.Voyage => new Color(0.35f, 0.85f, 0.9f),
+            _ => Color.white,
+        };
+    }
+}

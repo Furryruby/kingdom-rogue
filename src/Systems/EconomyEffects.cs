@@ -1,0 +1,81 @@
+﻿using System;
+using HarmonyLib;
+using KingdomRogue.Core;
+using KingdomRogue.Data;
+using KingdomRogue.Run;
+using UnityEngine;
+
+namespace KingdomRogue.Systems
+{
+    internal static class EconomyEffects
+    {
+        public static void Patch(Harmony harmony)
+        {
+            var suck = AccessTools.Method(typeof(Wallet), nameof(Wallet.SuckCurrency));
+            if (suck != null)
+                harmony.Patch(suck, postfix: new HarmonyMethod(typeof(EconomyEffects), nameof(SuckCurrency_Postfix)));
+            else
+                RogueLog.Warn("Wallet.SuckCurrency not found — coin pickup bonus disabled");
+        }
+
+        private static void SuckCurrency_Postfix(Wallet __instance, DroppableCurrency __0, bool __result)
+        {
+            try
+            {
+                if (!__result || !RunManager.HasRun)
+                    return;
+                var chance = RunManager.Stats.CoinBonusChance + RunManager.Stats.GoldTouchChance;
+                if (chance <= 0f || __0 == null || __0.CurrencyType != CurrencyType.Coins)
+                    return;
+                if (__instance._playerRef == null)
+                    return;
+                var bonus = (int)chance + (UnityEngine.Random.value < chance - (int)chance ? 1 : 0);
+                if (Plugin.LogDamage.Value)
+                    RogueLog.Info($"[coin] pickup chance={chance:P0} bonus={bonus}");
+                if (bonus > 0)
+                    __instance.AddCurrency(CurrencyType.Coins, bonus);
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("SuckCurrency_Postfix: " + ex.Message);
+            }
+        }
+
+        public static void OnDawn(RunState run, RogueStats stats)
+        {
+            if (stats.InterestPct > 0f)
+            {
+                foreach (var player in GameAccess.ActivePlayers())
+                {
+                    var coins = player.wallet?.Coins ?? 0;
+                    var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
+                    if (interest <= 0)
+                        continue;
+                    GameAccess.GiveCoins(player, interest);
+                    RunManager.Push($"皇家银行：+{interest} 利息", RunManager.SchoolColor(School.Treasury));
+                }
+            }
+
+            if (stats.GemEveryNDawns > 0 && run.DawnCount % stats.GemEveryNDawns == 0)
+            {
+                GameAccess.GiveCoins(GameAccess.MainPlayer(), 1, CurrencyType.Gems);
+                RunManager.Push("宝石矿脉：+1 宝石", new Color(0.6f, 1f, 0.9f));
+            }
+
+            if (stats.BeggarsPerDawn > 0)
+            {
+                var spawned = 0;
+                foreach (var camp in GameAccess.FindAll<BeggarCamp>())
+                {
+                    for (var i = 0; i < stats.BeggarsPerDawn; i++)
+                    {
+                        try { camp.SpawnBeggar(); spawned++; }
+                        catch (Exception ex) { RogueLog.Debug("SpawnBeggar: " + ex.Message); }
+                    }
+                }
+                if (spawned > 0)
+                    RunManager.Push($"流民收容所：{spawned} 名流民前来投奔", RunManager.SchoolColor(School.Harvest));
+            }
+        }
+    }
+}

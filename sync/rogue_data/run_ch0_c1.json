@@ -1,0 +1,34 @@
+{
+  "Version": 1,
+  "CampaignKey": "ch0_c1",
+  "RunId": "89cf95e5",
+  "Picks": {
+    "build_fortify": 1,
+    "struct_brazier": 1
+  },
+  "PickOrder": [
+    "build_fortify",
+    "struct_brazier"
+  ],
+  "PendingDrafts": 0,
+  "CurrentOffer": [],
+  "FreeRerolls": 1,
+  "PaidRerolls": 0,
+  "RewardedDawns": [
+    "start",
+    "L0_D1"
+  ],
+  "DawnCount": 1,
+  "LastIslandDay": -1,
+  "LastLand": 0,
+  "Structures": [
+    {
+      "Land": 0,
+      "Kind": "Brazier",
+      "X": -44,
+      "Counter": 0
+    }
+  ],
+  "Kills": 0,
+  "Ended": false
+}

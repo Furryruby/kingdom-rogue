@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KingdomRogue.Core
+{
+    /// <summary>Null-safe accessors for the game singletons used across the mod.</summary>
+    internal static class GameAccess
+    {
+        public static Managers Mgr
+        {
+            get
+            {
+                try { return Managers.Inst; }
+                catch { return null; }
+            }
+        }
+
+        public static Kingdom Kingdom => Mgr?.kingdom;
+        public static Director Director => Mgr?.director;
+
+        public static bool IsPlaying
+        {
+            get
+            {
+                var game = Mgr?.game;
+                if (game == null)
+                    return false;
+                return game.state == Game.State.Playing;
+            }
+        }
+
+        public static bool HasAuthority
+        {
+            get
+            {
+                try { return NetworkBigBoss.HasWorldAuth; }
+                catch { return true; }
+            }
+        }
+
+        public static int CurrentLand
+        {
+            get
+            {
+                try { return CampaignSaveData.current?.CurrentLand ?? -1; }
+                catch { return -1; }
+            }
+        }
+
+        public static string CampaignKey
+        {
+            get
+            {
+                try
+                {
+                    var g = GlobalSaveData.loaded;
+                    if (g == null)
+                        return null;
+                    return $"ch{g.currentChallenge}_c{g.currentCampaign}";
+                }
+                catch { return null; }
+            }
+        }
+
+        public static int IslandDay
+        {
+            get
+            {
+                try { return Director?.CurrentIslandDays ?? -1; }
+                catch { return -1; }
+            }
+        }
+
+        public static IEnumerable<Player> ActivePlayers()
+        {
+            var kingdom = Kingdom;
+            if (kingdom == null)
+                yield break;
+            for (var i = 0; i < 2; i++)
+            {
+                Player p = null;
+                try { p = kingdom.GetPlayer(i); } catch { }
+                if (p != null && p.isActiveAndEnabled)
+                    yield return p;
+            }
+        }
+
+        public static Player MainPlayer()
+        {
+            foreach (var p in ActivePlayers())
+                return p;
+            return null;
+        }
+
+        public static Transform GameLayer()
+        {
+            try { return GameObject.FindGameObjectWithTag("GameLayer")?.transform; }
+            catch { return null; }
+        }
+
+        /// <summary>Ground height of the playfield, taken from the castle when present.</summary>
+        public static float GroundY()
+        {
+            try
+            {
+                var castle = Kingdom?.castle;
+                if (castle != null)
+                    return castle.transform.position.y;
+            }
+            catch { }
+            // The monarch's own Y is the saddle height, not the ground; the playfield ground sits at 0.
+            return 0f;
+        }
+
+        public static void GiveCoins(Player player, int amount, CurrencyType type = CurrencyType.Coins)
+        {
+            if (player == null || amount <= 0)
+                return;
+            try
+            {
+                player.wallet.AddCurrency(type, amount);
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn($"GiveCoins({type},{amount}) failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>Removes up to <paramref name="amount"/> coins and returns how many were actually taken.</summary>
+        public static int TakeCoins(Player player, int amount)
+        {
+            if (player?.wallet == null || amount <= 0)
+                return 0;
+            try
+            {
+                var taken = Math.Min(amount, player.wallet.Coins);
+                if (taken > 0)
+                    player.wallet.RemoveCurrency(CurrencyType.Coins, taken);
+                return taken;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn($"TakeCoins({amount}) failed: {ex.Message}");
+                return 0;
+            }
+        }
+
+        public static int Coins(Player player)
+        {
+            try { return player?.wallet?.Coins ?? 0; }
+            catch { return 0; }
+        }
+
+        /// <summary>Spawns a physical coin in the world; falls back to the nearest wallet.</summary>
+        public static void DropCoin(Vector3 position, int amount = 1)
+        {
+            var parent = GameLayer();
+            for (var i = 0; i < amount; i++)
+            {
+                try
+                {
+                    var coin = CurrencyManagerExt.SpawnCurrency(CurrencyType.Coins, position + new Vector3(UnityEngine.Random.Range(-0.3f, 0.3f), 1.2f, 0f), Quaternion.identity, parent);
+                    if (coin != null)
+                        continue;
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Debug("SpawnCurrency failed: " + ex.Message);
+                }
+
+                Player nearest = null;
+                try { nearest = Kingdom?.GetNearestPlayer(position.x); } catch { }
+                GiveCoins(nearest ?? MainPlayer(), 1);
+            }
+        }
+
+        public static T[] FindAll<T>(bool includeInactive = false) where T : UnityEngine.Object
+        {
+            try
+            {
+                var arr = UnityEngine.Object.FindObjectsByType<T>(includeInactive ? FindObjectsInactive.Include : FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                var result = new T[arr.Length];
+                for (var i = 0; i < arr.Length; i++)
+                    result[i] = arr[i];
+                return result;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug($"FindAll<{typeof(T).Name}> failed: {ex.Message}");
+                return Array.Empty<T>();
+            }
+        }
+    }
+}

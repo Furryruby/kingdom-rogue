@@ -1,0 +1,31 @@
+{
+  "Version": 1,
+  "CampaignKey": "ch0_c0",
+  "RunId": "37b7ec0b",
+  "Picks": {
+    "struct_mint": 1
+  },
+  "PickOrder": [
+    "struct_mint"
+  ],
+  "PendingDrafts": 0,
+  "CurrentOffer": [],
+  "FreeRerolls": 1,
+  "PaidRerolls": 0,
+  "RewardedDawns": [
+    "start"
+  ],
+  "DawnCount": 0,
+  "LastIslandDay": -1,
+  "LastLand": 0,
+  "Structures": [
+    {
+      "Land": 0,
+      "Kind": "Mint",
+      "X": -87.19006,
+      "Counter": 0
+    }
+  ],
+  "Kills": 0,
+  "Ended": false
+}

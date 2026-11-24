@@ -1,0 +1,57 @@
+{
+  "Version": 1,
+  "CampaignKey": "ch0_c2",
+  "RunId": "2545bba3",
+  "Picks": {
+    "eco_hermes": 1,
+    "voy_fleet": 1,
+    "voy_shipwright": 1,
+    "voy_veterans": 1,
+    "voy_supply": 1,
+    "king_searuler": 1
+  },
+  "PickOrder": [
+    "eco_hermes",
+    "voy_fleet",
+    "voy_shipwright",
+    "voy_veterans",
+    "voy_supply",
+    "king_searuler"
+  ],
+  "PendingDrafts": 0,
+  "CurrentOffer": [
+    "voy_shipwright",
+    "war_siege",
+    "blood_bounty"
+  ],
+  "FreeRerolls": 5,
+  "PaidRerolls": 0,
+  "RewardedDawns": [
+    "start",
+    "L0_D2",
+    "L0_D3"
+  ],
+  "DawnCount": 2,
+  "LastIslandDay": -1,
+  "LastLand": 0,
+  "Structures": [],
+  "Kills": 0,
+  "GemShards": 0,
+  "RedMoonsSurvived": 0,
+  "RedMoonTonight": false,
+  "SacrificeActive": false,
+  "LoanDawnsLeft": 0,
+  "GreedNightsLeft": 0,
+  "PendingContracts": 0,
+  "OfferIsContract": false,
+  "DestinyUsedLand": -1,
+  "Ended": false,
+  "LastVoyage": {},
+  "Veterans": {
+    "Archer": 12
+  },
+  "Voyages": 2,
+  "VisitedLands": [
+    0
+  ]
+}

@@ -1,0 +1,372 @@
+using System;
+using HarmonyLib;
+using KingdomRogue.Core;
+using KingdomRogue.Run;
+using UnityEngine;
+
+namespace KingdomRogue.Systems
+{
+    /// <summary>Scales every hit at <c>Damageable.ReceiveDamage</c>: kingdom damage up, damage to the kingdom down.</summary>
+    internal static class DamageHooks
+    {
+        private const DamageSource EnemySources =
+            DamageSource.Troll | DamageSource.Ogre | DamageSource.Stealer | DamageSource.Crusher |
+            DamageSource.GreedProjectile | DamageSource.BoulderEnemy | DamageSource.SerpentAttack;
+
+        private const DamageSource SiegeSources = DamageSource.Bolt | DamageSource.Pike | DamageSource.BoulderFriendly;
+
+        // The 3-argument overload may forward to the 4-argument one; only the outermost call is scaled.
+        private static int _depth;
+        private static IntPtr _lastKill;
+        private static int _lastKillFrame = -1;
+
+        /// <summary>Guards against a stuck depth counter if the original method ever throws.</summary>
+        public static void EndFrame() => _depth = 0;
+
+        public static void Patch(Harmony harmony)
+        {
+            var prefix = new HarmonyMethod(typeof(DamageHooks), nameof(Prefix));
+            var postfix = new HarmonyMethod(typeof(DamageHooks), nameof(Postfix));
+            var patched = 0;
+            foreach (var sig in new[]
+                     {
+                         new[] { typeof(int), typeof(GameObject), typeof(DamageSource) },
+                         new[] { typeof(int), typeof(GameObject), typeof(DamageSource), typeof(Vector2) },
+                     })
+            {
+                var m = AccessTools.Method(typeof(Damageable), nameof(Damageable.ReceiveDamage), sig);
+                if (m == null)
+                    continue;
+                harmony.Patch(m, prefix: prefix, postfix: postfix);
+                patched++;
+            }
+            if (patched == 0)
+                RogueLog.Warn("Damageable.ReceiveDamage not found — combat upgrades disabled");
+        }
+
+        private static bool Prefix(Damageable __instance, ref int __0, GameObject __1, DamageSource __2, out bool __state)
+        {
+            __state = false;
+            _depth++;
+            var testMult = Plugin.TestArcherDamageMult.Value;
+            var active = RunManager.HasRun || !Mathf.Approximately(testMult, 1f);
+            if (_depth > 1 || !active || __instance == null || __0 <= 0)
+            {
+                if (_depth > 1 && RunManager.HasRun && __instance != null && __0 > 0 && IsKingdomTarget(__instance.gameObject))
+                    __state = !__instance.isDead;
+                return true;
+            }
+
+            try
+            {
+                var victim = __instance.gameObject;
+                if (IsKingdomTarget(victim))
+                {
+                    __state = !__instance.isDead;
+                    var before = __0;
+                    var arrow = (__2 & DamageSource.Arrow) != 0;
+                    var mult = 1f;
+                    if (RunManager.HasRun)
+                    {
+                        mult = OutgoingMultiplier(__1, __2);
+                        if (arrow && HuntEffects.IsWildlife(victim))
+                            mult *= RunManager.Stats.WildlifeDamageMult;
+                        __0 = Scale(__0, mult);
+                        var s = RunManager.Stats;
+                        if (arrow && s.FireArrowChance > 0f && UnityEngine.Random.value < s.FireArrowChance)
+                            __0 += Scale(1, s.FireDamageMult);
+                    }
+                    if (arrow)
+                        __0 = Scale(__0, testMult);
+                    if (Plugin.LogDamage.Value)
+                        RogueLog.Info($"[dmg] {victim.name} hp={__instance.hitPoints}/{__instance.initialHitPoints} src={__2} {before}->{__0} x{mult:0.##} kingDist={_lastKingDist:0.#}");
+                    return __0 > 0;
+                }
+
+                if (!RunManager.HasRun || !IsHostile(__1, __2))
+                    return true;
+
+                if (victim.GetComponent<Player>() != null)
+                    return !BlockPlayerHit(victim);
+
+                var wall = victim.GetComponent<Wall>();
+                if (wall == null)
+                {
+                    var x = victim.transform.position.x;
+                    if (KingdomEffects.IsProtected(x))
+                        return false;
+                    if (RunManager.Stats.LoneKing && KingdomEffects.TryLoneKing(x))
+                        return false;
+                    __state = !__instance.isDead;
+                }
+
+                var raw = __0;
+                __0 = Scale(__0, IncomingMultiplier(victim, wall));
+                if (wall != null)
+                {
+                    if (Plugin.LogDamage.Value)
+                        RogueLog.Info($"[dmg] wall {wall.name} L{wall.level} hp={__instance.hitPoints} hit {raw}->{__0}");
+                    var s = RunManager.Stats;
+                    if (s.WallThorns)
+                        Thorns(__1, victim);
+                    if (s.WallUndying && __0 > 0 && KingdomEffects.TryUndying(wall, __instance, __0))
+                        return false;
+                }
+                return __0 > 0;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("DamageHooks.Prefix: " + ex.Message);
+                return true;
+            }
+        }
+
+        private static void Postfix(Damageable __instance, GameObject __1, DamageSource __2, bool __state)
+        {
+            _depth = Math.Max(0, _depth - 1);
+            if (!__state || __instance == null)
+                return;
+            try
+            {
+                var go = __instance.gameObject;
+                var kingdomTarget = IsKingdomTarget(go);
+                if (Plugin.LogDamage.Value && kingdomTarget)
+                    RogueLog.Info($"[dmg] {go.name} after hit hp={__instance.hitPoints} dead={__instance.isDead}");
+                if (!__instance.isDead || !RunManager.HasRun)
+                    return;
+                var ptr = __instance.Pointer;
+                if (ptr == _lastKill && Time.frameCount == _lastKillFrame)
+                    return;
+                _lastKill = ptr;
+                _lastKillFrame = Time.frameCount;
+                var run = RunManager.Run;
+                var s = RunManager.Stats;
+
+                if (!kingdomTarget)
+                {
+                    if (s.MartyrKnights && go.GetComponent<Knight>() != null)
+                        KingdomEffects.AddZone(go.transform.position.x, 8f, 10f, "殉道者");
+                    return;
+                }
+
+                if (run != null)
+                    run.Kills++;
+                if (IsPortal(go))
+                {
+                    RogueLog.Info($"Portal destroyed: {go.name}");
+                    RunManager.OnPortalDestroyed();
+                    return;
+                }
+
+                var wildlife = HuntEffects.IsWildlife(go);
+                var chance = 0f;
+                if ((__2 & DamageSource.Arrow) != 0)
+                    chance += s.ArrowKillCoinChance;
+                if ((__2 & DamageSource.Knight) != 0)
+                    chance += s.KnightKillCoinChance;
+                if (!wildlife && RunManager.IsNight)
+                    chance += s.NightKillCoinChance;
+                if (Plugin.LogDamage.Value)
+                    RogueLog.Info($"[dmg] kill {go.name} src={__2} night={RunManager.IsNight} coinChance={chance:P0}");
+                if (chance > 0f && UnityEngine.Random.value < chance)
+                {
+                    GameAccess.DropCoin(__instance.transform.position);
+                    if (Plugin.LogDamage.Value)
+                        RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0})");
+                }
+                if (run != null && wildlife)
+                    HuntEffects.OnWildlifeKilled(__instance, run, s);
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("DamageHooks.Postfix: " + ex);
+            }
+        }
+
+        /// <summary>Things the kingdom attacks: greed enemies, portals and huntable wildlife.</summary>
+        private static bool IsKingdomTarget(GameObject victim) =>
+            victim.GetComponent<Enemy>() != null || IsPortal(victim) || HuntEffects.IsWildlife(victim);
+
+        private static bool IsPortal(GameObject go) => go.GetComponent<Portal>() != null || go.GetComponent<BombablePortal>() != null;
+
+        private static bool IsHostile(GameObject damager, DamageSource source)
+        {
+            if ((source & EnemySources) != 0)
+                return true;
+            return damager != null && damager.GetComponent<Enemy>() != null;
+        }
+
+        private static GameObject ResolveAttacker(GameObject damager)
+        {
+            if (damager == null)
+                return null;
+            var arrow = damager.GetComponent<Arrow>();
+            if (arrow != null && arrow.archer != null)
+                return arrow.archer;
+            return damager;
+        }
+
+        /// <summary>Crown ward, then 天命之子. Returns true when the hit on the monarch is cancelled.</summary>
+        private static bool BlockPlayerHit(GameObject player)
+        {
+            var s = RunManager.Stats;
+            var run = RunManager.Run;
+            var x = player.transform.position.x;
+            if (RunManager.WardCharges > 0)
+            {
+                RunManager.WardCharges--;
+                RunManager.Push($"王冠护符挡下了攻击！（剩余 {RunManager.WardCharges}）", new Color(0.8f, 0.7f, 1f));
+                if (s.CrownSacrifice)
+                    CrownBlast(x, player);
+                return true;
+            }
+            var land = GameAccess.CurrentLand;
+            if (s.DestinyChild && run != null && run.DestinyUsedLand != land)
+            {
+                run.DestinyUsedLand = land;
+                RunManager.MarkDirty();
+                KingdomEffects.AddZone(x, 8f, 5f, "天命之子");
+                return true;
+            }
+            return KingdomEffects.IsProtected(x);
+        }
+
+        private static void CrownBlast(float x, GameObject source)
+        {
+            var hit = 0;
+            foreach (var e in GameAccess.FindAll<Enemy>())
+            {
+                if (e == null || Mathf.Abs(e.transform.position.x - x) > 15f)
+                    continue;
+                var d = e.GetComponent<Damageable>();
+                if (d == null || d.isDead)
+                    continue;
+                d.ReceiveDamage(3, source, DamageSource.Fire);
+                hit++;
+            }
+            RunManager.Push($"王冠献祭：{hit} 个敌人受到冲击", RunManager.SchoolColor(Data.School.Blood));
+            RogueLog.Info($"Crown sacrifice hit {hit} enemies");
+        }
+
+        private static void Thorns(GameObject damager, GameObject wall)
+        {
+            var d = damager != null ? damager.GetComponent<Damageable>() : null;
+            if (d == null || d.isDead)
+                return;
+            d.ReceiveDamage(1, wall, DamageSource.Trap);
+            if (Plugin.LogDamage.Value)
+                RogueLog.Info($"[dmg] thorns 1 -> {damager.name} hp={d.hitPoints}");
+        }
+
+        private static float _lastKingDist = -1f;
+
+        private static float OutgoingMultiplier(GameObject damager, DamageSource source)
+        {
+            var s = RunManager.Stats;
+            var run = RunManager.Run;
+            var mult = s.GlobalOutgoingMult * s.ContractOutgoingMult;
+            if (s.BloodPact && run != null)
+                mult *= 1f + 0.08f * run.RedMoonsSurvived;
+            if (RunManager.IsNight)
+            {
+                mult *= s.NightOutgoingMult;
+                if (RunManager.IsRedMoon)
+                    mult *= s.RedMoonDamageMult;
+            }
+            else
+            {
+                mult *= s.DayOutgoingMult;
+            }
+
+            var attacker = ResolveAttacker(damager);
+            var elite = EliteUnits.KindOf(attacker);
+            var origin = attacker != null ? attacker : damager;
+            var player = GameAccess.MainPlayer();
+            _lastKingDist = origin != null && player != null ? Mathf.Abs(origin.transform.position.x - player.transform.position.x) : -1f;
+            var nearKing = _lastKingDist >= 0f && _lastKingDist <= 8f;
+
+            if ((source & DamageSource.Arrow) != 0)
+            {
+                mult *= s.ArrowDamageMult;
+                if (elite == EliteKind.Marksman)
+                    mult *= s.MarksmanDamageMult;
+                if (run != null && run.SacrificeActive)
+                    mult *= 1.6f;
+                if (s.KnightArcherDamageMult > 1f)
+                {
+                    var archer = attacker != null ? attacker.GetComponent<Archer>() : null;
+                    if (archer != null && archer.HasKnight())
+                        mult *= s.KnightArcherDamageMult;
+                }
+                var crit = s.CritChance + (s.PerfectAim && s.BlessArcher ? 0.15f : 0f);
+                if (crit > 0f && UnityEngine.Random.value < crit)
+                    mult *= s.CritMult;
+            }
+            if ((source & DamageSource.Knight) != 0)
+            {
+                mult *= s.KnightDamageMult;
+                if (elite == EliteKind.Paladin)
+                    mult *= s.PaladinDamageMult;
+            }
+            if ((source & (DamageSource.Bolt | DamageSource.Pike)) != 0)
+                mult *= s.SiegeDamageMult * (1f + s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3));
+            if ((source & DamageSource.BoulderFriendly) != 0)
+                mult *= s.CatapultDamageMult;
+            if ((source & SiegeSources) != 0 && nearKing)
+                mult *= s.RoyalArtilleryMult;
+            if ((source & DamageSource.Fire) != 0)
+                mult *= s.FireDamageMult;
+            if (s.LastStand && nearKing && GameAccess.Coins(player) == 0)
+                mult *= 1.5f;
+
+            if (origin != null && StructureManager.InBannerAura(origin.transform.position.x))
+                mult *= elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 1.8f : 1.4f;
+            return mult;
+        }
+
+        private static float IncomingMultiplier(GameObject victim, Wall wall)
+        {
+            var s = RunManager.Stats;
+            var run = RunManager.Run;
+            var common = s.ContractIncomingMult;
+            if (RunManager.IsNight)
+            {
+                common *= s.NightIncomingMult;
+                if (run != null && run.GreedNightsLeft > 0)
+                    common *= 1.3f;
+            }
+
+            if (wall != null)
+            {
+                var farmBonus = Mathf.Min(0.3f, s.WallDamagePerFarmland * StatApplier.FarmlandCount);
+                var night = RunManager.IsNight ? s.WallDamageTakenNightMult : 1f;
+                return common * s.WallDamageTakenMult * (1f - farmBonus) * night;
+            }
+
+            var mult = common * s.UnitDamageTakenMult;
+            if (victim.GetComponent<Farmer>() != null || victim.GetComponent<Worker>() != null || victim.GetComponent<Peasant>() != null)
+                mult *= s.CivilianDamageTakenMult;
+            if (victim.GetComponent<Knight>() != null)
+                mult *= s.KnightDamageTakenMult;
+
+            var elite = EliteUnits.KindOf(victim);
+            if (elite == EliteKind.Paladin)
+                mult *= s.PaladinDamageTakenMult;
+            if (StructureManager.InBannerAura(victim.transform.position.x))
+                mult *= elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.56f : 0.75f;
+            return mult;
+        }
+
+        /// <summary>Multiplies integer damage, rounding the fractional part stochastically.</summary>
+        private static int Scale(int damage, float mult)
+        {
+            if (Mathf.Approximately(mult, 1f))
+                return damage;
+            var scaled = damage * mult;
+            var whole = Mathf.FloorToInt(scaled);
+            if (UnityEngine.Random.value < scaled - whole)
+                whole++;
+            return Mathf.Max(0, whole);
+        }
+    }
+}
