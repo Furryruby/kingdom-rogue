@@ -75,7 +75,23 @@ namespace KingdomRogue.Systems
 
         private static bool? _vanillaFarmersEmbark;
 
-        private static bool FarmersMayEmbark(RogueStats s) => s.BoatExtraFarmers > 0 || s.BoatExtraPikemen > 0;
+        // Pikemen are no longer added by the fleet (J2); only the fleet's farmer slots need the vanilla "farmers may board the main boat" switch.
+        private static bool FarmersMayEmbark(RogueStats s) => s.BoatExtraFarmers > 0;
+
+        /// <summary>
+        /// Peasants and special units (ninja, berserker) have no Embarkee/IEmbarkeeOwner and cannot be given a boat slot
+        /// (docs/调研/v3调研_单位.md §1), so their fleet slots become archer slots. Set to true only once such a unit can really board.
+        /// </summary>
+        internal const bool PeasantSlotsSupported = false;
+        internal const bool SpecialSlotsSupported = false;
+
+        private static readonly Dictionary<IntPtr, int> ArcherBase = new();
+
+        /// <summary>Extra archer slots the fleet gives before the 海上霸主 multiplier: archers, plus the peasant/special fallbacks.</summary>
+        private static int ArcherExtra(RogueStats s) =>
+            s.BoatExtraArchers
+            + (PeasantSlotsSupported ? 0 : s.BoatExtraPeasants)
+            + (!SpecialSlotsSupported && MapUnits.HasSpecialUnit ? s.BoatExtraSpecials : 0);
 
         // Outside challenge islands (OptionalBehaviours.PikemenAndFarmersCanEmbark) farmers and pikemen never board the main boat.
         private static void CanPikemenAndFarmersEmbark_Postfix(ref bool __result)
@@ -106,14 +122,28 @@ namespace KingdomRogue.Systems
                 baseCaps = new[] { farmersVanilla ? b.maxFarmers : 0, b.maxWorkers, farmersVanilla ? b.maxPikemen : 0, b.maxKnights };
                 BoatBase[b.Pointer] = baseCaps;
             }
-            int Cap(int baseValue, int extra) => Mathf.RoundToInt((baseValue + extra) * s.BoatCapacityMult);
+            // J2: only the fleet bonus is multiplied by 海上霸主; vanilla slots stay as they are.
+            int Cap(int baseValue, int extra) => baseValue + Mathf.RoundToInt(extra * s.BoatFleetMult);
             var want = new Dictionary<string, int>
             {
                 ["Farmer"] = Cap(baseCaps[0], s.BoatExtraFarmers),
                 ["Worker"] = Cap(baseCaps[1], s.BoatExtraWorkers),
-                ["Pikeman"] = Cap(baseCaps[2], s.BoatExtraPikemen),
+                ["Pikeman"] = Cap(baseCaps[2], 0),
                 ["Knight"] = Cap(baseCaps[3], s.BoatExtraKnights),
             };
+            // Archer slots: vanilla count = the boat's archer positions (recorded once, before we ever resize the list).
+            if (!ArcherBase.ContainsKey(b.Pointer))
+            {
+                var archerPositions = b._archerPositions != null ? b._archerPositions.Length : 0;
+                foreach (var kv in slots)
+                    if (kv.Key != null && kv.Key.Name == "Archer" && kv.Value != null)
+                    {
+                        ArcherBase[b.Pointer] = archerPositions > 0 ? archerPositions : kv.Value.Count;
+                        break;
+                    }
+            }
+            if (ArcherBase.TryGetValue(b.Pointer, out var archerBase))
+                want["Archer"] = Cap(archerBase, ArcherExtra(s));
             var present = new HashSet<string>();
             foreach (var kv in slots)
                 if (kv.Key != null)
@@ -162,7 +192,9 @@ namespace KingdomRogue.Systems
                 GrantBoarding(emb, slots);
             if (changed.Count == 0)
                 return;
-            RogueLog.Info($"Boat slots {string.Join(", ", changed)} (base farmers/workers/pikemen/knights {string.Join("/", baseCaps)}, mult {s.BoatCapacityMult:F1})");
+            RogueLog.Info($"Boat slots {string.Join(", ", changed)} (base farmers/workers/pikemen/knights/archers {string.Join("/", baseCaps)}/{(ArcherBase.TryGetValue(b.Pointer, out var ab) ? ab : -1)}, " +
+                          $"fleet extra farmers/workers/knights/archers {s.BoatExtraFarmers}/{s.BoatExtraWorkers}/{s.BoatExtraKnights}/{ArcherExtra(s)} " +
+                          $"(archers {s.BoatExtraArchers} + peasants {s.BoatExtraPeasants} + specials {s.BoatExtraSpecials} [folded into archers]), fleet mult {s.BoatFleetMult:F1})");
             ReseatPassengers(emb, slots);
             foreach (var r in GameAccess.FindAll<EmbarkableRegistrar>())
             {
