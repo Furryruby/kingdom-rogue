@@ -286,6 +286,7 @@ namespace KingdomRogue.Run
             var newLand = Run.VisitedLands.Add(land);
             RogueLog.Info($"Land changed {Run.LastLand} -> {land} (new={newLand}, visited=[{string.Join(",", Run.VisitedLands)}])");
             Run.LastLand = land;
+            Systems.CoinMarks.Clear("land changed");
             MapUnits.InvalidateCache();
             RogueLog.Info("Map units: " + MapUnits.Dump());
             if (!first)

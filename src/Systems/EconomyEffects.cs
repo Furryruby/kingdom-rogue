@@ -13,15 +13,27 @@ namespace KingdomRogue.Systems
         {
             var suck = AccessTools.Method(typeof(Wallet), nameof(Wallet.SuckCurrency));
             if (suck != null)
-                harmony.Patch(suck, postfix: new HarmonyMethod(typeof(EconomyEffects), nameof(SuckCurrency_Postfix)));
+                harmony.Patch(suck, prefix: new HarmonyMethod(typeof(EconomyEffects), nameof(SuckCurrency_Prefix)),
+                    postfix: new HarmonyMethod(typeof(EconomyEffects), nameof(SuckCurrency_Postfix)));
             else
                 RogueLog.Warn("Wallet.SuckCurrency not found — coin pickup bonus disabled");
+            CoinMarks.Patch(harmony);
         }
 
-        private static void SuckCurrency_Postfix(Wallet __instance, DroppableCurrency __0, bool __result)
+        // J10: read the "self-dropped" mark before the game consumes (and possibly deactivates) the coin.
+        private static void SuckCurrency_Prefix(DroppableCurrency __0, out bool __state)
+        {
+            __state = false;
+            try { __state = CoinMarks.Has(__0); }
+            catch { }
+        }
+
+        private static void SuckCurrency_Postfix(Wallet __instance, DroppableCurrency __0, bool __result, bool __state)
         {
             try
             {
+                if (__state && __result)
+                    CoinMarks.Unmark(__0);   // consumed: the mark never outlives the coin
                 if (!__result || !RunManager.HasRun)
                     return;
                 var chance = RunManager.Stats.CoinBonusChance + RunManager.Stats.GoldTouchChance;
@@ -29,6 +41,12 @@ namespace KingdomRogue.Systems
                     return;
                 if (__instance._playerRef == null)
                     return;
+                if (__state)
+                {
+                    // The coin came out of a monarch's purse (dropped, fell out, knocked out, spilled): no bonus roll, or dropping and re-collecting would farm coins.
+                    CoinMarks.NoteSkip(CoinMarks.Count);
+                    return;
+                }
                 var bonus = (int)chance + (UnityEngine.Random.value < chance - (int)chance ? 1 : 0);
                 if (Plugin.LogDamage.Value)
                     RogueLog.Info($"[coin] pickup chance={chance:P0} bonus={bonus}");

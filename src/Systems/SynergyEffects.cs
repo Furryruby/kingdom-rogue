@@ -517,7 +517,7 @@ namespace KingdomRogue.Systems
                 return;
             }
             run.SpareCoins = cap;
-            GameAccess.DropCoin(player.transform.position, excess);
+            GameAccess.DropCoin(player.transform.position, excess, selfDropped: true);
             RunManager.MarkDirty();
             RunManager.Push($"钱袋降级：{excess} 枚备用金币掉在脚下", RunManager.SchoolColor(School.Treasury), 7f);
             RogueLog.Info($"Purse downgraded: level {from} -> {s.PurseLevel}, dropped {excess} spare coins at the king's feet (spare now {run.SpareCoins}, capacity {cap})");
