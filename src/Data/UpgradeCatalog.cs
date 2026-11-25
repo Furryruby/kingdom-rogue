@@ -690,7 +690,7 @@ namespace KingdomRogue.Data
                 () => $"随机失去 {BetrayCost} 张已有的普通卡",
                 _ => { }, () => Run.RunManager.BetrayalPact(BetrayCost));
             AddContract("pact_tide", "狂潮之约",
-                () => "每个黎明抽卡 2 次",
+                () => "每 4 天一次的定期抽卡变成 2 次",
                 () => $"敌人对我方的伤害 +{40f * Cost:0.#}%",
                 s => { s.DraftsPerDawn = 2; s.ContractIncomingMult *= 1f + 0.4f * Cost; });
             // 赎罪之约（王冠 10 级起可能代替一个选项）：不在 ContractIds 里，签订后自己消失，可以反复签。

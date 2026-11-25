@@ -187,8 +187,8 @@ namespace KingdomRogue.Systems
                     run.Kills++;
                 if (IsPortal(go))
                 {
-                    RogueLog.Info($"Portal destroyed: {go.name}");
-                    RunManager.OnPortalDestroyed();
+                    // J7: only the end-of-map cliff portal / cave pays a draft; ordinary portals do not.
+                    DraftTriggers.OnPortalKilled(go);
                     return;
                 }
 

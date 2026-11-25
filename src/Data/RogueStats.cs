@@ -195,6 +195,7 @@ namespace KingdomRogue.Data
         public float DawnPurseLossPct;
         public bool LoneKing;
         public bool NoRerolls;
+        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4): 1, or 2 with 狂潮之约.</summary>
         public int DraftsPerDawn = 1;
     }
 }

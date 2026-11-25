@@ -360,7 +360,13 @@ namespace KingdomRogue.Run
             RogueLog.Info($"Dawn {Run.DawnCount}");
             var every = Math.Max(1, Plugin.DraftEveryNDawns.Value);
             if (Run.DawnCount % every == 0)
-                Run.PendingDrafts += Math.Max(1, Stats.DraftsPerDawn);
+            {
+                // J7: the periodic draft (every 4th dawn); 狂潮之约 doubles exactly this one.
+                var periodic = Math.Max(1, Stats.DraftsPerDawn);
+                Run.PendingDrafts += periodic;
+                Push($"第 {Run.DawnCount} 个黎明：定期抽卡 +{periodic}", new Color(1f, 0.85f, 0.4f));
+                RogueLog.Info($"Periodic draft +{periodic} at dawn {Run.DawnCount} (every {every})");
+            }
             if (DifficultyManager.ContractDue(Run.DawnCount))
             {
                 Run.PendingContracts++;
@@ -372,8 +378,8 @@ namespace KingdomRogue.Run
             if (survivedRedMoon)
             {
                 Run.RedMoonsSurvived++;
-                Run.PendingDrafts++;
-                Push($"熬过了血月！获得 1 次额外抽卡（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
+                // J7: surviving a red moon no longer gives a base draft (the 血之馈赠 bond still adds one, see SynergyEffects.OnRedMoonSurvived).
+                Push($"熬过了血月！（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
                 RogueLog.Info($"Red moon survived: total {Run.RedMoonsSurvived}");
                 try { Systems.SynergyEffects.OnRedMoonSurvived(Run, Stats); }
                 catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonSurvived: " + ex); }
@@ -851,12 +857,14 @@ namespace KingdomRogue.Run
             RogueLog.Info($"Atonement: cured {cured ?? "none"} lost [{string.Join(",", victims.Select(v => v.Id))}]");
         }
 
-        public static void OnPortalDestroyed()
+        /// <summary>J7: an end-of-map cliff portal / cave was destroyed (see Systems/DraftTriggers): +1 draft. Ordinary portals give nothing.</summary>
+        public static void OnSpecialPortalDestroyed(string what)
         {
             if (!HasRun)
                 return;
             Run.PendingDrafts++;
-            Push("摧毁了传送门！获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f), 6f);
+            Push($"{what}！获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f), 6f);
+            RogueLog.Info($"[draft] +1 ({what})");
             MarkDirty();
         }
 
