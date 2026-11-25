@@ -10,8 +10,10 @@ namespace KingdomRogue.Systems
 {
     /// <summary>
     /// Harmony side of the difficulty manager: enemy count/growth (EnemyManager.AddEnemies), blood-moon interval
-    /// (LandData.GetDayTypeForDay, which Director.HandleOnDayStart reads: DayType.bossDay starts the red moon), the extra small wave of
-    /// crown 19 (EnemyManager.SpawnWave) and the campaign win (Game.DefeatGreed). Values come from <see cref="DifficultyManager"/>.
+    /// (LandData.GetDayTypeForDay, which Director.HandleOnDayStart reads: DayType.bossDay starts the red moon), enemy health and cave upgrades
+    /// (EnemyBlueprint.Instantiate, every enemy spawn goes through it), enemy speed (Mover speed setters), economy cuts (farm / deer / merchant payouts),
+    /// the legacy extra small wave (EnemyManager.SpawnWave) and the campaign win (Game.DefeatGreed). Values come from <see cref="DifficultyManager"/>.
+    /// Research: docs/调研/v3调研_难度.md.
     /// </summary>
     internal static class DifficultyHooks
     {
@@ -43,6 +45,51 @@ namespace KingdomRogue.Systems
                 var m = AccessTools.Method(typeof(Game), nameof(Game.DefeatGreed));
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(DefeatGreed_Postfix)));
             });
+            Try("EnemyBlueprint.Instantiate", () =>
+            {
+                var m = AccessTools.Method(typeof(EnemyBlueprint), nameof(EnemyBlueprint.Instantiate));
+                harmony.Patch(m, prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Instantiate_Prefix)),
+                    postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Instantiate_Postfix)));
+            });
+            var enter = new HarmonyMethod(typeof(DifficultyHooks), nameof(CaveScope_Prefix));
+            var leave = new HarmonyMethod(typeof(DifficultyHooks), nameof(CaveScope_Postfix));
+            Try("CaveEnemySpawner.SpawnEnemy(bp)", () =>
+                harmony.Patch(AccessTools.Method(typeof(CaveEnemySpawner), nameof(CaveEnemySpawner.SpawnEnemy), new[] { typeof(EnemyBlueprint) }), prefix: enter, postfix: leave));
+            Try("CaveEnemySpawner.SpawnEnemycluster", () =>
+                harmony.Patch(AccessTools.Method(typeof(CaveEnemySpawner), nameof(CaveEnemySpawner.SpawnEnemycluster)), prefix: enter, postfix: leave));
+            Try("CaveCollapseSequence.SpawnEnemy", () =>
+                harmony.Patch(AccessTools.Method(typeof(CaveCollapseSequence), nameof(CaveCollapseSequence.SpawnEnemy)), prefix: enter, postfix: leave));
+
+            var speed0 = new HarmonyMethod(typeof(DifficultyHooks), nameof(Speed0_Prefix));
+            var speed1 = new HarmonyMethod(typeof(DifficultyHooks), nameof(Speed1_Prefix));
+            Try("Mover.SetGoal(x)", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoal), new[] { typeof(float), typeof(float) }), prefix: speed1));
+            Try("Mover.SetGoal(go)", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoal), new[] { typeof(GameObject), typeof(float), typeof(float), typeof(Mover.OffsetMode) }), prefix: speed1));
+            Try("Mover.SetGoalNoHaglet", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoalNoHaglet)), prefix: speed1));
+            Try("Mover.SetGoalSpeed", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoalSpeed)), prefix: speed0));
+            Try("Mover.SetSpeed(s)", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetSpeed), new[] { typeof(float) }), prefix: speed0));
+            Try("Mover.SetSpeed(s,d)", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetSpeed), new[] { typeof(float), typeof(int) }), prefix: speed0));
+
+            Try("Farmland.ReceiveFarming", () => harmony.Patch(AccessTools.Method(typeof(Farmland), nameof(Farmland.ReceiveFarming)),
+                prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Farm_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Farm_Postfix))));
+            Try("Deer.HandleOnDeath", () => harmony.Patch(AccessTools.Method(typeof(Deer), nameof(Deer.HandleOnDeath)),
+                prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Deer_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Deer_Postfix))));
+            Try("Merchant.DropCurrency", () => harmony.Patch(AccessTools.Method(typeof(Merchant), nameof(Merchant.DropCurrency)),
+                prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Merchant_Prefix))));
+        }
+
+        /// <summary>Once per frame from <see cref="DifficultyManager.Tick"/>: closes a cave scope a missed postfix left open and caches the speed multiplier.</summary>
+        public static void ResetCaveScope()
+        {
+            _caveDepth = 0;
+            try { _speedMult = DifficultyManager.SpeedMult; }
+            catch { _speedMult = 1f; }
+        }
+
+        /// <summary>New land/scene: the mover → enemy cache refers to destroyed objects.</summary>
+        public static void OnEnemyManagerAwake()
+        {
+            EnemyMovers.Clear();
+            MerchantLast.Clear();
         }
 
         private static void Try(string name, Action patch)
@@ -75,9 +122,8 @@ namespace KingdomRogue.Systems
                 // 成长速度: stretch the curve's x axis (vanilla difficulties never change it).
                 var ramp = DifficultyManager.RampMult;
                 if (ramp > 1.0001f && __2 > 0)
-                    __2 = Math.Max(__2, Math.Min(250, Mathf.RoundToInt(__2 * ramp)));
+                    __2 = Math.Max(__2, Math.Min(DifficultyManager.GrowthMaxDay, Mathf.RoundToInt(__2 * ramp)));
 
-                var fx = DifficultyManager.Fx;
                 var extraSteps = 0;
                 var tags = "";
                 if (DifficultyManager.EliteTonight)
@@ -86,9 +132,9 @@ namespace KingdomRogue.Systems
                     tags += " elite";
                 }
                 var red = RunManager.IsRedMoon || RedMoonToday();
-                if (red && fx.BloodMoonCountSteps > 0)
+                if (red && DifficultyManager.BloodMoonCountSteps > 0)
                 {
-                    extraSteps += fx.BloodMoonCountSteps;
+                    extraSteps += DifficultyManager.BloodMoonCountSteps;
                     tags += " redmoon";
                 }
                 var m = Plugin.EnemyCountMult.Value * DifficultyManager.CountRatio(__0, extraSteps);
@@ -200,7 +246,7 @@ namespace KingdomRogue.Systems
         // ───────────── blood moon interval ─────────────
 
         private const int TableDays = 520;
-        private const int MinInterval = 3;
+        private static int MinInterval => DifficultyManager.BloodMoonMinInterval;
         private static bool _building;
         private static readonly Dictionary<string, Day.DayType[]> Tables = new();
 
@@ -250,7 +296,7 @@ namespace KingdomRogue.Systems
         /// </summary>
         private static Day.DayType[] Table(CycleData.LandData land, int delta, bool allRed)
         {
-            var key = $"{land.Pointer}/{delta}/{allRed}";
+            var key = $"{land.Pointer}/{delta}/{allRed}/{MinInterval}";
             if (Tables.TryGetValue(key, out var cached))
                 return cached;
 
@@ -337,6 +383,204 @@ namespace KingdomRogue.Systems
                               $"currentSpawnDay={dir?.CurrentDayForSpawning} totalDaysInReign={dir?.TotalDaysInReign} islandDay={dir?.CurrentIslandDays}");
             }
             catch (Exception ex) { RogueLog.Warn("DumpBloodMoons: " + ex.Message); }
+        }
+
+        // ───────────── enemy spawn: flat health bonus + 巢穴 cave upgrades ─────────────
+
+        private static int _caveDepth;
+        private static readonly HashSet<EnemyType> LoggedCaveTypes = new();
+
+        private static void CaveScope_Prefix() => _caveDepth++;
+
+        private static void CaveScope_Postfix()
+        {
+            if (_caveDepth > 0)
+                _caveDepth--;
+        }
+
+        private static bool IsBossOrCrusher(EnemyType t) =>
+            t is EnemyType.Boss or EnemyType.KillerBoss or EnemyType.BossWithStealer or EnemyType.GauntletBoss or EnemyType.Crusher or EnemyType.Object;
+
+        private static bool HasPrefab(EnemyType t)
+        {
+            try { return GameAccess.Mgr?.enemies?.GetPrefab(t) != null; }
+            catch { return false; }
+        }
+
+        private static EnemyType StrongType() =>
+            Enum.TryParse<EnemyType>(DifficultyConfig.CaveStrongType.Value?.Trim(), true, out var t) ? t : EnemyType.ToughTroll;
+
+        private static EnemyType TopType()
+        {
+            foreach (var name in (DifficultyConfig.CaveTopTypes.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (Enum.TryParse<EnemyType>(name, true, out var t) && HasPrefab(t))
+                    return t;
+            return StrongType();
+        }
+
+        /// <summary>Inside a cave spawn the shared blueprint's type is swapped for this one call and restored in the postfix (normalEnemyBlueprint is reused).</summary>
+        private static void Instantiate_Prefix(EnemyBlueprint __instance, out int __state)
+        {
+            __state = -1;
+            if (_caveDepth <= 0 || __instance == null)
+                return;
+            try
+            {
+                if (!DifficultyManager.Active)
+                    return;
+                var from = __instance.type;
+                if (from != EnemyType.TrollWeak && from != EnemyType.TrollMedium)
+                {
+                    if (LoggedCaveTypes.Add(from))
+                        RogueLog.Info($"[difficulty] cave spawn of {from} left as is (only small trolls are upgraded)");
+                    return;
+                }
+                var roll = DifficultyManager.RollCaveUpgrade();
+                if (roll == 0)
+                    return;
+                var to = roll == 2 ? TopType() : StrongType();
+                if (to == from || !HasPrefab(to))
+                    return;
+                __state = (int)from;
+                __instance.type = to;
+                RogueLog.Info($"[difficulty] cave spawn upgraded: {from} -> {to}{(roll == 2 ? " (top)" : "")} (crown={DifficultyManager.EffectiveLevel})");
+            }
+            catch (Exception ex) { RogueLog.Debug("Instantiate_Prefix: " + ex.Message); }
+        }
+
+        private static void Instantiate_Postfix(EnemyBlueprint __instance, Enemy __result, int __state)
+        {
+            try
+            {
+                if (__state >= 0 && __instance != null)
+                    __instance.type = (EnemyType)__state;
+                if (__result == null)
+                    return;
+                var bonus = DifficultyManager.HealthBonus;
+                if (bonus <= 0 || IsBossOrCrusher(__result.Type))
+                    return;
+                var d = __result.Damageable ?? __result.GetComponent<Damageable>();
+                if (d == null || !d.useHitPoints || d.isDead)
+                    return;
+                var before = d.hitPoints;
+                // Only the live hit points: initialHitPoints sits on the pooled object and OnDisable restores hp from it.
+                d.hitPoints = before + bonus;
+                if (Plugin.LogDamage.Value)
+                    RogueLog.Info($"[difficulty] enemy {__result.Type} hp {before} -> {d.hitPoints}");
+            }
+            catch (Exception ex) { RogueLog.Debug("Instantiate_Postfix: " + ex.Message); }
+        }
+
+        // ───────────── 疾行: enemy walking speed ─────────────
+
+        private static float _speedMult = 1f;
+        private static readonly Dictionary<int, bool> EnemyMovers = new();
+
+        private static bool IsEnemyMover(Mover m)
+        {
+            var id = m.GetInstanceID();
+            if (EnemyMovers.TryGetValue(id, out var yes))
+                return yes;
+            if (EnemyMovers.Count > 8192)
+                EnemyMovers.Clear();
+            yes = m.GetComponent<Enemy>() != null;
+            EnemyMovers[id] = yes;
+            return yes;
+        }
+
+        /// <summary>Speed is the first argument (SetSpeed / SetGoalSpeed).</summary>
+        private static void Speed0_Prefix(Mover __instance, ref float __0)
+        {
+            if (_speedMult <= 1.0001f || __instance == null)
+                return;
+            try
+            {
+                if (IsEnemyMover(__instance))
+                    __0 *= _speedMult;
+            }
+            catch { }
+        }
+
+        /// <summary>Speed is the second argument (SetGoal / SetGoalNoHaglet).</summary>
+        private static void Speed1_Prefix(Mover __instance, ref float __1)
+        {
+            if (_speedMult <= 1.0001f || __instance == null)
+                return;
+            try
+            {
+                if (IsEnemyMover(__instance))
+                    __1 *= _speedMult;
+            }
+            catch { }
+        }
+
+        // ───────────── 拮据: economy cuts at the vanilla payout points ─────────────
+
+        private static void Farm_Prefix(Farmland __instance, out int __state)
+        {
+            __state = -1;
+            try
+            {
+                if (__instance == null || DifficultyManager.EconomyCut <= 0f || __instance.yieldCurrencyType != CurrencyType.Coins)
+                    return;
+                __state = __instance.coinYield;
+                __instance.coinYield = DifficultyManager.CutDrop(__state);
+                if (Plugin.LogDifficulty.Value)
+                    RogueLog.Info($"[difficulty] economy farm {__state} -> {__instance.coinYield}");
+            }
+            catch (Exception ex) { RogueLog.Debug("Farm_Prefix: " + ex.Message); }
+        }
+
+        private static void Farm_Postfix(Farmland __instance, int __state)
+        {
+            if (__state >= 0 && __instance != null)
+                __instance.coinYield = __state;
+        }
+
+        private static void Deer_Prefix(Deer __instance, out int __state)
+        {
+            __state = -1;
+            try
+            {
+                if (__instance == null || DifficultyManager.EconomyCut <= 0f)
+                    return;
+                __state = __instance.numCoinsDropped;
+                __instance.numCoinsDropped = DifficultyManager.CutDrop(__state);
+                if (Plugin.LogDifficulty.Value)
+                    RogueLog.Info($"[difficulty] economy deer {__state} -> {__instance.numCoinsDropped}");
+            }
+            catch (Exception ex) { RogueLog.Debug("Deer_Prefix: " + ex.Message); }
+        }
+
+        private static void Deer_Postfix(Deer __instance, int __state)
+        {
+            if (__state >= 0 && __instance != null)
+                __instance.numCoinsDropped = __state;
+        }
+
+        /// <summary>Merchant visits drop one coin per call; the first coin of a visit (no drop by this merchant for 20 s) is always paid.</summary>
+        private static readonly Dictionary<int, float> MerchantLast = new();
+
+        private static bool Merchant_Prefix(Merchant __instance)
+        {
+            try
+            {
+                if (__instance == null || DifficultyManager.EconomyCut <= 0f || __instance.currencyType != CurrencyType.Coins)
+                    return true;
+                var id = __instance.GetInstanceID();
+                var first = !MerchantLast.TryGetValue(id, out var last) || Time.time - last > 20f;
+                MerchantLast[id] = Time.time;
+                if (first || !DifficultyManager.WithholdCoin())
+                    return true;
+                if (Plugin.LogDifficulty.Value)
+                    RogueLog.Info("[difficulty] economy merchant coin withheld");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("Merchant_Prefix: " + ex.Message);
+                return true;
+            }
         }
 
         // ───────────── campaign win ─────────────

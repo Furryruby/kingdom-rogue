@@ -181,7 +181,7 @@ namespace KingdomRogue.Systems
                 var yield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
                 if (s.FarmYieldBonus < 0)
                     yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
-                f.coinYield = DifficultyManager.CutDrop(yield);
+                f.coinYield = yield; // 拮据 is rolled per harvest in DifficultyHooks.Farm_Prefix
             }
             foreach (var h in GameAccess.FindAll<Farmhouse>())
             {
@@ -211,7 +211,7 @@ namespace KingdomRogue.Systems
                     _vanillaDeerCoins = d.numCoinsDropped;
                     return new float[] { d.numCoinsDropped };
                 });
-                var coins = DifficultyManager.CutDrop(Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult));
+                var coins = Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult); // 拮据 is rolled per kill in DifficultyHooks.Deer_Prefix
                 if (d.numCoinsDropped != coins)
                 {
                     RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {(int)b[0]})");
