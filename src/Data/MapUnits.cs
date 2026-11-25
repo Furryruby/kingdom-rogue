@@ -64,6 +64,49 @@ namespace KingdomRogue.Data
 
         public static string BiomeName(int biome) => biome >= 0 && biome < BiomeNames.Length ? BiomeNames[biome] : $"未知({biome})";
 
+        // ───────────── J6: defense unit / special unit (one each per map) ─────────────
+
+        /// <summary>
+        /// 守城单位: the unit the siege cards act on. Oak/Dead Lands/80s/Olympus = catapult, Shogun = pikeman, Norse = hermit-house ballista
+        /// (Norse has neither catapults nor pikemen). <see cref="UnitKind.None"/> for an unknown biome.
+        /// </summary>
+        public static UnitKind DefenseUnit(int biome)
+        {
+            switch (biome)
+            {
+                case OakAndBirch:
+                case Deadlands:
+                case K80s:
+                case Greece:
+                    return UnitKind.Catapult;
+                case Shogun:
+                    return UnitKind.Pikeman;
+                case Norselands:
+                    return UnitKind.Ballista;
+                default:
+                    return UnitKind.None;
+            }
+        }
+
+        /// <summary>特殊单位: Shogun = ninja, Norse = berserker, every other map has none (ghosts no longer count).</summary>
+        public static UnitKind SpecialUnit(int biome) => biome == Shogun ? UnitKind.Ninja : biome == Norselands ? UnitKind.Berserker : UnitKind.None;
+
+        public static UnitKind DefenseUnit() => DefenseUnit(Biome);
+
+        public static UnitKind SpecialUnit() => SpecialUnit(Biome);
+
+        /// <summary>True when the current map has a special unit.</summary>
+        public static bool HasSpecialUnit => SpecialUnit(Biome) != UnitKind.None;
+
+        /// <summary>
+        /// Whether the map's special unit can join a knight squad. Berserkers can (<c>Berserker.TryRecruit</c>); ninjas have no follow path
+        /// (docs/调研/v3调研_单位.md §2.2), so Shogun squads take the archer fallback instead. Flip this when ninjas get a follow driver.
+        /// </summary>
+        public static bool SquadSpecialJoins(int biome) => (SpecialUnit(biome) & UnitKind.Berserker) != UnitKind.None;
+
+        /// <summary>Units a siege card may target on <paramref name="biome"/>: the defense unit plus the special unit.</summary>
+        public static UnitKind CardUnits(int biome) => DefenseUnit(biome) | SpecialUnit(biome);
+
         /// <summary>Current biome index, or -1 when it cannot be read (menu, loading).</summary>
         public static int Biome
         {
@@ -135,8 +178,19 @@ namespace KingdomRogue.Data
 
         public static bool Has(UnitKind unit) => (Current & unit) != UnitKind.None;
 
-        /// <summary>True when the card names units and none of them exists here.</summary>
-        public static bool Blocks(UpgradeDef def) => def != null && def.RequiresUnits != UnitKind.None && !HasAny(def.RequiresUnits);
+        /// <summary>
+        /// True when the card names units and none of them is this map's defense unit or special unit (J6). The card is then kept out of the pool
+        /// (units that merely exist on the island, e.g. tower ballistas on an oak map, do not count). An unreadable map blocks nothing.
+        /// </summary>
+        public static bool Blocks(UpgradeDef def)
+        {
+            if (def == null || def.RequiresUnits == UnitKind.None)
+                return false;
+            var biome = Biome;
+            if (biome < 0)
+                return false;
+            return (CardUnits(biome) & def.RequiresUnits) == UnitKind.None;
+        }
 
         /// <summary>Logs (once per card and biome) that a card was kept out of the pool.</summary>
         public static void LogFiltered(UpgradeDef def)
@@ -157,10 +211,11 @@ namespace KingdomRogue.Data
             return unit.ToString();
         }
 
-        /// <summary>Names of the units in <paramref name="mask"/> that exist here (all of them when none does, e.g. for a greyed-out card).</summary>
+        /// <summary>Names of the units in <paramref name="mask"/> this map's siege cards target (all of them when none does, e.g. for a greyed-out card).</summary>
         public static string NamesOf(UnitKind mask)
         {
-            var avail = Current;
+            var biome = Biome;
+            var avail = biome >= 0 ? CardUnits(biome) : UnitKind.All;
             var list = Names.Where(n => (mask & n.kind) != 0 && (avail & n.kind) != 0).Select(n => UnitName(n.kind)).ToList();
             if (list.Count == 0)
                 list = Names.Where(n => (mask & n.kind) != 0).Select(n => UnitName(n.kind)).ToList();
@@ -174,14 +229,9 @@ namespace KingdomRogue.Data
                 return "";
             var maps = new List<string>();
             for (var b = 0; b < BiomeNames.Length; b++)
-                if (Table[b] != UnitKind.None && (Table[b] & mask) != UnitKind.None)
+                if ((CardUnits(b) & mask) != UnitKind.None)
                     maps.Add(BiomeNames[b]);
-            // Units found only by the runtime scan.
-            if ((mask & UnitKind.Ballista) != 0 && (Table[Norselands] & mask) == UnitKind.None)
-                maps.Add("Norse Lands(仅本岛有隐士屋弩炮时)");
-            if ((mask & UnitKind.Bomb) != 0 && (Table[Greece] & mask) == UnitKind.None)
-                maps.Add("Call of Olympus(仅本岛有炸弹时)");
-            return string.Join("、", maps);
+            return maps.Count == 0 ? "不会出现（既不是守城单位也不是特殊单位）" : string.Join("、", maps);
         }
 
         public static string Dump() => $"biome={CurrentBiomeName} units=[{string.Join(",", Names.Where(n => Has(n.kind)).Select(n => n.kind))}]";

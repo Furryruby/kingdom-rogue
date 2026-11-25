@@ -39,8 +39,8 @@ namespace KingdomRogue.Systems
 
         public static readonly BondDef[] Bonds =
         {
-            new() { School = School.Knight, Name1 = "携剑扈从", Desc1 = "每支战争小队额外携带 1 名特殊单位（Norse 地图：狂战士；其他地图：神射手弓手）",
-                    Name2 = "百战之师", Desc2 = "每队携带 2 名；特殊单位享受骑士减伤与反伤的一半" },
+            new() { School = School.Knight, Name1 = "携剑扈从", Desc1 = "每支战争小队额外携带 1 名特殊单位（Norse 地图：狂战士）；没有可随队的特殊单位的地图（含 Shogun）改为每队 +2 名弓手",
+                    Name2 = "百战之师", Desc2 = "每队携带 2 名特殊单位（无特殊单位的地图：每队 +4 名弓手）；这些额外单位享受骑士减伤与反伤的一半" },
             new() { School = School.Hunt, Name1 = "鹿群迁徙", Desc1 = "每天黎明森林里多 1 头鹿，鹿多掉 1 金（全图鹿上限 24）",
                     Name2 = "鹿王", Desc2 = "每天黎明多 3 头鹿，鹿多掉 3 金（全图鹿上限 24）" },
             new() { School = School.Archery, Name1 = "火箭 Ⅰ", Desc1 = "弓手每次射击 10% 概率射出火箭（原版火箭：命中后灼烧）",
@@ -872,56 +872,56 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("Disband_Postfix: " + ex.Message); }
         }
 
-        /// <summary>Makes sure the knight's squad has <paramref name="want"/> living specials, and that all of them follow the knight.</summary>
-        private static void TopUpSquad(Knight knight, int want, string why)
+        /// <summary>
+        /// Makes sure the knight's squad has its extra units alive and following: <paramref name="tier"/> berserkers (Norse) or
+        /// 2 x <paramref name="tier"/> archers (every map whose special unit cannot join a squad: no special unit, or the Shogun ninja).
+        /// </summary>
+        private static void TopUpSquad(Knight knight, int tier, string why)
         {
             var sq = SquadOf(knight);
             sq.Specials.RemoveAll(g => !IsAlive(g));
-            var norse = MapUnits.Biome == MapUnits.Norselands;
+            var berserker = MapUnits.SquadSpecialJoins(MapUnits.Biome);
+            var want = tier * (berserker ? 1 : 2);
             foreach (var g in sq.Specials.ToList())
-                Recruit(knight, g, norse);
+                Recruit(knight, g);
+            if (sq.BaseMaxArchers < 0)
+                sq.BaseMaxArchers = knight._maxArchers;
+            // The extra archers must not take the places vanilla archers would fill.
+            knight._maxArchers = berserker ? sq.BaseMaxArchers : sq.BaseMaxArchers + want;
             var need = want - sq.Specials.Count;
             if (need <= 0)
                 return;
-            // The special archers must not take the places vanilla archers would fill.
-            if (!norse)
-            {
-                if (sq.BaseMaxArchers < 0)
-                    sq.BaseMaxArchers = knight._maxArchers;
-                knight._maxArchers = sq.BaseMaxArchers + want;
-            }
             var x = knight.transform.position.x;
             for (var i = 0; i < need; i++)
-                UnitSpawner.SpawnAt(norse ? "Berserker" : "Archer", x, 1, ch => OnSpecialSpawned(knight, ch, norse, why));
-            RogueLog.Info($"Squad special requested ({why}): {need} x {(norse ? "Berserker" : "marksman archer")} for knight #{sq.Id} (has {sq.Specials.Count}, want {want})");
+                UnitSpawner.SpawnAt(berserker ? "Berserker" : "Archer", x, 1, ch => OnSpecialSpawned(knight, ch, berserker, want, why));
+            RogueLog.Info($"Squad extras requested ({why}): {need} x {(berserker ? "Berserker" : "archer")} for knight #{sq.Id} (has {sq.Specials.Count}, want {want}, biome {MapUnits.CurrentBiomeName})");
         }
 
-        private static void OnSpecialSpawned(Knight knight, Character ch, bool norse, string why)
+        private static void OnSpecialSpawned(Knight knight, Character ch, bool berserker, int want, string why)
         {
             if (knight == null || ch == null)
                 return;
             var go = ch.gameObject;
             var sq = SquadOf(knight);
-            if (!Recruit(knight, go, norse))
+            if (!Recruit(knight, go))
             {
-                RogueLog.Warn($"Squad special could not join the squad ({(norse ? "Berserker" : "Archer")} component missing?)");
+                RogueLog.Warn($"Squad extra could not join the squad ({(berserker ? "Berserker" : "Archer")} component missing?)");
                 return;
             }
-            EliteUnits.TagSquadSpecial(go, norse ? EliteKind.SquadBerserker : EliteKind.Marksman);
+            EliteUnits.TagSquadSpecial(go, berserker ? EliteKind.SquadBerserker : EliteKind.SquadArcher);
             sq.Specials.Add(go);
-            RogueLog.Info($"Squad special spawned: {(norse ? "Berserker" : "Marksman archer")} (squad of knight #{sq.Id})");
-            RunManager.Push($"携剑扈从：骑士小队多了一名{(norse ? "狂战士" : "神射手")}", RunManager.SchoolColor(School.Knight), 5f);
+            RogueLog.Info($"Squad extra spawned: {(berserker ? "Berserker" : "archer")} (squad of knight #{sq.Id}, {sq.Specials.Count}/{want})");
+            if (sq.Specials.Count >= want)
+                RunManager.Push(berserker ? $"携剑扈从：骑士小队多了 {want} 名狂战士" : $"携剑扈从：骑士小队多了 {want} 名弓手", RunManager.SchoolColor(School.Knight), 5f);
         }
 
-        private static bool Recruit(Knight knight, GameObject go, bool norse)
+        private static bool Recruit(Knight knight, GameObject go)
         {
             if (knight == null || go == null)
                 return false;
-            if (norse)
+            var b = go.GetComponent<Berserker>();
+            if (b != null)
             {
-                var b = go.GetComponent<Berserker>();
-                if (b == null)
-                    return false;
                 b.TryRecruit(knight);
                 var list = knight._additionalFollowers;
                 if (list != null && !list.Contains(b))
