@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -91,7 +91,7 @@ namespace KingdomRogue.Systems
             if (spawned > 0)
             {
                 RunManager.Push($"兔群繁衍：{spawned} 只兔子出现在草地上", RunManager.SchoolColor(School.Hunt));
-                RogueLog.Info($"Rabbits spawned +{spawned} (total {alive.Count + spawned})");
+                RogueLog.Info($"Rabbits spawned +{spawned} (total {alive.Count + spawned}, x={string.Join(",", AliveRabbits().Take(6).Select(c => Mathf.RoundToInt(c.transform.position.x)))})");
             }
             else if (debug)
             {

@@ -25,6 +25,22 @@ namespace KingdomRogue.Systems
             RunManager.Push(_fast ? "调试：时间 ×20" : "调试：时间恢复正常", Color.cyan);
         }
 
+        private static bool _slow;
+
+        /// <summary>Alt+Ctrl+F7: toggles a x0.25 clock (nights last 4x longer in real time, so slow-walking enemies actually reach the archers).</summary>
+        public static void ToggleSlowClock()
+        {
+            var dir = GameAccess.Director;
+            if (dir == null)
+                return;
+            _slow = !_slow;
+            _fast = false;
+            try { dir.ClockSpeedModifier = _slow ? 0.25f : 1f; }
+            catch (Exception ex) { RogueLog.Warn("ClockSpeedModifier: " + ex.Message); }
+            RogueLog.Info($"Debug: clock speed x{(_slow ? 0.25f : 1f)}");
+            RunManager.Push(_slow ? "调试：时间 ×0.25" : "调试：时间恢复正常", Color.cyan);
+        }
+
         /// <summary>Payables within 14 units of the monarch: type, x, price, whether the monarch could pay.</summary>
         public static void DumpNear()
         {

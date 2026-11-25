@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -488,6 +488,17 @@ namespace KingdomRogue.Systems
             return yes;
         }
 
+        private static int _speedLogs;
+
+        /// <summary>Diagnostics (LogDamage): the first 40 enemy speed rewrites, so the multiplier can be verified in the log.</summary>
+        private static void LogSpeed(Mover m, float from, float to)
+        {
+            if (_speedLogs >= 40 || Plugin.LogDamage == null || !Plugin.LogDamage.Value)
+                return;
+            _speedLogs++;
+            RogueLog.Info($"[difficulty] speed {m.name} {from:0.###} -> {to:0.###} (x{_speedMult:0.00})");
+        }
+
         /// <summary>Speed is the first argument (SetSpeed / SetGoalSpeed).</summary>
         private static void Speed0_Prefix(Mover __instance, ref float __0)
         {
@@ -496,7 +507,10 @@ namespace KingdomRogue.Systems
             try
             {
                 if (IsEnemyMover(__instance))
+                {
+                    LogSpeed(__instance, __0, __0 * _speedMult);
                     __0 *= _speedMult;
+                }
             }
             catch { }
         }
@@ -509,7 +523,10 @@ namespace KingdomRogue.Systems
             try
             {
                 if (IsEnemyMover(__instance))
+                {
+                    LogSpeed(__instance, __1, __1 * _speedMult);
                     __1 *= _speedMult;
+                }
             }
             catch { }
         }

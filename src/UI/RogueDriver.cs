@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Text;
 using Il2CppInterop.Runtime.Attributes;
@@ -306,8 +306,10 @@ namespace KingdomRogue.UI
                 }
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F7))
                     VoyageEffects.DebugSimulateLanding();
-                if (ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
+                if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F7))
                     RogueDebug.ToggleFastClock();
+                if (ctrl && alt && !shift && Input.GetKeyDown(KeyCode.F7))
+                    RogueDebug.ToggleSlowClock();
                 if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F7))
                     SynergyEffects.DebugAddSpare(50); // Alt+F7: +50 coins in the spare purse (needs purse level II+)
                 if (shift && !ctrl && !alt && Input.GetKeyDown(KeyCode.F9))
