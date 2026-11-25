@@ -183,6 +183,18 @@ namespace KingdomRogue.Systems
                     yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
                 f.coinYield = yield; // 拮据 is rolled per harvest in DifficultyHooks.Farm_Prefix
             }
+            foreach (var c in GameAccess.FindAll<BeggarCamp>())
+            {
+                if (c == null)
+                    continue;
+                var b = GetBase(c, () => new float[] { c.maxBeggars });
+                var target = (int)b[0] + s.BeggarsPerDawn;
+                if (c.maxBeggars != target)
+                {
+                    RogueLog.Info($"BeggarCamp {c.name} maxBeggars {c.maxBeggars} -> {target}");
+                    c.maxBeggars = target;
+                }
+            }
             foreach (var h in GameAccess.FindAll<Farmhouse>())
             {
                 if (h == null)

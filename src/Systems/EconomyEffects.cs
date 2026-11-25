@@ -97,9 +97,14 @@ namespace KingdomRogue.Systems
             if (stats.BeggarsPerDawn > 0)
             {
                 var spawned = 0;
+                // SpawnBeggar ignores the camp limit, so only fill the camp up to maxBeggars (raised by the card in StatApplier).
                 foreach (var camp in GameAccess.FindAll<BeggarCamp>())
                 {
-                    for (var i = 0; i < stats.BeggarsPerDawn; i++)
+                    if (camp == null)
+                        continue;
+                    var list = camp._beggars;
+                    var room = camp.maxBeggars - (list != null ? list.Count : 0);
+                    for (var i = 0; i < Math.Min(stats.BeggarsPerDawn, room); i++)
                     {
                         try { camp.SpawnBeggar(); spawned++; }
                         catch (Exception ex) { RogueLog.Debug("SpawnBeggar: " + ex.Message); }
