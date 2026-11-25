@@ -66,7 +66,7 @@ namespace KingdomRogue.Systems
                     return;
                 if (Marked.Add((long)coin.Pointer))
                     _marks++;
-                if (Plugin.LogDamage.Value && _marks <= 60)
+                if (Plugin.LogDamage.Value && _marks <= 400)
                     RogueLog.Info($"[coin] mark self-dropped ({why}) #{_marks}, marked now {Marked.Count}");
             }
             catch (Exception ex) { RogueLog.Debug("CoinMarks.Mark: " + ex.Message); }
@@ -124,7 +124,19 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("Prepare_Postfix: " + ex.Message); }
         }
 
-        private static void OnEnable_Prefix(DroppableCurrency __instance) => Unmark(__instance);
+        private static int _enableUnmarks;
+
+        private static void OnEnable_Prefix(DroppableCurrency __instance)
+        {
+            try
+            {
+                // Diagnostic (LogDamage): a coin that is still marked when the pool re-enables it is treated as a new coin.
+                if (Plugin.LogDamage.Value && Has(__instance) && _enableUnmarks++ < 80)
+                    RogueLog.Info($"[coin] OnEnable cleared a marked coin (#{_enableUnmarks}, marked now {Marked.Count})");
+            }
+            catch { }
+            Unmark(__instance);
+        }
 
         private static void LevelLoaded_Postfix() => Clear("level loaded");
     }
