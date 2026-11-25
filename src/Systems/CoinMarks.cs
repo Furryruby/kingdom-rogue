@@ -19,7 +19,12 @@ namespace KingdomRogue.Systems
     /// </summary>
     internal static class CoinMarks
     {
-        private static readonly HashSet<long> Marked = new();
+        // coin pointer -> unscaled expiry time. Coins are pooled and (de)activated by range culling, so a mark must NOT be dropped on OnEnable
+        // (v3 验收 C1：这样会让约一半自己丢的币重新触发加成)；改为只靠"被捡走即消耗"和过期（防止付给建筑后消失的币把陈旧标记留给复用同指针的新币）。
+        private static readonly Dictionary<long, float> Marked = new();
+        private const float DropTtl = 900f;   // 丢在地上的币：15 分钟（真实时间）
+        private const float PayTtl = 20f;     // 飞向建筑的付款币：很快就会消失
+        private static float Now => Time.realtimeSinceStartup;
         private static int _marks, _skips;
 
         public static int Count => Marked.Count;
@@ -30,8 +35,7 @@ namespace KingdomRogue.Systems
                 PatchOne(harmony, m, nameof(DropCurrency_Postfix));
             var prepare = AccessTools.Method(typeof(Wallet), nameof(Wallet.PrepareCurrencyObjectBeforeMoving));
             PatchOne(harmony, prepare, nameof(Prepare_Postfix));
-            // A pooled coin that comes back to life is a new coin.
-            PatchOne(harmony, AccessTools.Method(typeof(DroppableCurrency), nameof(DroppableCurrency.OnEnable)), nameof(OnEnable_Prefix), prefix: true);
+            // 不再在 OnEnable 清标记：远离/靠近时币会被范围剔除后重新激活（C1 验收：约一半自己丢的币因此被当成新币）。
             PatchOne(harmony, AccessTools.Method(typeof(Managers), "OnLevelLoaded"), nameof(LevelLoaded_Postfix));
         }
 
@@ -64,8 +68,14 @@ namespace KingdomRogue.Systems
             {
                 if (coin.CurrencyType != CurrencyType.Coins)
                     return;
-                if (Marked.Add((long)coin.Pointer))
+                var key = (long)coin.Pointer;
+                var ttl = why == "PrepareCurrencyObjectBeforeMoving" ? PayTtl : DropTtl;
+                if (!Marked.ContainsKey(key))
                     _marks++;
+                // DropCurrency 和付款路径都可能标同一枚币：取较长的过期时间
+                var until = Now + ttl;
+                if (!Marked.TryGetValue(key, out var old) || until > old)
+                    Marked[key] = until;
                 if (Plugin.LogDamage.Value && _marks <= 400)
                     RogueLog.Info($"[coin] mark self-dropped ({why}) #{_marks}, marked now {Marked.Count}");
             }
@@ -74,16 +84,39 @@ namespace KingdomRogue.Systems
 
         public static bool Has(DroppableCurrency coin)
         {
-            try { return coin != null && Marked.Count > 0 && Marked.Contains((long)coin.Pointer); }
+            try
+            {
+                if (coin == null || Marked.Count == 0)
+                    return false;
+                var key = (long)coin.Pointer;
+                if (!Marked.TryGetValue(key, out var until))
+                    return false;
+                if (until >= Now)
+                    return true;
+                Marked.Remove(key);   // expired
+                return false;
+            }
             catch { return false; }
         }
 
-        public static void Unmark(DroppableCurrency coin)
+        // Diagnostic: why a once-marked coin lost its mark (key = coin pointer).
+        private static readonly Dictionary<long, string> Fate = new();
+
+        public static string FateOf(DroppableCurrency coin)
+        {
+            try { return coin != null && Fate.TryGetValue((long)coin.Pointer, out var f) ? f : null; }
+            catch { return null; }
+        }
+
+        public static void Unmark(DroppableCurrency coin, string why = "unmark")
         {
             try
             {
-                if (coin != null && Marked.Count > 0)
-                    Marked.Remove((long)coin.Pointer);
+                if (coin != null && Marked.Count > 0 && Marked.Remove((long)coin.Pointer) && Plugin.LogDamage.Value)
+                {
+                    if (Fate.Count > 300) Fate.Clear();
+                    Fate[(long)coin.Pointer] = why;
+                }
             }
             catch { }
         }
@@ -122,20 +155,6 @@ namespace KingdomRogue.Systems
                 Mark(__result, "PrepareCurrencyObjectBeforeMoving");
             }
             catch (Exception ex) { RogueLog.Debug("Prepare_Postfix: " + ex.Message); }
-        }
-
-        private static int _enableUnmarks;
-
-        private static void OnEnable_Prefix(DroppableCurrency __instance)
-        {
-            try
-            {
-                // Diagnostic (LogDamage): a coin that is still marked when the pool re-enables it is treated as a new coin.
-                if (Plugin.LogDamage.Value && Has(__instance) && _enableUnmarks++ < 80)
-                    RogueLog.Info($"[coin] OnEnable cleared a marked coin (#{_enableUnmarks}, marked now {Marked.Count})");
-            }
-            catch { }
-            Unmark(__instance);
         }
 
         private static void LevelLoaded_Postfix() => Clear("level loaded");

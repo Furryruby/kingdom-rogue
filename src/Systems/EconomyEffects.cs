@@ -33,7 +33,7 @@ namespace KingdomRogue.Systems
             try
             {
                 if (__state && __result)
-                    CoinMarks.Unmark(__0);   // consumed: the mark never outlives the coin
+                    CoinMarks.Unmark(__0, "consumed");   // consumed: the mark never outlives the coin
                 if (!__result || !RunManager.HasRun)
                     return;
                 var chance = RunManager.Stats.CoinBonusChance + RunManager.Stats.GoldTouchChance;
@@ -49,7 +49,7 @@ namespace KingdomRogue.Systems
                 }
                 var bonus = (int)chance + (UnityEngine.Random.value < chance - (int)chance ? 1 : 0);
                 if (Plugin.LogDamage.Value)
-                    RogueLog.Info($"[coin] pickup chance={chance:P0} bonus={bonus}");
+                    RogueLog.Info($"[coin] pickup chance={chance:P0} bonus={bonus}" + (CoinMarks.FateOf(__0) is { } fate ? $" (was marked, lost: {fate})" : ""));
                 if (bonus > 0)
                     __instance.AddCurrency(CurrencyType.Coins, bonus);
             }
