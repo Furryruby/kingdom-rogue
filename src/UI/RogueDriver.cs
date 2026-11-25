@@ -218,7 +218,8 @@ namespace KingdomRogue.UI
             if (GamepadInput.Active)
                 HandlePadMain();
 
-            if (GameAccess.IsPlaying && !RunManager.ContractOpen && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
+            // J3: the backpack stays locked until every pending draft / contract is chosen (the game is paused meanwhile).
+            if (GameAccess.IsPlaying && !RunManager.DraftPending && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
                 && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift) && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
             {
                 if (Input.GetKeyDown(RogueKeys.BackpackCycle))
@@ -227,15 +228,12 @@ namespace KingdomRogue.UI
                     StructureManager.TryPlaceFromBackpack();
             }
 
-            // A contract is mandatory: it cannot be collapsed (F7), declined (X) or rerolled (R).
+            // J3: every offer (draft, heirloom, contract) is mandatory: it cannot be collapsed (F7 no longer does anything), skipped or saved for later.
+            // A contract also cannot be rerolled (R).
             var contractOpen = RunManager.ContractOpen;
-            if (contractOpen)
-                _draftCollapsed = false;
-            else if (Input.GetKeyDown(KeyCode.F7) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
-                     && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
-                _draftCollapsed = !_draftCollapsed;
+            _draftCollapsed = false;
 
-            if (RunManager.OfferOpen && !_draftCollapsed)
+            if (RunManager.OfferOpen)
             {
                 for (var i = 0; i < RunManager.Run.CurrentOffer.Count && i < RunManager.MaxOfferSize; i++)
                 {
@@ -246,7 +244,7 @@ namespace KingdomRogue.UI
                         return;
                     }
                 }
-                if (!contractOpen && Input.GetKeyDown(KeyCode.R))
+                if (!contractOpen && !RunManager.HeirloomOpen && Input.GetKeyDown(KeyCode.R))
                     RunManager.Reroll();
             }
 
@@ -333,9 +331,10 @@ namespace KingdomRogue.UI
         private void HandlePadMain()
         {
             var contract = RunManager.ContractOpen;
-            if (contract || GamepadInput.WantExpand)
-                _draftCollapsed = false;
-            var offerShown = RunManager.OfferOpen && !_draftCollapsed;
+            _draftCollapsed = false;   // J3: offers are mandatory, never collapsed
+            var offerShown = RunManager.OfferOpen;
+            // J3: a freshly shown offer ignores confirm/reroll for 0.6 s (the player may still be pressing A / ↓ to pay a vendor).
+            var offerLocked = offerShown && RunManager.OfferLocked;
             var n = offerShown ? Math.Min(RunManager.Run.CurrentOffer.Count, RunManager.MaxOfferSize) : 0;
             GamepadInput.UiOfferShown = offerShown;
             GamepadInput.UiDetails = _showDetails;
@@ -371,7 +370,7 @@ namespace KingdomRogue.UI
                     GamepadInput.CardFocus = Math.Max(0, GamepadInput.CardFocus - 1);
                 if (GamepadInput.Right)
                     GamepadInput.CardFocus = Math.Min(n - 1, GamepadInput.CardFocus + 1);
-                if (GamepadInput.Confirm)
+                if (GamepadInput.Confirm && !offerLocked)
                 {
                     var index = GamepadInput.CardFocus;
                     GamepadInput.ResetFocus();
@@ -380,21 +379,17 @@ namespace KingdomRogue.UI
                     StatApplier.ForceNextTick();
                     return;
                 }
-                if (GamepadInput.Reroll && !contract)
+                if (GamepadInput.Reroll && !contract && !RunManager.HeirloomOpen && !offerLocked)
                 {
                     RunManager.Reroll();
                     GamepadInput.ResetFocus();
                 }
-                if (GamepadInput.Back && !contract)
-                {
-                    // B = F7 (collapse the draft) and leave mod mode; View re-opens a collapsed draft.
-                    _draftCollapsed = true;
-                    GamepadInput.ExitManual();
-                    return;
-                }
+                // J3: B (collapse the draft) no longer works: an offer must be chosen.
+                return;
             }
 
-            if (!contract && StructureManager.BackpackTotal > 0)
+            // J3: backpack is locked while any draft / contract is pending.
+            if (!RunManager.DraftPending && StructureManager.BackpackTotal > 0)
             {
                 if (GamepadInput.Up || GamepadInput.Prev || (n == 0 && GamepadInput.Left))
                     StructureManager.CycleBackpack(-1);
@@ -661,11 +656,12 @@ namespace KingdomRogue.UI
                     return;
                 }
                 // The details panel never covers a mandatory contract.
-                if (_showDetails && RunManager.ContractOpen)
+                // J3: every offer is mandatory; the details panel (Y / F6) never covers it.
+                if (_showDetails && RunManager.OfferOpen)
                     DrawDetails();
-                if (RunManager.OfferOpen && (!_draftCollapsed || RunManager.ContractOpen))
+                if (RunManager.OfferOpen)
                     DrawDraft();
-                if (_showDetails && !RunManager.ContractOpen)
+                if (_showDetails && !RunManager.OfferOpen)
                     DrawDetails();
             }
             catch (Exception ex)
@@ -728,8 +724,6 @@ namespace KingdomRogue.UI
                 var waiting = run.PendingDrafts + (RunManager.OfferOpen && !run.OfferIsContract ? 1 : 0);
                 if (waiting > 0)
                     sb.Append($"  <color=#FF9E40>待选 {waiting}</color>");
-                if (_draftCollapsed)
-                    sb.Append("（F7 展开）");
             }
             var contracts = run.PendingContracts + (RunManager.ContractOpen ? 1 : 0);
             if (contracts > 0)
@@ -823,7 +817,8 @@ namespace KingdomRogue.UI
                     rerollText = $"R 重抽 ×{run.RerollCharges} · {RunManager.RerollCost} 金";
                 else
                     rerollText = $"<color=#9E9E9E>R 重抽 ×{run.RerollCharges} · {RunManager.RerollCost} 金（{(run.RerollCharges <= 0 ? "没有次数" : "金币不足")}）</color>";
-                title = $"选择一项强化：按 1-{n}　｜　{rerollText}　｜　F7 稍后再选";
+                var left = run.PendingDrafts + run.PendingHeirloom + run.PendingContracts;
+                title = $"选择一项强化（游戏已暂停{(left > 0 ? $"，之后还有 {left} 次选择" : "")}）：按 1-{n}　｜　{rerollText}";
             }
             GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)), title, _title);
 
@@ -838,10 +833,10 @@ namespace KingdomRogue.UI
 
             GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
                 run.OfferIsContract
-                    ? "<color=#9E9E9E>契约必须签订一份：不能拒绝、收起或重抽。选择后游戏自动恢复。</color>"
+                    ? "<color=#9E9E9E>契约必须签订一份：不能拒绝、收起或重抽。全部选完后游戏自动恢复。</color>"
                     : run.OfferIsHeirloom
-                        ? "<color=#9E9E9E>来自传承「传家宝」的额外选择，选完后才进入第一次正常抽卡。抽卡不会暂停游戏。</color>"
-                        : "<color=#9E9E9E>也可以用鼠标点击卡片。抽卡不会暂停游戏，夜里可以先收起。</color>", _small);
+                        ? "<color=#9E9E9E>来自传承「传家宝」的额外选择，选完后才进入第一次正常抽卡。必须选择，游戏已暂停。</color>"
+                        : "<color=#9E9E9E>抽卡必须选择：不能收起或跳过，全部选完后游戏自动恢复。可以点击卡片，Esc 打开暂停菜单，F6 / Y 看详情。背包建筑选完后再放。</color>", _small);
         }
 
         [HideFromIl2Cpp]

@@ -210,7 +210,8 @@ namespace KingdomRogue.UI
             }
 
             // ── mode switching ──
-            var auto = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.ContractOpen;
+            // J3: a pending draft / heirloom / contract also switches the pad into mod mode (the game is paused, the choice is mandatory).
+            var auto = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.ContractOpen || RunManager.DraftPending;
             if (auto && !_prevAuto)
                 _manual = false;   // a paused panel takes over; afterwards play continues normally
             _prevAuto = auto;
@@ -377,7 +378,15 @@ namespace KingdomRogue.UI
             if (UiDetails)
                 return $"↑↓ 滚动　{K(PadBtn.LB)}{K(PadBtn.RB)} 切换「本局强化 / 流派羁绊」页　{K(PadBtn.North)} 关闭详情　{K(PadBtn.East)} 退出手柄模式";
             if (UiOfferShown)
-                return $"←→ 选卡　{a} 选择　{K(PadBtn.West)} 重抽　{K(PadBtn.North)} 详情　↑↓ 切背包　{K(PadBtn.RT)} 放下背包建筑　{K(PadBtn.East)} 收起抽卡并退出";
+            {
+                var run = RunManager.Run;
+                var reroll = run != null && !RunManager.Stats.NoRerolls && !run.OfferIsHeirloom
+                    ? (RunManager.CanReroll
+                        ? $"　{K(PadBtn.West)} 重抽 ×{run.RerollCharges}（{RunManager.RerollCost} 金）"
+                        : $"　<color=#757575>[{PadDevice.Label(PadBtn.West)}] 重抽 ×{run.RerollCharges}（{RunManager.RerollCost} 金）</color>")
+                    : "";
+                return $"←→ 选卡　{a} 选择{reroll}　{K(PadBtn.North)} 详情　（抽卡必须选择，选完后游戏自动恢复）";
+            }
             var result = RunManager.LastResult != null ? $"　{K(PadBtn.West)} 关闭结算" : "";
             return $"↑↓ ←→ 切换背包　{a} / {K(PadBtn.RT)} 放下建筑　{K(PadBtn.North)} 详情{result}　{K(PadBtn.East)} / {K(ModeButton)} 退出手柄模式";
         }

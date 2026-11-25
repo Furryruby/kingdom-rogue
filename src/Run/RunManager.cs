@@ -49,8 +49,21 @@ namespace KingdomRogue.Run
         /// <summary>The crown-level selection panel (难度管理器) is on screen: after the legacy shop, before the first draft; the game is paused.</summary>
         public static bool CrownPanelOpen => DifficultyManager.CrownPanelOpen;
 
-        /// <summary>Anything that must freeze the game: a mandatory contract, the legacy shop or the crown panel.</summary>
-        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen;
+        /// <summary>
+        /// J3: a draft / heirloom / contract choice is open or queued (the next one opens next frame). Such a choice is mandatory:
+        /// the game is paused, the pad is switched into mod mode, F7 / B cannot collapse the panel and the backpack is locked until all are picked.
+        /// Counting the queued ones keeps the pause (and the pad mode) from flickering between two consecutive choices.
+        /// </summary>
+        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || Run.PendingContracts > 0);
+
+        /// <summary>Seconds (realtime) when the current offer appeared; pad confirm is ignored for <see cref="OfferLockSeconds"/> after it (anti mis-press).</summary>
+        public static float OfferOpenedAt { get; private set; } = -100f;
+        public const float OfferLockSeconds = 0.6f;
+        public static bool OfferLocked => Time.realtimeSinceStartup < OfferOpenedAt + OfferLockSeconds;
+        private static bool _offerWasOpen;
+
+        /// <summary>Anything that must freeze the game: a pending draft or contract, the legacy shop or the crown panel.</summary>
+        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen || DraftPending;
 
         /// <summary>Cards offered per contract: 3, +1 with 恶魔行家.</summary>
         public static int ContractChoiceCount => Math.Min(MaxOfferSize, 3 + LegacyShop.ContractExtraChoices);
@@ -109,6 +122,12 @@ namespace KingdomRogue.Run
 
             if (Run.CrownOpen && !Run.LegacyOpen)
                 DifficultyManager.PrepareCrownPanel(Run);
+
+            // J3: remember when a new offer showed up (empty -> open) for the 0.6 s mis-press lock; a reroll does not restart it.
+            var offerOpenNow = Run.CurrentOffer.Count > 0;
+            if (offerOpenNow && !_offerWasOpen)
+                OfferOpenedAt = Time.realtimeSinceStartup;
+            _offerWasOpen = offerOpenNow;
 
             // No draft or contract is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
             if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen)
