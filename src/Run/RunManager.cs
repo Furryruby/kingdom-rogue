@@ -49,8 +49,21 @@ namespace KingdomRogue.Run
         /// <summary>The crown-level selection panel (难度管理器) is on screen: after the legacy shop, before the first draft; the game is paused.</summary>
         public static bool CrownPanelOpen => DifficultyManager.CrownPanelOpen;
 
-        /// <summary>Anything that must freeze the game: a mandatory contract, the legacy shop or the crown panel.</summary>
-        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen;
+        /// <summary>
+        /// J3: a draft / heirloom / contract choice is open or queued (the next one opens next frame). Such a choice is mandatory:
+        /// the game is paused, the pad is switched into mod mode, F7 / B cannot collapse the panel and the backpack is locked until all are picked.
+        /// Counting the queued ones keeps the pause (and the pad mode) from flickering between two consecutive choices.
+        /// </summary>
+        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || Run.PendingContracts > 0);
+
+        /// <summary>Seconds (realtime) when the current offer appeared; pad confirm is ignored for <see cref="OfferLockSeconds"/> after it (anti mis-press).</summary>
+        public static float OfferOpenedAt { get; private set; } = -100f;
+        public const float OfferLockSeconds = 0.6f;
+        public static bool OfferLocked => Time.realtimeSinceStartup < OfferOpenedAt + OfferLockSeconds;
+        private static bool _offerWasOpen;
+
+        /// <summary>Anything that must freeze the game: a pending draft or contract, the legacy shop or the crown panel.</summary>
+        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen || DraftPending;
 
         /// <summary>Cards offered per contract: 3, +1 with 恶魔行家.</summary>
         public static int ContractChoiceCount => Math.Min(MaxOfferSize, 3 + LegacyShop.ContractExtraChoices);
@@ -110,6 +123,12 @@ namespace KingdomRogue.Run
             if (Run.CrownOpen && !Run.LegacyOpen)
                 DifficultyManager.PrepareCrownPanel(Run);
 
+            // J3: remember when a new offer showed up (empty -> open) for the 0.6 s mis-press lock; a reroll does not restart it.
+            var offerOpenNow = Run.CurrentOffer.Count > 0;
+            if (offerOpenNow && !_offerWasOpen)
+                OfferOpenedAt = Time.realtimeSinceStartup;
+            _offerWasOpen = offerOpenNow;
+
             // No draft or contract is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
             if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen)
             {
@@ -157,8 +176,10 @@ namespace KingdomRogue.Run
             {
                 Run.RewardedDawns.Add("start");
                 Run.PendingDrafts += Math.Max(1, Plugin.StartingDrafts.Value);
-                // Base free reroll only; the old "bonus rerolls by total legacy points" rule is gone (now the 命运丝线 shop item).
-                Run.FreeRerolls += 1;
+                // J4: the first island counts as a new island (3 reroll charges); 命运丝线 adds its levels when the legacy shop is confirmed.
+                Run.RerollCharges += BaseRerollsPerIsland;
+                Run.PaidRerolls = 0;
+                Run.RerollMigrated = true;
                 Run.LastLand = GameAccess.CurrentLand;
                 // The legacy shop opens (game paused) before the first draft; start effects are handed out when it is confirmed.
                 Run.LegacyOpen = true;
@@ -184,6 +205,15 @@ namespace KingdomRogue.Run
                 // Run saved before the difficulty manager existed (or a debug-created one): crown level 0, nothing to choose.
                 Run.CrownLocked = true;
                 Run.CrownApplied = true;
+            }
+
+            if (!Run.RerollMigrated)
+            {
+                // Old save (v2): the free rerolls become reroll charges.
+                Run.RerollCharges += Math.Max(0, Run.FreeRerolls);
+                RogueLog.Info($"Reroll migration: FreeRerolls {Run.FreeRerolls} -> RerollCharges {Run.RerollCharges}");
+                Run.FreeRerolls = 0;
+                Run.RerollMigrated = true;
             }
 
             Run.VisitedLands ??= new HashSet<int>();
@@ -256,6 +286,7 @@ namespace KingdomRogue.Run
             var newLand = Run.VisitedLands.Add(land);
             RogueLog.Info($"Land changed {Run.LastLand} -> {land} (new={newLand}, visited=[{string.Join(",", Run.VisitedLands)}])");
             Run.LastLand = land;
+            Systems.CoinMarks.Clear("land changed");
             MapUnits.InvalidateCache();
             RogueLog.Info("Map units: " + MapUnits.Dump());
             if (!first)
@@ -264,6 +295,7 @@ namespace KingdomRogue.Run
                 {
                     Run.PendingDrafts += 1;
                     Push("登陆新岛屿：获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f));
+                    GrantIslandRerolls();
                     try { DifficultyManager.OnNewIsland(); }
                     catch (Exception ex) { RogueLog.Error("DifficultyManager.OnNewIsland: " + ex); }
                 }
@@ -348,7 +380,13 @@ namespace KingdomRogue.Run
             RogueLog.Info($"Dawn {Run.DawnCount}");
             var every = Math.Max(1, Plugin.DraftEveryNDawns.Value);
             if (Run.DawnCount % every == 0)
-                Run.PendingDrafts += Math.Max(1, Stats.DraftsPerDawn);
+            {
+                // J7: the periodic draft (every 4th dawn); 狂潮之约 doubles exactly this one.
+                var periodic = Math.Max(1, Stats.DraftsPerDawn);
+                Run.PendingDrafts += periodic;
+                Push($"第 {Run.DawnCount} 个黎明：定期抽卡 +{periodic}", new Color(1f, 0.85f, 0.4f));
+                RogueLog.Info($"Periodic draft +{periodic} at dawn {Run.DawnCount} (every {every})");
+            }
             if (DifficultyManager.ContractDue(Run.DawnCount))
             {
                 Run.PendingContracts++;
@@ -360,16 +398,14 @@ namespace KingdomRogue.Run
             if (survivedRedMoon)
             {
                 Run.RedMoonsSurvived++;
-                Run.PendingDrafts++;
-                Push($"熬过了血月！获得 1 次额外抽卡（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
+                // J7: surviving a red moon no longer gives a base draft (the 血之馈赠 bond still adds one, see SynergyEffects.OnRedMoonSurvived).
+                Push($"熬过了血月！（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
                 RogueLog.Info($"Red moon survived: total {Run.RedMoonsSurvived}");
                 try { Systems.SynergyEffects.OnRedMoonSurvived(Run, Stats); }
                 catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonSurvived: " + ex); }
             }
             if (Run.GreedNightsLeft > 0)
                 Run.GreedNightsLeft--;
-
-            Run.FreeRerolls += Stats.FreeRerollsPerDawn;
 
             try { KingdomEffects.OnDawn(Run, Stats, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("KingdomEffects.OnDawn: " + ex); }
@@ -582,7 +618,7 @@ namespace KingdomRogue.Run
             RogueLog.Info("[legacy] owned: " + (meta.LegacyUpgrades.Count == 0 ? "(none)" : string.Join(" ", LegacyShop.Items.Where(i => LegacyShop.Level(i.Id) > 0).Select(i => $"{i.Id}={LegacyShop.Level(i.Id)}/{i.MaxLevel}"))));
             if (Run != null)
                 RogueLog.Info($"[legacy] run: open={Run.LegacyOpen} applied={Run.LegacyApplied} pendingHeirloom={Run.PendingHeirloom} pityMisses={Run.PityMisses} " +
-                              $"preferredSchool='{Run.PreferredSchool}' kingCap={CardRules.KingCap} contractChoices={ContractChoiceCount} freeRerolls={Run.FreeRerolls} veterans={string.Join(",", Run.Veterans.Select(kv => kv.Key + "=" + kv.Value))}");
+                              $"preferredSchool='{Run.PreferredSchool}' kingCap={CardRules.KingCap} contractChoices={ContractChoiceCount} rerollCharges={Run.RerollCharges} rerollsThisIsland={Run.PaidRerolls} veterans={string.Join(",", Run.Veterans.Select(kv => kv.Key + "=" + kv.Value))}");
             if (LastResult != null)
                 RogueLog.Info("[legacy] last result: " + LastResult.Describe());
         }
@@ -698,7 +734,6 @@ namespace KingdomRogue.Run
             Run.CurrentOffer = BuildOffer();
             Run.OfferIsContract = false;
             Run.OfferIsHeirloom = false;
-            Run.PaidRerolls = 0;
         }
 
         /// <summary>传家宝: 3 random basic cards (different schools where possible), pick 1; no reroll.</summary>
@@ -842,12 +877,14 @@ namespace KingdomRogue.Run
             RogueLog.Info($"Atonement: cured {cured ?? "none"} lost [{string.Join(",", victims.Select(v => v.Id))}]");
         }
 
-        public static void OnPortalDestroyed()
+        /// <summary>J7: an end-of-map cliff portal / cave was destroyed (see Systems/DraftTriggers): +1 draft. Ordinary portals give nothing.</summary>
+        public static void OnSpecialPortalDestroyed(string what)
         {
             if (!HasRun)
                 return;
             Run.PendingDrafts++;
-            Push("摧毁了传送门！获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f), 6f);
+            Push($"{what}！获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f), 6f);
+            RogueLog.Info($"[draft] +1 ({what})");
             MarkDirty();
         }
 
@@ -866,7 +903,32 @@ namespace KingdomRogue.Run
             return candidates[candidates.Count - 1];
         }
 
-        public static int RerollCost => Run.FreeRerolls > 0 ? 0 : 2 + Run.PaidRerolls * 2 + DifficultyManager.RerollSurcharge;
+        public const int BaseRerollsPerIsland = 3;
+
+        /// <summary>J4: a new island (not the first one, that is handled at the start of the run) gives 3 reroll charges + bonds/legacy; the island's reroll count resets.</summary>
+        private static void GrantIslandRerolls()
+        {
+            var n = BaseRerollsPerIsland + Stats.RerollsPerIsland;
+            Run.RerollCharges += n;
+            Run.PaidRerolls = 0;
+            Push($"新岛屿：重抽次数 +{n}（现有 {Run.RerollCharges}）", new Color(0.5f, 0.9f, 1f));
+            RogueLog.Info($"Island rerolls +{n} -> charges {Run.RerollCharges}");
+        }
+
+        /// <summary>Coins one reroll costs now: 2 + 2 per reroll already used on this island, +1 with the 昂贵命运 penalty.</summary>
+        public static int RerollCost => 2 + Run.PaidRerolls * 2 + DifficultyManager.RerollSurcharge;
+
+        /// <summary>A reroll needs a charge AND the coins; the offer panel greys the reroll hint out otherwise.</summary>
+        public static bool CanReroll
+        {
+            get
+            {
+                if (!HasRun || Stats.NoRerolls || Run.RerollCharges <= 0)
+                    return false;
+                var player = GameAccess.MainPlayer();
+                return player?.wallet != null && player.wallet.Coins >= RerollCost;
+            }
+        }
 
         public static void Reroll()
         {
@@ -877,22 +939,21 @@ namespace KingdomRogue.Run
                 Push("噤声之约：你已经不能重抽", Color.red);
                 return;
             }
-            if (Run.FreeRerolls > 0)
+            if (Run.RerollCharges <= 0)
             {
-                Run.FreeRerolls--;
+                Push("没有重抽次数了（登上新岛可获得）", Color.red);
+                return;
             }
-            else
+            var player = GameAccess.MainPlayer();
+            var cost = RerollCost;
+            if (player == null || player.wallet == null || player.wallet.Coins < cost)
             {
-                var player = GameAccess.MainPlayer();
-                var cost = RerollCost;
-                if (player == null || player.wallet == null || player.wallet.Coins < cost)
-                {
-                    Push($"金币不足，重抽需要 {cost} 枚", Color.red);
-                    return;
-                }
-                player.wallet.RemoveCurrency(CurrencyType.Coins, cost);
-                Run.PaidRerolls++;
+                Push($"金币不足，重抽需要 {cost} 枚", Color.red);
+                return;
             }
+            player.wallet.RemoveCurrency(CurrencyType.Coins, cost);
+            Run.RerollCharges--;
+            Run.PaidRerolls++;
             GenerateOffer();
             MarkDirty();
         }
@@ -950,6 +1011,7 @@ namespace KingdomRogue.Run
                 Systems.SynergyEffects.Apply(Run, stats);
             if (Run != null)
                 Systems.VoyageEffects.ApplyVeterans(Run, stats);
+            stats.RerollsPerIsland += LegacyShop.Level(LegacyShop.Reroll);
             stats.InterestCap = Mathf.RoundToInt(stats.InterestCap * stats.InterestCapMult);
             if (stats.SniperSquad && stats.MarksmanEvery == 0)
                 stats.MarksmanEvery = 4;

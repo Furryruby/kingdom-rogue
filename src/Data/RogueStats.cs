@@ -16,14 +16,16 @@ namespace KingdomRogue.Data
         public int GemEveryNDawns;
         public int BeggarsPerDawn;
         public int ExtraDraftChoices;
-        public int FreeRerollsPerDawn;
+        /// <summary>Extra reroll charges granted on every new island (crown bond, 命运丝线, 命运骰子); the base 3 is RunManager.BaseRerollsPerIsland.</summary>
+        public int RerollsPerIsland;
 
         // Hunt
         public float WildlifeDamageMult = 1f;
         // Rabbits (small critters): common hunt cards act on these.
         public int RabbitsPerDawn;
         public bool RabbitDoubling;
-        public int RabbitCoinBonus;
+        /// <summary>Chance that a rabbit drops one extra coin; each full 1.0 is a guaranteed extra coin, the remainder is the chance for one more.</summary>
+        public float RabbitExtraCoinChance;
         public float RabbitCoinMult = 1f;
         public bool RabbitSnare;
         // Deer: only fusion/king cards add coins; the dawn count and +coins also come from the hunt bond (H3, see SynergyEffects).
@@ -193,6 +195,7 @@ namespace KingdomRogue.Data
         public float DawnPurseLossPct;
         public bool LoneKing;
         public bool NoRerolls;
+        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4): 1, or 2 with 狂潮之约.</summary>
         public int DraftsPerDawn = 1;
     }
 }

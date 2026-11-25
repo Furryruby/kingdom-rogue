@@ -156,7 +156,7 @@ namespace KingdomRogue.Data
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",
                 "在城堡附近的空位自动建造铸币所：每天黎明产出 2 枚金币");
             AddCard("eco_hermes", School.Treasury, Tier.Basic, Rarity.Rare, 1, "赫尔墨斯钱袋",
-                _ => "钱袋等级 +1（不计经济点数）：Ⅰ 级换成赫尔墨斯钱袋，Ⅱ 级起增加备用钱袋，多出的金币不再从袋口掉出（钱袋达到 Ⅳ 级后不再出现）");
+                _ => Systems.SynergyEffects.HermesDesc());
             AddCard("eco_compound", School.Treasury, Tier.Advanced, Rarity.Epic, 1, "复利契据",
                 _ => "利息比例 +5%，利息上限 ×3（需要已拥有皇家银行；皇家银行被夺走后失效）",
                 (s, _) => { s.InterestPct += 0.05f; s.InterestCapMult *= 3f; }, requires: "eco_interest");
@@ -209,8 +209,8 @@ namespace KingdomRogue.Data
             {
                 Id = "hunt_fur", School = School.Hunt, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 3,
                 Name = "皮毛商人",
-                Desc = n => $"兔子被猎杀时多掉落 {n} 枚金币",
-                Apply = (s, n) => s.RabbitCoinBonus += n,
+                Desc = n => $"兔子被猎杀时 {33 * n}% 概率多掉 1 枚金币",
+                Apply = (s, n) => s.RabbitExtraCoinChance += 0.33f * n,
             });
             Add(new UpgradeDef
             {
@@ -400,8 +400,8 @@ namespace KingdomRogue.Data
             {
                 Id = "eco_dice", School = School.Crown, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 2,
                 Name = "命运骰子",
-                Desc = n => $"每天黎明获得 {n} 次免费重抽",
-                Apply = (s, n) => s.FreeRerollsPerDawn += n,
+                Desc = n => $"每登上一个新岛，重抽次数 +{n}",
+                Apply = (s, n) => s.RerollsPerIsland += n,
             });
             Add(new UpgradeDef
             {
@@ -560,8 +560,8 @@ namespace KingdomRogue.Data
                 s => s.MintBonusCoins += 2,
                 () => StructureManager.PlaceMintNearCastle());
             AddFusion("fus_furtrade", School.Treasury, School.Hunt, "皮货贸易",
-                "兔子和鹿都多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
-                s => { s.RabbitCoinBonus += 1; s.DeerCoinBonus += 1; s.GemShardChance += 0.2f; });
+                "兔子被猎杀时 33% 概率多掉 1 枚金币（可与皮毛商人相加）、鹿多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
+                s => { s.RabbitExtraCoinChance += 0.33f; s.DeerCoinBonus += 1; s.GemShardChance += 0.2f; });
             AddFusion("fus_huntereye", School.Hunt, School.Archery, "猎手之眼",
                 "弓手对野生动物伤害 ×3，弓箭对所有敌人伤害 +20%",
                 s => { s.WildlifeDamageMult *= 3f; s.ArrowDamageMult *= 1.2f; });
@@ -690,7 +690,7 @@ namespace KingdomRogue.Data
                 () => $"随机失去 {BetrayCost} 张已有的普通卡",
                 _ => { }, () => Run.RunManager.BetrayalPact(BetrayCost));
             AddContract("pact_tide", "狂潮之约",
-                () => "每个黎明抽卡 2 次",
+                () => "每 4 天一次的定期抽卡变成 2 次",
                 () => $"敌人对我方的伤害 +{40f * Cost:0.#}%",
                 s => { s.DraftsPerDawn = 2; s.ContractIncomingMult *= 1f + 0.4f * Cost; });
             // 赎罪之约（王冠 10 级起可能代替一个选项）：不在 ContractIds 里，签订后自己消失，可以反复签。

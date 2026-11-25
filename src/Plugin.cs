@@ -90,6 +90,7 @@ namespace KingdomRogue
             TryPatch("Hunt", () => HuntEffects.Patch(_harmony));
             TryPatch("Synergy", () => SynergyEffects.Patch(_harmony));
             TryPatch("Difficulty", () => DifficultyHooks.Patch(_harmony));
+            TryPatch("DraftTriggers", () => DraftTriggers.Patch(_harmony));
             _patched = true;
         }
 
@@ -109,7 +110,16 @@ namespace KingdomRogue
             RogueLog.Init(Log);
             ModEnabled = Config.Bind("General", "ModEnabled", true, "mod 总开关：false 时 mod 完全不生效。可在游戏开始菜单左上角点击切换，或按 F4。");
             StartingDrafts = Config.Bind("Run", "StartingDrafts", 1, "新一局开始时获得的抽卡次数");
-            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 1, "每隔几个黎明获得一次抽卡");
+            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 4, "每隔几个黎明获得一次定期抽卡（v3 起默认 4；狂潮之约把这一次变成 2 次）");
+            // v3: the old default was 1. A cfg written by an older version still says 1: move it to the new default once.
+            var cfgRev = Config.Bind("Run", "ConfigRevision", 0, "内部标记，请勿修改（用于一次性迁移旧配置的默认值）");
+            if (cfgRev.Value < 3)
+            {
+                if (DraftEveryNDawns.Value == 1)
+                    DraftEveryNDawns.Value = 4;
+                cfgRev.Value = 3;
+                Config.Save();
+            }
             StructureScale = Config.Bind("Visual", "StructureScale", 1f, "特殊建筑的显示缩放");
             StructureZ = Config.Bind("Visual", "StructureDepth", 0.5f, "特殊建筑相对君主的 Z 深度（越大越靠后）");
             StructureYOffset = Config.Bind("Visual", "StructureYOffset", 0f, "特殊建筑的高度偏移（浮空调负，陷地调正）");

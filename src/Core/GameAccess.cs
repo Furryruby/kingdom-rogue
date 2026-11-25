@@ -163,7 +163,8 @@ namespace KingdomRogue.Core
         }
 
         /// <summary>Spawns a physical coin in the world; falls back to the nearest wallet.</summary>
-        public static void DropCoin(Vector3 position, int amount = 1)
+        /// <param name="selfDropped">The coins come out of a monarch's purse (J10): the pickup bonus is not rolled when they are collected again.</param>
+        public static void DropCoin(Vector3 position, int amount = 1, bool selfDropped = false)
         {
             var parent = GameLayer();
             for (var i = 0; i < amount; i++)
@@ -172,7 +173,11 @@ namespace KingdomRogue.Core
                 {
                     var coin = CurrencyManagerExt.SpawnCurrency(CurrencyType.Coins, position + new Vector3(UnityEngine.Random.Range(-0.3f, 0.3f), 1.2f, 0f), Quaternion.identity, parent);
                     if (coin != null)
+                    {
+                        if (selfDropped)
+                            Systems.CoinMarks.Mark(coin, "GameAccess.DropCoin");
                         continue;
+                    }
                 }
                 catch (Exception ex)
                 {

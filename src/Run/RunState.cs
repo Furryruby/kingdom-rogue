@@ -25,8 +25,14 @@ namespace KingdomRogue.Run
         public List<string> PickOrder { get; set; } = new();
         public int PendingDrafts { get; set; }
         public List<string> CurrentOffer { get; set; } = new();
+        /// <summary>Obsolete (v2 free rerolls). Only read from old saves and moved into <see cref="RerollCharges"/> once (<see cref="RerollMigrated"/>).</summary>
         public int FreeRerolls { get; set; }
+        /// <summary>Rerolls spent on the current island (drives the price: 2 + 2 per reroll); reset on every new island.</summary>
         public int PaidRerolls { get; set; }
+        /// <summary>J4: reroll charges left. +3 per new island (+bond/legacy extras), carried over; a reroll also costs coins.</summary>
+        public int RerollCharges { get; set; }
+        /// <summary>FreeRerolls of an old save were already moved into RerollCharges.</summary>
+        public bool RerollMigrated { get; set; }
         public HashSet<string> RewardedDawns { get; set; } = new();
         public int DawnCount { get; set; }
         public int LastIslandDay { get; set; } = -1;
