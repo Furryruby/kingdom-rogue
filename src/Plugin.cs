@@ -37,10 +37,10 @@ namespace KingdomRogue
         internal static ConfigEntry<int> PurseCapHermes;
         internal static ConfigFile Cfg;
 
-        // ───────────── [Difficulty] 难度管理器（docs/难度管理器.md §3 调参入口）─────────────
+        // ───────────── [Difficulty] 难度管理器（docs/难度管理器.md §0 调参入口；15 级表的数值在 Run/DifficultyConfig.cs）─────────────
         internal static ConfigEntry<bool> Practice;
         internal static ConfigEntry<bool> ForceDifficultyOnPeaceful;
-        internal static ConfigEntry<float> CountStepMult, HealthStepMult, DamageStepMult, RampStepMult, BloodMoonStepDays;
+        internal static ConfigEntry<float> CountStepMult, HealthStepMult, DamageStepMult, RampStepMult;
         internal static ConfigEntry<float> EnemyHealthMult, EnemyCountMult, EnemyDamageMult;
         internal static ConfigEntry<float> ContractCostMult, ContractGainMult;
         internal static ConfigEntry<float> ExtraWaveMult, ExtraWaveDelay;
@@ -141,11 +141,10 @@ namespace KingdomRogue
             GamepadModeButton = Config.Bind("Gamepad", "ModeButton", "View", "进入/退出 mod 手柄模式的按键：View（默认，即 Back/Select/Share）、Start、L3、R3。若 Steam 控制器配置把 View 改成了别的含义，在这里换一个");
             GamepadRumble = Config.Bind("Gamepad", "Rumble", true, "进入手柄模式、选卡时的短震动反馈（手柄需支持震动）");
             Practice = Config.Bind("Difficulty", "Practice", false, "练习模式：不替换难度、不应用王冠规则、不计入解锁与传承加成（存档难度为「和平」时也自动视为练习）");
-            CountStepMult = Config.Bind("Difficulty", "CountStepMult", 1f, "怪物数量「一档」的倍率（1 = 原版 非常困难−困难 的差值）");
-            HealthStepMult = Config.Bind("Difficulty", "HealthStepMult", 1f, "怪物血量「一档」的倍率（1 = 每档 +15%，传送门生命每档 +原版差值 30）");
-            DamageStepMult = Config.Bind("Difficulty", "DamageStepMult", 1f, "怪物攻击力「一档」的倍率（1 = 每档 +10%）");
-            RampStepMult = Config.Bind("Difficulty", "RampStepMult", 1f, "成长速度偏离 ×1 的程度（1 = ×1.25 / ×1.5；2 = ×1.5 / ×2.0）");
-            BloodMoonStepDays = Config.Bind("Difficulty", "BloodMoonStepDays", 1f, "血月间隔每档缩短的天数（最短间隔 3 天）");
+            CountStepMult = Config.Bind("Difficulty", "CountStepMult", 1f, "夜晚加档（旧规则精英之夜/血月夜数量）里「一档」的倍率（1 = 原版 非常困难−困难 的差值）");
+            HealthStepMult = Config.Bind("Difficulty", "HealthStepMult", 1f, "旧规则精英之夜的血量「一档」倍率（1 = 每档 +15%）；王冠血量规则改为固定点数，见 HealthBonus");
+            DamageStepMult = Config.Bind("Difficulty", "DamageStepMult", 1f, "旧规则攻击力「一档」的倍率（1 = 每档 +10%，需打开 LegacyAttack）");
+            RampStepMult = Config.Bind("Difficulty", "RampStepMult", 1f, "成长速度的整体倍率（1 = 每级 GrowthPerLevel；2 = 翻倍）");
             EnemyHealthMult = Config.Bind("Difficulty", "EnemyHealthMult", 1f, "全局：敌人血量倍率（叠加在王冠等级之上）");
             EnemyCountMult = Config.Bind("Difficulty", "EnemyCountMult", 1f, "全局：每波敌人数量倍率（叠加在王冠等级之上）");
             EnemyDamageMult = Config.Bind("Difficulty", "EnemyDamageMult", 1f, "全局：敌人对城墙/单位的伤害倍率（叠加在王冠等级之上）");
@@ -154,6 +153,7 @@ namespace KingdomRogue
             ExtraWaveMult = Config.Bind("Difficulty", "ExtraWaveMult", 0.3f, "19 级「余波」：追加小波的数量相对原波次的比例");
             ExtraWaveDelay = Config.Bind("Difficulty", "ExtraWaveDelay", 25f, "19 级「余波」：追加小波比原波晚多少秒（游戏内时间）");
             WinOnAnyGreedDefeat = Config.Bind("Difficulty", "WinOnAnyGreedDefeat", false, "通关判定：false = 只有在最后一座岛击败贪婪（Game.DefeatGreed）才算通关并解锁下一级；true = 任何一座岛击败贪婪都算（最后一座岛的判定不准时用）");
+            DifficultyConfig.Bind(Config);
             LogDifficulty = Config.Bind("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收");
             RogueLog.Verbose = Config.Bind("Debug", "VerboseLogging", false, "输出详细日志").Value;
 

@@ -105,7 +105,7 @@ namespace KingdomRogue.UI
             var y = Px(36);
             var rowH = Px(30);
             var penalties = DifficultyManager.PenaltiesFor(_level);
-            var h = Px(330) + Math.Max(1, shown.Count) * rowH + (rules.Count > shown.Count ? rowH : 0) + penalties.Count * rowH + Px(170);
+            var h = Px(386) + Math.Max(1, shown.Count) * rowH + (rules.Count > shown.Count ? rowH : 0) + penalties.Count * rowH + Px(170);
             Fill(new Rect(x, y, w, h), FillPanel);
 
             GUI.Label(new Rect(x, y + Px(8), w, Px(36)), "<color=#FFD54F>王冠 · 选择本王朝的难度（游戏已暂停）</color>", UiKit.Title);
@@ -116,7 +116,8 @@ namespace KingdomRogue.UI
             var right = new Rect(x + Px(24) + Px(420), yy, Px(70), Px(46));
             DrawButton(left, "◀", new Color(0.4f, 0.45f, 0.6f), _level > 0);
             DrawButton(right, "▶", new Color(0.4f, 0.45f, 0.6f), _level < Math.Min(Highest, DifficultyRules.MaxLevel));
-            GUI.Label(new Rect(x + Px(24) + Px(80), yy, Px(330), Px(46)), $"<color=#FFB74D>王冠 {_level}</color>" + (_level == 0 ? " <color=#9E9E9E>（原版非常困难）</color>" : ""), UiKit.Title);
+            GUI.Label(new Rect(x + Px(24) + Px(80), yy, Px(330), Px(46)), $"<color=#FFB74D>王冠 {_level}</color>" +
+                (_level == 0 ? " <color=#9E9E9E>（原版非常困难）</color>" : DifficultyRules.IsBigStep(_level) ? " <color=#FF9E40>大提升</color>" : ""), UiKit.Title);
             if (Clicked(left))
                 Change(-1);
             if (Clicked(right))
@@ -129,15 +130,23 @@ namespace KingdomRogue.UI
             info.Append($"　传承点加成 <color=#FFD54F>×{(10 + _level) / 10f:0.0#}</color>");
             GUI.Label(new Rect(x + Px(530), yy + Px(2), w - Px(550), Px(44)), info.ToString(), Body);
 
-            GUI.Label(new Rect(x + Px(24), yy + Px(54), w - Px(48), Px(28)), $"<color=#BDBDBD>{DifficultyManager.StepSummary(_level)}</color>", Small);
+            var added = DifficultyRules.Rule(_level);
+            var newText = _level == 0 || added == null ? "本级新增：无" : $"本级新增：{added.Name}——{added.Text}";
+            GUI.Label(new Rect(x + Px(24), yy + Px(54), w - Px(48), Px(28)), $"<color=#FFD54F>{newText}</color>", Small);
+            GUI.Label(new Rect(x + Px(24), yy + Px(82), w - Px(48), Px(28)), $"<color=#BDBDBD>累计：{DifficultyManager.StepSummary(_level)}</color>", Small);
+            var after = DifficultyManager.ActivateAfterDay;
+            GUI.Label(new Rect(x + Px(24), yy + Px(110), w - Px(48), Px(28)),
+                after > 0 && _level > 0
+                    ? $"<color=#7CE08A>前 {after} 天按 0 级（原版非常困难）进行，第 {after + 1} 天黎明起王冠难度生效；开局祝福立即生效</color>"
+                    : "<color=#9E9E9E>王冠难度从开局起生效</color>", Small);
 
             // rules
-            var ry = yy + Px(90);
+            var ry = yy + Px(146);
             GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), _level == 0 ? "<color=#E0E0E0>规则：无额外规则（与原版「非常困难」一致，仅有 mod 本身的玩法）</color>" : "<color=#E0E0E0>本级生效的规则（累计，最新在前）：</color>", Body);
             ry += Px(30);
             foreach (var r in shown)
             {
-                GUI.Label(new Rect(x + Px(40), ry, w - Px(64), rowH), $"<color={(r.Kind == RuleKind.Minor ? "#BDBDBD" : r.Kind == RuleKind.Major ? "#FF9E40" : "#FF5252")}>{r.Level} 级 {r.Name}：{r.Text}</color>", Small);
+                GUI.Label(new Rect(x + Px(40), ry, w - Px(64), rowH), $"<color={(r.Kind == RuleKind.Minor ? "#BDBDBD" : r.Kind == RuleKind.Major ? "#FF9E40" : "#FF5252")}>{r.Level} 级{(DifficultyRules.IsBigStep(r.Level) ? "【大】" : "")} {r.Name}：{r.Text}</color>", Small);
                 ry += rowH;
             }
             if (rules.Count > shown.Count)
@@ -160,7 +169,7 @@ namespace KingdomRogue.UI
             }
             else
             {
-                GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#7CE08A>本级没有开局惩罚（4 级起 1 项，14 级起 2 项）</color>", Body);
+                GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#7CE08A>本级没有开局惩罚（7 级起 1 项，14 级起 2 项）</color>", Body);
                 ry += Px(30);
             }
 
