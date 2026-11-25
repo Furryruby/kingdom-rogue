@@ -98,6 +98,20 @@ namespace KingdomRogue.Systems
         /// <summary>Crown bond tier 2: one more king card allowed (used by <see cref="CardRules.KingCap"/>).</summary>
         public static int KingCapBonus(IReadOnlyDictionary<string, int> picks) => Tier(Points(picks)[(int)School.Crown]) >= 2 ? 1 : 0;
 
+        /// <summary>Card face of 赫尔墨斯钱袋: shows the live "当前 Ⅰ → Ⅱ" change (generic text when there is no run, e.g. in the card export).</summary>
+        public static string HermesDesc()
+        {
+            const string tail = "：Ⅰ 级换成赫尔墨斯钱袋，Ⅱ 级起增加备用钱袋（多出的金币进备用钱袋，不再从袋口掉出）；不计经济点数，钱袋达到 Ⅳ 级后不再出现";
+            var run = RunManager.Run;
+            if (run == null)
+                return "钱袋等级 +1" + tail;
+            var econ = Math.Min(4, EconLevel(EconOf(Points(run.Picks))));
+            string R(int l) => l <= 0 ? "无" : Roman[l];
+            if (run.Stacks(HermesCardId) > 0)
+                return $"钱袋等级 +1（已生效：经济点数 {R(econ)} + 选卡 +1 = 钱袋 {R(Math.Min(4, econ + 1))}）" + tail;
+            return $"钱袋等级 +1（当前 {R(econ)} → {R(Math.Min(4, econ + 1))}）" + tail;
+        }
+
         /// <summary>Text for the "+1 骑士" badge on a card face and in the card list export.</summary>
         public static string PointBadge(UpgradeDef def)
         {
@@ -224,7 +238,16 @@ namespace KingdomRogue.Systems
                     if (kv.Value > before)
                     {
                         for (var l = before + 1; l <= kv.Value; l++)
-                            Established(School.Treasury, $"经济 {Roman[l]} —— {PurseNames[l]}", $"Purse {Roman[l]} {PurseNames[l]}");
+                        {
+                            Established(School.Treasury, $"钱袋 {Roman[l]} —— {PurseNames[l]}", $"Purse {Roman[l]} {PurseNames[l]}");
+                            if (l >= 2)
+                            {
+                                var cap = (l - 1) * MainCap(GameAccess.MainPlayer()?.wallet);
+                                RunManager.Push(l == 2 ? $"获得备用钱袋（容量 {cap}）：主钱袋装满后多出的金币会存进去" : $"备用钱袋容量提升到 {cap}",
+                                    RunManager.SchoolColor(School.Treasury), 8f);
+                                RogueLog.Info($"[purse] spare purse level {l}: capacity {cap}");
+                            }
+                        }
                     }
                     else
                     {
@@ -381,7 +404,7 @@ namespace KingdomRogue.Systems
             if (run == null || s == null || s.PurseLevel < 2)
                 return null;
             var w = GameAccess.MainPlayer()?.wallet;
-            return $"备用 {run.SpareCoins}/{SpareCap(s, w)}";
+            return $"钱袋 {Roman[s.PurseLevel]} · 备用 {run.SpareCoins}/{SpareCap(s, w)}";
         }
 
         /// <summary>Level III+: the royal bank pays interest on main + spare coins.</summary>
@@ -1023,10 +1046,12 @@ namespace KingdomRogue.Systems
             var hunt = pts[(int)School.Hunt];
             var econLevel = EconLevel(s.EconPoints);
             var nextEcon = EconThresholds.FirstOrDefault(t => s.EconPoints < t);
-            sb.AppendLine($"<color=#{ColorHex(School.Treasury)}><b>经济（国库 {treasury} + 丰收 {harvest} + 狩猎 {hunt} = {s.EconPoints} 点）</b></color>　" +
-                          (s.PurseLevel > 0 ? $"钱袋 {Roman[s.PurseLevel]} {PurseNames[s.PurseLevel]}" : "钱袋：原版") +
-                          (nextEcon > 0 ? $"　下一档 {nextEcon} 点" : "　已满级") +
-                          (run.Stacks(HermesCardId) > 0 ? "　（含赫尔墨斯钱袋卡 +1 级）" : ""));
+            var hermes = run.Stacks(HermesCardId) > 0 ? 1 : 0;
+            sb.AppendLine($"<color=#{ColorHex(School.Treasury)}><b>钱袋（国库 {treasury} + 丰收 {harvest} + 狩猎 {hunt} = {s.EconPoints} 点）</b></color>　" +
+                          (s.PurseLevel > 0
+                              ? $"<b>钱袋 {Roman[s.PurseLevel]} {PurseNames[s.PurseLevel]}</b>（经济点数 {(econLevel > 0 ? Roman[econLevel] : "0")}{(hermes > 0 ? " + 选卡 +1" : "")}）"
+                              : "钱袋：原版") +
+                          (nextEcon > 0 ? $"　下一档 {nextEcon} 点" : "　经济点数已满级"));
             for (var l = 1; l <= 4; l++)
             {
                 var on = s.PurseLevel >= l;

@@ -156,7 +156,7 @@ namespace KingdomRogue.Data
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",
                 "在城堡附近的空位自动建造铸币所：每天黎明产出 2 枚金币");
             AddCard("eco_hermes", School.Treasury, Tier.Basic, Rarity.Rare, 1, "赫尔墨斯钱袋",
-                _ => "钱袋等级 +1（不计经济点数）：Ⅰ 级换成赫尔墨斯钱袋，Ⅱ 级起增加备用钱袋，多出的金币不再从袋口掉出（钱袋达到 Ⅳ 级后不再出现）");
+                _ => Systems.SynergyEffects.HermesDesc());
             AddCard("eco_compound", School.Treasury, Tier.Advanced, Rarity.Epic, 1, "复利契据",
                 _ => "利息比例 +5%，利息上限 ×3（需要已拥有皇家银行；皇家银行被夺走后失效）",
                 (s, _) => { s.InterestPct += 0.05f; s.InterestCapMult *= 3f; }, requires: "eco_interest");

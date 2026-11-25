@@ -719,6 +719,10 @@ namespace KingdomRogue.UI
             var owned = run.Picks.Keys.Select(UpgradeCatalog.Get).Where(d => d != null).ToList();
             sb.Append($"<color=#FFD54F>王国 Rogue</color>  黎明 {run.DawnCount}  强化 {run.PickOrder.Count}" +
                       $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡 {owned.Count(d => d.IsKing)}/{CardRules.KingCap}");
+            // J5: the purse level + spare purse used to sit at the far end of this long line (easy to miss / pushed off a small screen): show it right after the title.
+            var purseHud = SynergyEffects.PurseHud();
+            if (!string.IsNullOrEmpty(purseHud))
+                sb.Append($"  <color=#FFE082>{purseHud}</color>");
             if (run.PendingDrafts > 0 || RunManager.OfferOpen)
             {
                 var waiting = run.PendingDrafts + (RunManager.OfferOpen && !run.OfferIsContract ? 1 : 0);
@@ -741,9 +745,6 @@ namespace KingdomRogue.UI
                 sb.Append($"  <color=#E57373>血月存活 {run.RedMoonsSurvived}</color>");
             if (RunManager.WardCharges > 0)
                 sb.Append($"  <color=#C9B6FF>护符 {RunManager.WardCharges}</color>");
-            var purseHud = SynergyEffects.PurseHud();
-            if (!string.IsNullOrEmpty(purseHud))
-                sb.Append($"  <color=#FFE082>{purseHud}</color>");
             sb.Append("   <color=#9E9E9E>F6 详情</color>");
             sb.Append(GamepadInput.HudHint());
 
