@@ -52,7 +52,7 @@ namespace KingdomRogue.Run
             new() { Id = Draft, Name = "预言之卡", Prices = new[] { 15, 40 },
                 Desc = n => $"开局多 1 次抽卡/级（当前 +{n}）" },
             new() { Id = Reroll, Name = "命运丝线", Prices = new[] { 5, 10, 15, 20 },
-                Desc = n => $"开局免费重抽 +1/级（当前 +{n}）" },
+                Desc = n => $"每登上一个新岛（含开局第一岛），重抽次数 +1/级（当前 +{n}）" },
             new() { Id = Heirloom, Name = "传家宝", Prices = new[] { 30 },
                 Desc = _ => "开局额外从 3 张随机基础卡里选 1 张" },
             new() { Id = KingCap, Name = "王冠扩容", Prices = new[] { 50 },
@@ -232,8 +232,8 @@ namespace KingdomRogue.Run
             var rerolls = Level(Reroll);
             if (rerolls > 0)
             {
-                run.FreeRerolls += rerolls;
-                lines.Add($"免费重抽 +{rerolls}");
+                run.RerollCharges += rerolls;
+                lines.Add($"重抽次数 +{rerolls}");
             }
             if (Level(Heirloom) > 0)
             {

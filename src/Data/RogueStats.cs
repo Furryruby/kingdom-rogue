@@ -16,7 +16,8 @@ namespace KingdomRogue.Data
         public int GemEveryNDawns;
         public int BeggarsPerDawn;
         public int ExtraDraftChoices;
-        public int FreeRerollsPerDawn;
+        /// <summary>Extra reroll charges granted on every new island (crown bond, 命运丝线, 命运骰子); the base 3 is RunManager.BaseRerollsPerIsland.</summary>
+        public int RerollsPerIsland;
 
         // Hunt
         public float WildlifeDamageMult = 1f;

@@ -49,7 +49,7 @@ namespace KingdomRogue.Systems
                     Name2 = "夜幕加固", Desc2 = "每晚开始时所有城墙回满生命" },
             new() { School = School.Siege, Name1 = "熟练工兵", Desc1 = "当前地图有的工程兵种（投石机、弩炮、长矛兵，以及忍者、狂战士、战魂）伤害 +20%",
                     Name2 = "烈焰弹", Desc2 = "工程兵种伤害合计 +50%；本图有投石机时，投石机命中处的敌人被点燃（3 秒，每秒 1 点灼烧，吃火油桶、焦土加成）" },
-            new() { School = School.Crown, Name1 = "王室恩赏", Desc1 = "每天黎明 +1 次免费重抽",
+            new() { School = School.Crown, Name1 = "王室恩赏", Desc1 = "每登上一个新岛，重抽次数 +1",
                     Name2 = "王冠威仪", Desc2 = "本局王卡上限 +1（与传承「王冠扩容」叠加）" },
             new() { School = School.Blood, Name1 = "猩红预兆", Desc1 = "血月当晚获得 1 次王冠护符（不叠加到下一晚）",
                     Name2 = "血之馈赠", Desc2 = "存活血月后的黎明，额外抽卡 1 次" },
@@ -175,7 +175,7 @@ namespace KingdomRogue.Systems
 
             var crown = T(School.Crown);
             if (crown >= 1)
-                s.FreeRerollsPerDawn += 1;
+                s.RerollsPerIsland += 1;
             s.CrownKingCapBonus = crown >= 2 ? 1 : 0;
 
             var blood = T(School.Blood);
@@ -1003,7 +1003,7 @@ namespace KingdomRogue.Systems
                           $"mainCap={(w != null ? MainCap(w) : -1)} observedCap=[{observed}] refilling={_refilling}");
             RogueLog.Info($"[synergy] squadSpecials={s.SquadSpecials} squadShare={s.SquadShare} deerPerDawn={s.DeerPerDawn} deerCoinBonus={s.DeerCoinBonus} " +
                           $"fireArrowChance={s.FireArrowChance:P0} (fire shots {_fireShots}/{_shots}) masonSong={s.MasonSong} nightFortify={s.NightFortify} " +
-                          $"engineerBonus={s.EngineerBonus:P0} flameShot={s.FlameShot} freeRerollsPerDawn={s.FreeRerollsPerDawn} crownKingCapBonus={s.CrownKingCapBonus} kingCap={CardRules.KingCap} " +
+                          $"engineerBonus={s.EngineerBonus:P0} flameShot={s.FlameShot} rerollsPerIsland={s.RerollsPerIsland} crownKingCapBonus={s.CrownKingCapBonus} kingCap={CardRules.KingCap} " +
                           $"crimsonOmen={s.CrimsonOmen} bloodGift={s.BloodGift} landingBless={s.LandingBless} veteranCap={s.VeteranCap} " +
                           $"squads={string.Join(",", Squads.Values.Select(q => $"#{q.Id}:{q.Specials.Count(IsAlive)}"))}");
         }

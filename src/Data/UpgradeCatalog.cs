@@ -400,8 +400,8 @@ namespace KingdomRogue.Data
             {
                 Id = "eco_dice", School = School.Crown, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 2,
                 Name = "命运骰子",
-                Desc = n => $"每天黎明获得 {n} 次免费重抽",
-                Apply = (s, n) => s.FreeRerollsPerDawn += n,
+                Desc = n => $"每登上一个新岛，重抽次数 +{n}",
+                Apply = (s, n) => s.RerollsPerIsland += n,
             });
             Add(new UpgradeDef
             {

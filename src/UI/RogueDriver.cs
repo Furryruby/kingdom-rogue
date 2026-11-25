@@ -815,8 +815,14 @@ namespace KingdomRogue.UI
             }
             else
             {
-                var rerollText = RunManager.Stats.NoRerolls ? "已禁用" : run.FreeRerolls > 0 ? $"免费 ×{run.FreeRerolls}" : $"{RunManager.RerollCost} 金币";
-                title = $"选择一项强化：按 1-{n}　｜　R 重抽（{rerollText}）　｜　F7 稍后再选";
+                string rerollText;
+                if (RunManager.Stats.NoRerolls)
+                    rerollText = "<color=#9E9E9E>R 重抽 已禁用</color>";
+                else if (RunManager.CanReroll)
+                    rerollText = $"R 重抽 ×{run.RerollCharges} · {RunManager.RerollCost} 金";
+                else
+                    rerollText = $"<color=#9E9E9E>R 重抽 ×{run.RerollCharges} · {RunManager.RerollCost} 金（{(run.RerollCharges <= 0 ? "没有次数" : "金币不足")}）</color>";
+                title = $"选择一项强化：按 1-{n}　｜　{rerollText}　｜　F7 稍后再选";
             }
             GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)), title, _title);
 
