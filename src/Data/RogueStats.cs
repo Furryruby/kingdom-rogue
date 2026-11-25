@@ -148,9 +148,13 @@ namespace KingdomRogue.Data
         // Voyage
         public int BoatExtraFarmers;
         public int BoatExtraWorkers;
-        public int BoatExtraPikemen;
         public int BoatExtraKnights;
-        public float BoatCapacityMult = 1f;
+        // J2 远洋舰队: 弓手 / 村民 / 特殊单位 slots. Peasants and special units cannot board (no Embarkee), so VoyageEffects folds them into archers.
+        public int BoatExtraArchers;
+        public int BoatExtraPeasants;
+        public int BoatExtraSpecials;
+        /// <summary>海上霸主: multiplies only the fleet bonus (slots = vanilla + bonus x mult).</summary>
+        public float BoatFleetMult = 1f;
         public float WharfWorkMult = 1f;
         public int ExtraBoatParts;
         public int LandingCoinsPerPassenger;

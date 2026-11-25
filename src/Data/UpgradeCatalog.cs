@@ -449,9 +449,15 @@ namespace KingdomRogue.Data
         // ───────────── 双色融合 ─────────────
         private static void AddVoyage()
         {
-            AddCard("voy_fleet", School.Voyage, Tier.Basic, Rarity.Rare, 2, "远洋舰队",
-                n => $"船多载 农民 +{2 * n}、工人 +{2 * n}、长枪兵 +{2 * n}、骑士 +{n}",
-                (s, n) => { s.BoatExtraFarmers += 2 * n; s.BoatExtraWorkers += 2 * n; s.BoatExtraPikemen += 2 * n; s.BoatExtraKnights += n; });
+            // J2: three cumulative levels. Peasants and special units cannot board (docs/调研/v3调研_单位.md), VoyageEffects turns those slots into archers.
+            AddCard("voy_fleet", School.Voyage, Tier.Basic, Rarity.Rare, 3, "远洋舰队",
+                n => FleetDesc(n),
+                (s, n) =>
+                {
+                    s.BoatExtraArchers += 1; s.BoatExtraPeasants += 1;
+                    if (n >= 2) { s.BoatExtraFarmers += 1; s.BoatExtraWorkers += 1; }
+                    if (n >= 3) { s.BoatExtraSpecials += 1; s.BoatExtraKnights += 1; }
+                });
             AddCard("voy_shipwright", School.Voyage, Tier.Basic, Rarity.Common, 2, "造船工坊",
                 n => $"造船每个部件的工时 -{25 * n}%；修好码头时额外送 {8 * n} 块船板",
                 (s, n) => { s.WharfWorkMult *= Mathf.Pow(0.75f, n); s.ExtraBoatParts += 8 * n; });
@@ -590,8 +596,8 @@ namespace KingdomRogue.Data
         private static void AddKings()
         {
             AddKing("king_searuler", School.Voyage, Tier.King, "海上霸主",
-                "船的载员上限翻倍；登陆新岛时额外 2 次抽卡",
-                s => { s.BoatCapacityMult *= 2f; s.LandingExtraDrafts += 2; });
+                "远洋舰队给的船位加成 ×2（原版船位不变）；登陆新岛时额外 2 次抽卡",
+                s => { s.BoatFleetMult *= 2f; s.LandingExtraDrafts += 2; });
             AddKing("king_empire", School.Treasury, Tier.King, "商业帝国",
                 "利息上限 ×2，价格再降低 10%",
                 s => { s.InterestCapMult *= 2f; s.PriceDiscount += 0.10f; });
@@ -747,6 +753,25 @@ namespace KingdomRogue.Data
         }
 
         public static int MarksmanEvery(int stacks) => stacks switch { <= 0 => 0, 1 => 4, 2 => 3, _ => 2 };
+
+        /// <summary>远洋舰队 card text for level <paramref name="n"/> (what this level adds; levels accumulate).</summary>
+        private static string FleetDesc(int n)
+        {
+            string gain;
+            if (n <= 1)
+                gain = "弓手 +1、村民 +1（村民上不了船，折算为弓手 +1）";
+            else if (n == 2)
+                gain = "农民 +1、工人 +1";
+            else
+            {
+                var biome = MapUnits.Biome;
+                var special = MapUnits.SpecialUnit(biome);
+                gain = biome < 0 ? "特殊单位 +1（本图有特殊单位时；上不了船，折算为弓手 +1）、骑士 +1"
+                    : special == UnitKind.None ? "骑士 +1（本图没有特殊单位）"
+                    : $"特殊单位 +1（{MapUnits.UnitName(special)}上不了船，折算为弓手 +1）、骑士 +1";
+            }
+            return $"第 {Math.Min(n, 3)} 级，船每级累积多载：{gain}（共 3 级；海上霸主让舰队加成 ×2）";
+        }
 
         private static void AddBlessing(string id, School school, string name, string role, Action<RogueStats> apply)
         {

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
-    internal enum EliteKind { None = 0, Marksman = 1, Paladin = 2, SquadBerserker = 3 }
+    internal enum EliteKind { None = 0, Marksman = 1, Paladin = 2, SquadBerserker = 3, SquadArcher = 4 }
 
     /// <summary>Marks a vanilla unit as one of the mod's special units and shows a star above its head.</summary>
     [RegisterTypeInIl2Cpp]
@@ -32,7 +32,8 @@ namespace KingdomRogue.Systems
                 _marker.transform.SetParent(transform, false);
                 var sr = _marker.AddComponent<SpriteRenderer>();
                 sr.sprite = PixelArt.Star(kind == EliteKind.Marksman ? new Color32(255, 214, 64, 255)
-                    : kind == EliteKind.SquadBerserker ? new Color32(255, 140, 40, 255) : new Color32(235, 245, 255, 255));
+                    : kind == EliteKind.SquadBerserker ? new Color32(255, 140, 40, 255)
+                    : kind == EliteKind.SquadArcher ? new Color32(90, 200, 255, 255) : new Color32(235, 245, 255, 255));
                 sr.material = PixelArt.SpriteMaterial;
                 if (_unitRenderer != null)
                 {
