@@ -209,8 +209,8 @@ namespace KingdomRogue.Data
             {
                 Id = "hunt_fur", School = School.Hunt, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 3,
                 Name = "皮毛商人",
-                Desc = n => $"兔子被猎杀时多掉落 {n} 枚金币",
-                Apply = (s, n) => s.RabbitCoinBonus += n,
+                Desc = n => $"兔子被猎杀时 {33 * n}% 概率多掉 1 枚金币",
+                Apply = (s, n) => s.RabbitExtraCoinChance += 0.33f * n,
             });
             Add(new UpgradeDef
             {
@@ -560,8 +560,8 @@ namespace KingdomRogue.Data
                 s => s.MintBonusCoins += 2,
                 () => StructureManager.PlaceMintNearCastle());
             AddFusion("fus_furtrade", School.Treasury, School.Hunt, "皮货贸易",
-                "兔子和鹿都多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
-                s => { s.RabbitCoinBonus += 1; s.DeerCoinBonus += 1; s.GemShardChance += 0.2f; });
+                "兔子被猎杀时 33% 概率多掉 1 枚金币（可与皮毛商人相加）、鹿多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
+                s => { s.RabbitExtraCoinChance += 0.33f; s.DeerCoinBonus += 1; s.GemShardChance += 0.2f; });
             AddFusion("fus_huntereye", School.Hunt, School.Archery, "猎手之眼",
                 "弓手对野生动物伤害 ×3，弓箭对所有敌人伤害 +20%",
                 s => { s.WildlifeDamageMult *= 3f; s.ArrowDamageMult *= 1.2f; });

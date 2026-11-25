@@ -208,12 +208,21 @@ namespace KingdomRogue.Systems
             if (IsRabbit(victim.gameObject))
             {
                 // Crown level 12+ cuts every prey drop by 1 (min 1): the vanilla coin is never cut away, only the bonus pile shrinks.
-                var total = DifficultyManager.CutDrop(Mathf.RoundToInt((1 + stats.RabbitCoinBonus) * stats.RabbitCoinMult));
+                // J1: every 1.0 of chance is a guaranteed extra coin, the remainder is rolled per rabbit (132% = 1 sure + 32% for another).
+                var chance = Mathf.Max(0f, stats.RabbitExtraCoinChance);
+                var sure = Mathf.FloorToInt(chance + 1e-4f);
+                var frac = chance - sure;
+                var bonus = sure + (frac > 1e-4f && UnityEngine.Random.value < frac ? 1 : 0);
+                var total = DifficultyManager.CutDrop(Mathf.RoundToInt((1 + bonus) * stats.RabbitCoinMult));
                 var extra = total - 1;
                 if (extra > 0)
                 {
                     GameAccess.DropCoin(victim.transform.position, extra);
-                    RogueLog.Info($"Rabbit killed: +{extra} coins (total {total})");
+                    RogueLog.Info($"Rabbit killed: +{extra} coins (total {total}, chance {chance:P0}, rolled bonus {bonus})");
+                }
+                else
+                {
+                    RogueLog.Info($"Rabbit killed: no extra coin (chance {chance:P0}, rolled bonus {bonus})");
                 }
             }
 

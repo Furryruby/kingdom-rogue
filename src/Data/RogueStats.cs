@@ -23,7 +23,8 @@ namespace KingdomRogue.Data
         // Rabbits (small critters): common hunt cards act on these.
         public int RabbitsPerDawn;
         public bool RabbitDoubling;
-        public int RabbitCoinBonus;
+        /// <summary>Chance that a rabbit drops one extra coin; each full 1.0 is a guaranteed extra coin, the remainder is the chance for one more.</summary>
+        public float RabbitExtraCoinChance;
         public float RabbitCoinMult = 1f;
         public bool RabbitSnare;
         // Deer: only fusion/king cards add coins; the dawn count and +coins also come from the hunt bond (H3, see SynergyEffects).
