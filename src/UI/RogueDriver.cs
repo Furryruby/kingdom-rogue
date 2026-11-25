@@ -36,6 +36,10 @@ namespace KingdomRogue.UI
                 if (GameAccess.InMenu && Input.GetKeyDown(KeyCode.F4))
                     ToggleMod();
 
+                // Insert：开关调试模式（调试热键 + 详细战斗日志），随时可用，写回 cfg。
+                if (Input.GetKeyDown(KeyCode.Insert))
+                    ToggleDebugMode();
+
                 // 手柄：读取一次本帧输入（无手柄时几乎零开销）；菜单里长按 View 也能切换总开关。
                 GamepadInput.Tick();
 
@@ -89,6 +93,15 @@ namespace KingdomRogue.UI
         }
 
         private static void ToggleMod() => Plugin.SetModEnabled(!Plugin.ModEnabled.Value);
+
+        private static void ToggleDebugMode()
+        {
+            var on = !Plugin.DebugHotkeys.Value;
+            Plugin.DebugHotkeys.Value = on;
+            Plugin.LogDamage.Value = on;
+            RogueLog.Info($"Debug mode {(on ? "ON" : "OFF")} (Insert): DebugHotkeys={on} LogDamage={on}");
+            RunManager.Push(on ? "调试模式：开（调试热键与详细日志已启用，再按 Insert 关闭）" : "调试模式：关", Color.cyan);
+        }
         private void HandleInput()
         {
             if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F10))
