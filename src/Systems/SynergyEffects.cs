@@ -308,6 +308,7 @@ namespace KingdomRogue.Systems
             P(harmony, typeof(Knight), nameof(Knight.DoCharge), postfix: nameof(DoCharge_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.DisbandAdditionalFollowers), postfix: nameof(Disband_Postfix));
             P(harmony, typeof(Archer), nameof(Archer.FireArrow), prefix: nameof(FireArrow_Prefix), postfix: nameof(FireArrow_Postfix), args: new[] { typeof(int), typeof(bool) });
+            P(harmony, typeof(Arrow), "OnEnable", postfix: nameof(Arrow_OnEnable_Postfix));
         }
 
         private static void P(Harmony harmony, Type type, string name, string prefix = null, string postfix = null, Type[] args = null)
@@ -744,8 +745,10 @@ namespace KingdomRogue.Systems
         }
 
         // ───────────── H6: fire arrows ─────────────
-        // 2026-11-24 游戏内实测：把 Archer.ActiveArrowAttack 换成 _fireArrowAttack 后 ArrowAttack.FireArrowInternal 抛 NullReferenceException
-        // （火箭预制体没有预热，11 次异常，箭射不出去）。所以不再替换攻击资产：每一箭仍计数，命中时按概率「追加 1 点伤害 + 点燃目标」（原版灼烧 3×1）。
+        // 换 Archer.ActiveArrowAttack 会让 ArrowAttack.FireArrowInternal 抛 NullReferenceException（火箭预制体没有预热），所以攻击资产不动：
+        // 弓手照常射出普通箭，这支箭在 Arrow.OnEnable 里被改成火箭——像北欧油火弓塔 (OilFireArcherTower._fireArrow) 那样用一支
+        // isFireArrow 的箭：打开 isFireArrow、拷贝火箭预制体的灼烧参数、精灵和拖尾，命中与灼烧交给原版 Arrow.TryDamage。
+        // 箭来自对象池，下一次不是火箭的出场时还原。拿不到火箭预制体、或 OnEnable 不在射击调用内同步发生时，退回命中时 IgniteTarget。
 
         /// <summary>Hit-time fire arrow: ignite a single target (vanilla delayed fire damage, 3 ticks x 1, not stacking while burning).</summary>
         public static void IgniteTarget(GameObject victim, GameObject damager)
@@ -778,9 +781,134 @@ namespace KingdomRogue.Systems
         public static int FireShotsTotal => _fireShots;
         public static int ShotsTotal => _shots;
 
-        private static void FireArrow_Prefix(Archer __instance, out ArrowAttack __state)
+        private sealed class ArrowLook
         {
-            __state = null;
+            public bool IsFire;
+            public int PerTick, Ticks, HitDamage;
+            public float DelayTime, DelayOffset;
+            public DamageSource Source;
+            public Sprite Sprite;
+            public Material TrailMaterial;
+            public Gradient TrailColors;
+        }
+
+        /// <summary>Pooled arrows we turned into fire arrows, with their own look to restore on the next normal shot.</summary>
+        private static readonly Dictionary<IntPtr, ArrowLook> Converted = new();
+        private static Arrow _armedFire;          // fire prefab to copy onto the arrow spawned by the current Archer.FireArrow call
+        private static Arrow _globalFirePrefab;   // any loaded isFireArrow prefab (Norse oil-fire tower / other maps' fire arrows)
+        private static float _nextPrefabSearch;
+        private static int _syncMisses, _syncHits;
+        /// <summary>OnEnable did not run inside Archer.FireArrow three times in a row before ever working: use the hit-time fallback.</summary>
+        private static bool ConversionBroken => _syncHits == 0 && _syncMisses >= 3;
+
+        private static Arrow FirePrefabFor(Archer archer)
+        {
+            try
+            {
+                var own = archer != null ? archer._fireArrowAttack : null;
+                var prefab = own != null ? own._arrowPrefab : null;
+                if (prefab != null && prefab.isFireArrow)
+                    return prefab;
+                if (_globalFirePrefab == null && Time.realtimeSinceStartup >= _nextPrefabSearch)
+                {
+                    _nextPrefabSearch = Time.realtimeSinceStartup + 30f;
+                    foreach (var a in Resources.FindObjectsOfTypeAll<Arrow>())
+                    {
+                        if (a == null || !a.isFireArrow || a.gameObject.scene.IsValid())
+                            continue;
+                        _globalFirePrefab = a;
+                        if (a.name.IndexOf("Fire", StringComparison.OrdinalIgnoreCase) >= 0)
+                            break;
+                    }
+                    RogueLog.Info($"[fire] fire arrow prefab for {(archer != null ? archer.name : "?")}: {(_globalFirePrefab != null ? _globalFirePrefab.name : "none")} (own fire attack {(own != null ? "has no fire prefab" : "missing")})");
+                }
+                return _globalFirePrefab;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("FirePrefabFor: " + ex.Message);
+                return null;
+            }
+        }
+
+        private static ArrowLook Capture(Arrow a)
+        {
+            var look = new ArrowLook
+            {
+                IsFire = a.isFireArrow, PerTick = a.damagePerTick, Ticks = a.damageTicks, HitDamage = a.hitDamage,
+                DelayTime = a.damageDelayTime, DelayOffset = a.damageDelayOffset, Source = a._damageSource,
+            };
+            var sr = a._spriteRenderer;
+            if (sr != null)
+                look.Sprite = sr.sprite;
+            var tr = a._trail;
+            if (tr != null)
+            {
+                look.TrailMaterial = tr.sharedMaterial;
+                look.TrailColors = tr.colorGradient;
+            }
+            return look;
+        }
+
+        private static void ApplyLook(Arrow a, ArrowLook look)
+        {
+            a.isFireArrow = look.IsFire;
+            a.damagePerTick = look.PerTick;
+            a.damageTicks = look.Ticks;
+            a.hitDamage = look.HitDamage;
+            a.damageDelayTime = look.DelayTime;
+            a.damageDelayOffset = look.DelayOffset;
+            a._damageSource = look.Source;
+            var sr = a._spriteRenderer;
+            if (sr != null && look.Sprite != null)
+                sr.sprite = look.Sprite;
+            var tr = a._trail;
+            if (tr != null)
+            {
+                if (look.TrailMaterial != null)
+                    tr.sharedMaterial = look.TrailMaterial;
+                if (look.TrailColors != null)
+                    tr.colorGradient = look.TrailColors;
+            }
+        }
+
+        private static void Arrow_OnEnable_Postfix(Arrow __instance)
+        {
+            try
+            {
+                if (__instance == null)
+                    return;
+                var key = __instance.Pointer;
+                if (_armedFire != null)
+                {
+                    var prefab = _armedFire;
+                    _armedFire = null;
+                    _syncHits++;
+                    if (!Converted.ContainsKey(key))
+                        Converted[key] = Capture(__instance);
+                    var fire = Capture(prefab);
+                    fire.HitDamage = Converted[key].HitDamage;   // the direct hit stays the archer's own (other cards scale it); the fire adds the burn
+                    ApplyLook(__instance, fire);
+                    _fireShots++;
+                    _batchFire++;
+                    if (Plugin.LogDamage.Value)
+                        RogueLog.Info($"[dmg] fire arrow launched (copied from {prefab.name}: burn {fire.Ticks}x{fire.PerTick}, every {fire.DelayTime:0.#}s)");
+                    return;
+                }
+                if (Converted.TryGetValue(key, out var own))
+                {
+                    ApplyLook(__instance, own);
+                    Converted.Remove(key);
+                }
+                if (Converted.Count > 200)
+                    Converted.Clear();
+            }
+            catch (Exception ex) { RogueLog.Debug("Arrow_OnEnable: " + ex.Message); }
+        }
+
+        private static void FireArrow_Prefix(Archer __instance)
+        {
+            _armedFire = null;
             try
             {
                 if (!RunManager.HasRun || __instance == null)
@@ -790,26 +918,8 @@ namespace KingdomRogue.Systems
                     return;
                 _shots++;
                 _batchShots++;
-                ArrowAttack fire = null;   // 不再替换攻击资产（会抛 NRE），见上方说明；火箭改在命中时结算（DamageHooks）
-                if (fire != null)
-                {
-                    if (UnityEngine.Random.value < chance)
-                    {
-                        var current = __instance.ActiveArrowAttack;
-                        _fireShots++;
-                        _batchFire++;
-                        if (current == null || current.Pointer != fire.Pointer)
-                        {
-                            __state = current;
-                            __instance.ActiveArrowAttack = fire;
-                        }
-                        if (Plugin.LogDamage.Value)
-                        {
-                            var t = __instance._shootingTarget;
-                            RogueLog.Info($"[dmg] fire arrow -> {(t != null ? t.name : "?")}");
-                        }
-                    }
-                }
+                if (!ConversionBroken && UnityEngine.Random.value < chance)
+                    _armedFire = FirePrefabFor(__instance);
                 if (_batchShots >= 100)
                 {
                     if (Plugin.LogDamage.Value)
@@ -823,26 +933,32 @@ namespace KingdomRogue.Systems
             }
         }
 
-        private static void FireArrow_Postfix(Archer __instance, ArrowAttack __state)
+        private static void FireArrow_Postfix()
         {
-            if (__state == null)
+            if (_armedFire == null)
                 return;
-            try { __instance.ActiveArrowAttack = __state; }
-            catch (Exception ex) { RogueLog.Debug("FireArrow_Postfix: " + ex.Message); }
+            _armedFire = null;
+            _syncMisses++;
+            if (ConversionBroken)
+                RogueLog.Warn("[fire] arrows are not enabled inside Archer.FireArrow; fire arrows fall back to hit-time ignition");
         }
 
-        /// <summary>True when the arrow was shot by an archer that has no fire-arrow asset (the damage-only fallback applies to it).</summary>
-        private static int _lacksLogs;
-        public static bool LacksFireArrow(GameObject damager)
+        /// <summary>
+        /// True when a hit by this arrow should roll the hit-time fallback (+1 fire damage, ignite): an archer's arrow that is not
+        /// already a fire arrow, while launch-time conversion is unavailable (broken, or no fire-arrow prefab is loaded).
+        /// </summary>
+        public static bool UseHitFallback(GameObject damager)
         {
             try
             {
                 var arrow = damager != null ? damager.GetComponent<Arrow>() : null;
-                var shooter = arrow != null ? arrow.archer : null;
+                if (arrow == null || arrow.isFireArrow)
+                    return false;
+                var shooter = arrow.archer;
                 var archer = shooter != null ? shooter.GetComponent<Archer>() : null;
-                if (archer == null && Plugin.LogDamage.Value && _lacksLogs++ < 10)
-                    RogueLog.Info($"[dmg] fire arrow: no archer for damager {(damager != null ? damager.name : "null")} arrow={(arrow != null)} shooter={(shooter != null)}");
-                return archer != null;   // 所有弓手都走命中时结算（见 H6 说明）
+                if (archer == null)
+                    return false;
+                return ConversionBroken || FirePrefabFor(archer) == null;
             }
             catch { return false; }
         }
