@@ -61,6 +61,8 @@ namespace KingdomRogue.Run
         public const float OfferLockSeconds = 0.6f;
         public static bool OfferLocked => Time.realtimeSinceStartup < OfferOpenedAt + OfferLockSeconds;
         private static bool _offerWasOpen;
+        private static float _offerRemindAt;
+        private static string OfferKind => Run.OfferIsContract ? "contract" : Run.OfferIsHeirloom ? "heirloom" : "draft";
 
         /// <summary>Anything that must freeze the game: a pending draft or contract, the legacy shop or the crown panel.</summary>
         public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen || DraftPending;
@@ -126,7 +128,16 @@ namespace KingdomRogue.Run
             // J3: remember when a new offer showed up (empty -> open) for the 0.6 s mis-press lock; a reroll does not restart it.
             var offerOpenNow = Run.CurrentOffer.Count > 0;
             if (offerOpenNow && !_offerWasOpen)
+            {
                 OfferOpenedAt = Time.realtimeSinceStartup;
+                _offerRemindAt = OfferOpenedAt + 20f;
+                RogueLog.Info($"[offer] OPEN kind={OfferKind} cards={string.Join(",", Run.CurrentOffer)} (game paused until picked: keys 1-{Math.Min(Run.CurrentOffer.Count, MaxOfferSize)})");
+            }
+            else if (offerOpenNow && Time.realtimeSinceStartup >= _offerRemindAt)
+            {
+                _offerRemindAt = Time.realtimeSinceStartup + 20f;
+                RogueLog.Info($"[offer] WAITING kind={OfferKind} for {Time.realtimeSinceStartup - OfferOpenedAt:0}s cards={string.Join(",", Run.CurrentOffer)}");
+            }
             _offerWasOpen = offerOpenNow;
 
             // No draft or contract is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
