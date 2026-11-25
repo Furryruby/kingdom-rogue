@@ -800,10 +800,10 @@ namespace KingdomRogue.Run
             if (n.Price > 0f) parts.Add($"价格 +{n.Price:P0}");
             if (n.Health > 0) parts.Add($"血量 +{n.Health}");
             if (n.Speed > 0f) parts.Add($"移速 +{n.Speed:P0}");
-            if (n.BloodMoonDays > 0) parts.Add($"血月间隔 −{n.BloodMoonDays} 天");
-            if (n.Economy > 0f) parts.Add($"金币收益 −{n.Economy:P0}");
-            if (n.CaveStrong > 0f || n.CaveTop > 0f) parts.Add($"炸山洞强力怪 {n.CaveStrong:P0}" + (n.CaveTop > 0f ? $"、最强 {n.CaveTop:P0}" : ""));
-            if (n.Penalties > 0) parts.Add($"开局惩罚 {n.Penalties} 项");
+            if (n.BloodMoonDays > 0) parts.Add($"血月 −{n.BloodMoonDays} 天");
+            if (n.Economy > 0f) parts.Add($"收益 −{n.Economy:P0}");
+            if (n.CaveStrong > 0f || n.CaveTop > 0f) parts.Add($"巢穴 强力怪 {n.CaveStrong:P0}" + (n.CaveTop > 0f ? $"/最强 {n.CaveTop:P0}" : ""));
+            if (n.Penalties > 0) parts.Add($"惩罚 {n.Penalties} 项");
             if (n.Curses) parts.Add("诅咒卡");
             if (n.ContractTier > 0) parts.Add($"契约 {n.ContractTier} 档");
             return string.Join("　", parts);
