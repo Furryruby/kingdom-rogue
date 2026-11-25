@@ -15,7 +15,6 @@ namespace KingdomRogue.UI
     public class RogueDriver : MonoBehaviour
     {
         private bool _showDetails;
-        private bool _draftCollapsed;
         private int _detailsLine;
         private bool _bondPage; // F6 + Tab: "流派羁绊" page instead of the card list
         private GUIStyle _badge;
@@ -231,7 +230,6 @@ namespace KingdomRogue.UI
             // J3: every offer (draft, heirloom, contract) is mandatory: it cannot be collapsed (F7 no longer does anything), skipped or saved for later.
             // A contract also cannot be rerolled (R).
             var contractOpen = RunManager.ContractOpen;
-            _draftCollapsed = false;
 
             if (RunManager.OfferOpen)
             {
@@ -331,7 +329,6 @@ namespace KingdomRogue.UI
         private void HandlePadMain()
         {
             var contract = RunManager.ContractOpen;
-            _draftCollapsed = false;   // J3: offers are mandatory, never collapsed
             var offerShown = RunManager.OfferOpen;
             // J3: a freshly shown offer ignores confirm/reroll for 0.6 s (the player may still be pressing A / ↓ to pay a vendor).
             var offerLocked = offerShown && RunManager.OfferLocked;
