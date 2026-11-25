@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -754,7 +754,11 @@ namespace KingdomRogue.Systems
             {
                 var d = victim != null ? victim.GetComponent<Damageable>() : null;
                 if (d == null || d.isDead || !d.IsDamagedBy(DamageSource.Fire))
+                {
+                    if (Plugin.LogDamage.Value && _igniteSkipLogs++ < 15)
+                        RogueLog.Info($"[dmg] fire arrow skipped: {(victim != null ? victim.name : "null")} damageable={(d != null)} dead={(d != null && d.isDead)} fireOk={(d != null && d.IsDamagedBy(DamageSource.Fire))}");
                     return;
+                }
                 var now = Time.time;
                 if (BurnUntil.Count > 300)
                     BurnUntil.Clear();
@@ -769,6 +773,7 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("IgniteTarget: " + ex.Message); }
         }
 
+        private static int _igniteSkipLogs;
         private static int _shots, _fireShots, _batchShots, _batchFire;
         public static int FireShotsTotal => _fireShots;
         public static int ShotsTotal => _shots;
@@ -827,6 +832,7 @@ namespace KingdomRogue.Systems
         }
 
         /// <summary>True when the arrow was shot by an archer that has no fire-arrow asset (the damage-only fallback applies to it).</summary>
+        private static int _lacksLogs;
         public static bool LacksFireArrow(GameObject damager)
         {
             try
@@ -834,6 +840,8 @@ namespace KingdomRogue.Systems
                 var arrow = damager != null ? damager.GetComponent<Arrow>() : null;
                 var shooter = arrow != null ? arrow.archer : null;
                 var archer = shooter != null ? shooter.GetComponent<Archer>() : null;
+                if (archer == null && Plugin.LogDamage.Value && _lacksLogs++ < 10)
+                    RogueLog.Info($"[dmg] fire arrow: no archer for damager {(damager != null ? damager.name : "null")} arrow={(arrow != null)} shooter={(shooter != null)}");
                 return archer != null;   // 所有弓手都走命中时结算（见 H6 说明）
             }
             catch { return false; }
