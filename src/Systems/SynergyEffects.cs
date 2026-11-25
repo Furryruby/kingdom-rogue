@@ -801,6 +801,13 @@ namespace KingdomRogue.Systems
         /// <summary>OnEnable did not run inside Archer.FireArrow three times in a row before ever working: use the hit-time fallback.</summary>
         private static bool ConversionBroken => _syncHits == 0 && _syncMisses >= 3;
 
+        private static int _fireErrs, _armLogs;
+        private static void FireErr(string where, Exception ex)
+        {
+            if (_fireErrs++ < 5)
+                RogueLog.Warn($"[fire] {where} failed: {ex}");
+        }
+
         private static Arrow FirePrefabFor(Archer archer)
         {
             try
@@ -826,7 +833,7 @@ namespace KingdomRogue.Systems
             }
             catch (Exception ex)
             {
-                RogueLog.Debug("FirePrefabFor: " + ex.Message);
+                FireErr("FirePrefabFor", ex);
                 return null;
             }
         }
@@ -841,12 +848,14 @@ namespace KingdomRogue.Systems
             var sr = a._spriteRenderer;
             if (sr != null)
                 look.Sprite = sr.sprite;
-            var tr = a._trail;
-            if (tr != null)
+            try
             {
-                look.TrailMaterial = tr.sharedMaterial;
-                look.TrailColors = tr.colorGradient;
+                // TrailRenderer.colorGradient 在 IL2CPP 下会抛 MissingMethodException (BindingsMarshaller.ConvertToManaged)，只拷材质。
+                var tr = a._trail;
+                if (tr != null)
+                    look.TrailMaterial = tr.sharedMaterial;
             }
+            catch (Exception ex) { FireErr("Capture.trail", ex); }
             return look;
         }
 
@@ -862,14 +871,13 @@ namespace KingdomRogue.Systems
             var sr = a._spriteRenderer;
             if (sr != null && look.Sprite != null)
                 sr.sprite = look.Sprite;
-            var tr = a._trail;
-            if (tr != null)
+            try
             {
-                if (look.TrailMaterial != null)
+                var tr = a._trail;
+                if (tr != null && look.TrailMaterial != null)
                     tr.sharedMaterial = look.TrailMaterial;
-                if (look.TrailColors != null)
-                    tr.colorGradient = look.TrailColors;
             }
+            catch (Exception ex) { FireErr("ApplyLook.trail", ex); }
         }
 
         private static void Arrow_OnEnable_Postfix(Arrow __instance)
@@ -903,7 +911,7 @@ namespace KingdomRogue.Systems
                 if (Converted.Count > 200)
                     Converted.Clear();
             }
-            catch (Exception ex) { RogueLog.Debug("Arrow_OnEnable: " + ex.Message); }
+            catch (Exception ex) { FireErr("Arrow_OnEnable", ex); }
         }
 
         private static void FireArrow_Prefix(Archer __instance)
@@ -919,7 +927,11 @@ namespace KingdomRogue.Systems
                 _shots++;
                 _batchShots++;
                 if (!ConversionBroken && UnityEngine.Random.value < chance)
+                {
                     _armedFire = FirePrefabFor(__instance);
+                    if (Plugin.LogDamage.Value && _armLogs++ < 6)
+                        RogueLog.Info($"[fire] armed={(_armedFire != null ? _armedFire.name : "null")} broken={ConversionBroken} syncHits={_syncHits} misses={_syncMisses}");
+                }
                 if (_batchShots >= 100)
                 {
                     if (Plugin.LogDamage.Value)
@@ -929,7 +941,7 @@ namespace KingdomRogue.Systems
             }
             catch (Exception ex)
             {
-                RogueLog.Debug("FireArrow_Prefix: " + ex.Message);
+                FireErr("FireArrow_Prefix", ex);
             }
         }
 
