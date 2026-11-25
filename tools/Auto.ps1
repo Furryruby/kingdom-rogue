@@ -15,10 +15,11 @@ while (((Get-Date) - $t0).TotalSeconds -lt $TimeoutSec) {
     $r = ($new | Select-String -Pattern 'Contract pause released').Count
     if ($p -gt $r) {
         & "$here\Key.ps1" -Combo $PickKey -GapMs 600 | Out-Null
-        Start-Sleep -Milliseconds 800
+        Start-Sleep -Milliseconds 2500
         continue
     }
     Start-Sleep -Milliseconds $PollMs
 }
 "timeout"; exit 1
+
 
