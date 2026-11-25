@@ -217,6 +217,10 @@ namespace KingdomRogue.Systems
                             continue;
                         // 2026-11-24：可砍伐的树/灌木也是 Payable（价格 1），不能算「建筑/商店」，否则树林里和城里几乎无处可放
                         var nm = p.gameObject.name;
+                        // v3 验收：君主自己（"Player 1"）和坐骑（"Horse Regular"）也是 Payable（买坐骑/共玩加入），站在哪里就把哪里挡死
+                        if (nm.StartsWith("Player", StringComparison.OrdinalIgnoreCase) || nm.StartsWith("Horse", StringComparison.OrdinalIgnoreCase)
+                            || p.GetComponent<Player>() != null)
+                            continue;
                         if (nm.IndexOf("Tree", StringComparison.OrdinalIgnoreCase) >= 0 || nm.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0)
                             continue;
                         var wharf = p.TryCast<Wharf>() != null;
