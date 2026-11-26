@@ -125,7 +125,7 @@ namespace KingdomRogue.Systems
             try
             {
                 var crown = DifficultyManager.Active;
-                var swarm = DifficultyManager.CountCategory(__0) == 0 ? NegativeEffects.CountMult : 1f;
+                var swarm = IsSmallMinion(__0) ? NegativeEffects.CountMult : 1f;
                 var growth = NegativeEffects.GrowthMult;
                 if (!crown && swarm <= 1.0001f && growth <= 1.0001f)
                     return;
@@ -522,6 +522,10 @@ namespace KingdomRogue.Systems
         private static bool IsBossOrCrusher(EnemyType t) =>
             t is EnemyType.Boss or EnemyType.KillerBoss or EnemyType.BossWithStealer or EnemyType.GauntletBoss or EnemyType.Crusher or EnemyType.Object;
 
+        /// <summary>「小怪」of N1 / N2 and the crown's enemy-hp line: the plain greedlings (TrollWeak / TrollMedium) and greed archers (GreedArcher, the
+        /// bow-carrying greedling of the Archer waves). Stealers, strong / elite types (ToughTroll, Ogre, Squid, Knight), bosses, crushers and portals are not.</summary>
+        public static bool IsSmallMinion(EnemyType t) => t is EnemyType.TrollWeak or EnemyType.TrollMedium or EnemyType.Archer;
+
         private static bool HasPrefab(EnemyType t)
         {
             try { return GameAccess.Mgr?.enemies?.GetPrefab(t) != null; }
@@ -607,10 +611,10 @@ namespace KingdomRogue.Systems
                 if (__result == null)
                     return;
                 TagHunter(__result);
+                if (!IsSmallMinion(__result.Type))
+                    return;
                 var crownBonus = DifficultyManager.HealthBonus;
                 var bonus = crownBonus;
-                if (IsBossOrCrusher(__result.Type))
-                    return;
                 var skin = NegativeEffects.HardSkinChance;
                 if (skin > 0f && (skin >= 1f || UnityEngine.Random.value < skin))
                 {

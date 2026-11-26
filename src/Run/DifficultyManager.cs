@@ -97,7 +97,7 @@ namespace KingdomRogue.Run
         public static float CoinVanishChance => Now(CrownKind.CoinVanish, 1f);
         public static float AttackSpeedCut => Now(CrownKind.AttackSpeed, 0.9f);
         public static int PriceAdd => Mathf.RoundToInt(Now(CrownKind.Price, 99f));
-        /// <summary>Hit points added to every spawned enemy except bosses and crushers (5 级 +1, 10 级 +2).</summary>
+        /// <summary>Hit points added to every spawned small minion (<see cref="DifficultyHooks.IsSmallMinion"/>; 5 级 +1, 10 级 +2).</summary>
         public static int HealthBonus => Mathf.RoundToInt(Now(CrownKind.EnemyHp, 99f));
         public static float FarmSpeedCut => Now(CrownKind.FarmSpeed, 0.9f);
         /// <summary>Walking speed factor of the friendly fighters (7 级 ×0.9, 15 级 ×0.8).</summary>
@@ -603,7 +603,7 @@ namespace KingdomRogue.Run
                 CrownKind.CoinVanish => $"拾取金币时 {Pct(v)} 概率消失（只对新产生的世界金币；自己丢下/钱袋溢出的不算）",
                 CrownKind.AttackSpeed => $"我方攻击速度 −{Pct(v)}（与金库士气相加）",
                 CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1）",
-                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（传送门、Boss、碾压者除外）",
+                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（仅普通小怪和弓手；偷金怪、强力怪、Boss、碾压者、传送门不加）",
                 CrownKind.FarmSpeed => $"农田产出速度 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
                 CrownKind.WallHp => $"城墙与骑士血量 −{Pct(v)}（四舍五入，最低 1）",

@@ -27,7 +27,7 @@
 | 2 / 8 / 14 | 拾金消失 5% / 10% / 15% | Ctrl+F7 加速，捡农田/兔子/商人的金币几十枚；再按 ↓ 丢几枚自己的币捡回 | 捡起新币时偶尔钱袋 −1（币飞进钱袋后数字不涨）；`first coin_vanish: picked-up coin vanished (0.15), purse now n`，每次 `coin vanished on pickup`；**自己丢下 / 钱袋溢出的币捡回不会消失** |
 | 3 / 12 | 我方攻速 −10% / −20% | Shift+F11 前后对比；有金库士气卡时看 `[morale]` | `first attack_speed: attack speed -0.2 (morale +0) -> cooldown x1.25`；弓手射击、骑士/长枪兵/忍者/狂战士攻击、投石机/弩炮装填都慢 1/(1−x)；与金库士气相加（士气 +20% 抵消 12 级的 −20%） |
 | 4 / 9 | 价格 +1 / +2 | Shift+F11 看 `[prices]` | 每个可付费建筑/商店 `原价->新价` = 原价 +2（再算卡牌折扣，最低 1）；原价 1 的也变 3；`first price: <payable> a -> b (+2, discount 0)`；回到 0 级（Alt+Shift+F5 一路降）价格恢复 |
-| 5 / 10 | 小怪血量 +1 / +2 | 夜里 Ctrl+F10 刷一波，cfg `Debug.LogDamage=true` | `first enemy_hp: TrollWeak hp 1 -> 3 (crown +2)`；Boss、碾压者、传送门不加 |
+| 5 / 10 | 小怪血量 +1 / +2 | 夜里 Ctrl+F10 刷一波，cfg `Debug.LogDamage=true` | `first enemy_hp: TrollWeak hp 1 -> 3 (crown +2)`；只加普通小怪（TrollWeak/TrollMedium）和弓手（Archer = GreedArcher，弓手波次里的持弓小怪）；偷金怪、强力怪（ToughTroll/Ogre/Squid/Knight）、Boss、碾压者、传送门不加（N1 蜂拥、N2 坚皮同一范围） |
 | 6 / 13 | 农田产出速度 −15% / −30% | 同一块农田，计时两次收获间隔（对比 0 级） | 间隔约 ×1/(1−x)；`first farm_speed: farm@x farming action skipped (0.3)` |
 | 7 / 15 | 战斗单位移速 −10% / −20% | LogDamage 开着，F10 生成弓手、看骑士巡逻 | `first unit_speed: Archer(Clone) speed a -> b (x0.8)`；`[difficulty] speed ...` 只出现弓手/骑士/长枪兵/忍者/狂战士和敌人；**君主、坐骑、工人、农民、流民、平民速度不变**（骑马跑一段对比 0 级） |
 | 9 / 15 | 炸山洞强力怪 25% / 40% + 10% 最强 | 炸一个山洞 | `cave spawn upgraded: TrollWeak -> ToughTroll`（15 级偶尔 `-> Crusher (top)`）；`first cave: ...` |
