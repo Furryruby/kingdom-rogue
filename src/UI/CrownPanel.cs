@@ -117,7 +117,12 @@ namespace KingdomRogue.UI
             var blessings = Math.Min(3, run.BlessingOffer.Count);
             var blessH = Px(46);
             var blessGap = Px(6);
-            var h = Px(310) + Math.Max(1, shown.Count) * rowH + (rules.Count > shown.Count ? rowH : 0) + penalties.Count * rowH + Px(170)
+            var textW = w - Px(64);
+            var ruleTexts = shown.Select(r => $"<color={(r.Kind == RuleKind.Minor ? "#BDBDBD" : r.Kind == RuleKind.Major ? "#FF9E40" : "#FF5252")}>{r.Level} 级{(DifficultyRules.IsBigStep(r.Level) ? "【大】" : "")} {r.Name}：{r.Text}</color>").ToList();
+            var ruleHs = ruleTexts.Select(t => Mathf.Max(rowH, Mathf.CeilToInt(TextHeight(Small, t, textW)) + Px(6))).ToList();
+            var penTexts = penalties.Select(p => $"<color=#FF8A80>{p.Name}：{p.Desc}</color>").ToList();
+            var penHs = penTexts.Select(t => Mathf.Max(rowH, Mathf.CeilToInt(TextHeight(Small, t, textW)) + Px(6))).ToList();
+            var h = Px(310) + (ruleHs.Count == 0 ? rowH : ruleHs.Sum()) + (rules.Count > shown.Count ? rowH : 0) + penHs.Sum() + Px(170)
                     + Math.Max(1, blessings) * (blessH + blessGap);
             Fill(new Rect(x, y, w, h), FillPanel);
 
@@ -163,10 +168,10 @@ namespace KingdomRogue.UI
             var ry = yy + Px(146);
             GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), _level == 0 ? "<color=#E0E0E0>规则：无额外规则（与原版「非常困难」一致，仅有 mod 本身的玩法）</color>" : "<color=#E0E0E0>本级生效的规则（累计，最新在前）：</color>", Body);
             ry += Px(30);
-            foreach (var r in shown)
+            for (var i = 0; i < ruleTexts.Count; i++)
             {
-                GUI.Label(new Rect(x + Px(40), ry, w - Px(64), rowH), $"<color={(r.Kind == RuleKind.Minor ? "#BDBDBD" : r.Kind == RuleKind.Major ? "#FF9E40" : "#FF5252")}>{r.Level} 级{(DifficultyRules.IsBigStep(r.Level) ? "【大】" : "")} {r.Name}：{r.Text}</color>", Small);
-                ry += rowH;
+                GUI.Label(new Rect(x + Px(40), ry, textW, ruleHs[i]), ruleTexts[i], Small);
+                ry += ruleHs[i];
             }
             if (rules.Count > shown.Count)
             {
@@ -180,10 +185,10 @@ namespace KingdomRogue.UI
             {
                 GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#FF6B6B>开局惩罚（从本级效果里随机挑选，开局即生效，本局固定）：</color>", Body);
                 ry += Px(30);
-                foreach (var p in penalties)
+                for (var i = 0; i < penTexts.Count; i++)
                 {
-                    GUI.Label(new Rect(x + Px(40), ry, w - Px(64), rowH), $"<color=#FF8A80>{p.Name}：{p.Desc}</color>", Small);
-                    ry += rowH;
+                    GUI.Label(new Rect(x + Px(40), ry, textW, penHs[i]), penTexts[i], Small);
+                    ry += penHs[i];
                 }
             }
             else
