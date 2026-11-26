@@ -97,6 +97,7 @@ namespace KingdomRogue.Systems
                 {
                     if (camp == null)
                         continue;
+                    HarvestEffects.CampCount(camp);
                     var list = camp._beggars;
                     var room = camp.maxBeggars - (list != null ? list.Count : 0);
                     for (var i = 0; i < Math.Min(stats.BeggarsPerDawn, room); i++)

@@ -66,6 +66,9 @@ namespace KingdomRogue.Run
         public HashSet<int> VisitedLands { get; set; } = new();
         /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
         public Dictionary<string, int> Backpack { get; set; } = new();
+        /// <summary>流民归心: vagrants called on the day that began with dawn number RallyDawn.</summary>
+        public int RallyCalls { get; set; }
+        public int RallyDawn { get; set; } = -1;
 
         // ───────────── Spare purse (H2, economy bond level II+) ─────────────
         /// <summary>Coins in the spare purse (the only bond state that is saved: it is not derivable from the cards).</summary>

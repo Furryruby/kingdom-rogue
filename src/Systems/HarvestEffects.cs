@@ -10,8 +10,6 @@ namespace KingdomRogue.Systems
     /// <summary>Harvest school (v4): 流民归心 calls the vagrants to the castle, 伐木 adds tree coins, 勤勉农夫 keeps farmers working.</summary>
     internal static class HarvestEffects
     {
-        /// <summary>Vagrants called away from their camps at the same time. The camps refill behind them, so this bounds the total.</summary>
-        public const int RallyCap = 12;
         private const float ScanInterval = 1.5f;
         /// <summary>Waiting spots are spread over castle x ± this, always inside the innermost walls.</summary>
         private const float SpotSpread = 3f;
@@ -73,7 +71,7 @@ namespace KingdomRogue.Systems
             _nextScan = Time.time + ScanInterval;
             try
             {
-                if (RunManager.HasRun && RunManager.Stats.BeggarRally && GameAccess.HasAuthority)
+                if (RunManager.HasRun && RunManager.Stats.BeggarRallyPerDay > 0 && GameAccess.HasAuthority)
                     Rally();
                 else
                     ReleaseAll("card inactive");
@@ -107,11 +105,25 @@ namespace KingdomRogue.Systems
                 point.transform.position = new Vector3(cx, pos.y, pos.z);
 
             UpdateRallied(point, cx);
-            // Like Baker.CallBeggars: one vagrant per interval, closest first. New calls pause at night; the ones
-            // already called keep their vanilla night behaviour (ducking from enemies).
-            // Vagrants already standing by the castle (e.g. right after loading a save) are taken back at once.
-            if (!RunManager.IsNight)
-                while (RalliedBeggars.Count < RallyCap && CallOne(point, cx) is float d && d <= SpotSpread + ArriveDistance) { }
+            // New calls pause at night; the ones already called keep their vanilla night behaviour (ducking from enemies).
+            if (RunManager.IsNight)
+                return;
+            // Vagrants already standing by the castle (e.g. right after loading a save) are taken back without using the day's calls.
+            while (CallOne(point, cx, SpotSpread + ArriveDistance, "re-adopted") != null) { }
+
+            var run = RunManager.Run;
+            if (run.RallyDawn != run.DawnCount)
+            {
+                run.RallyDawn = run.DawnCount;
+                run.RallyCalls = 0;
+            }
+            var perDay = RunManager.Stats.BeggarRallyPerDay;
+            // Like Baker.CallBeggars: one vagrant per interval, closest first.
+            if (run.RallyCalls < perDay && CallOne(point, cx, float.MaxValue, $"call {run.RallyCalls + 1}/{perDay} today") != null)
+            {
+                run.RallyCalls++;
+                RunManager.MarkDirty();
+            }
         }
 
         private static void UpdateRallied(Baker point, float cx)
@@ -133,7 +145,7 @@ namespace KingdomRogue.Systems
                 if (drop != null)
                 {
                     (gone ??= new List<IntPtr>()).Add(kv.Key);
-                    RogueLog.Info($"[rally] {r.Name} no longer rallied: {drop} (rallied {RalliedBeggars.Count - gone.Count}/{RallyCap})");
+                    RogueLog.Info($"[rally] {r.Name} no longer rallied: {drop} (still waiting {RalliedBeggars.Count - gone.Count})");
                     continue;
                 }
 
@@ -163,8 +175,8 @@ namespace KingdomRogue.Systems
                     RalliedBeggars.Remove(p);
         }
 
-        /// <summary>Calls the free vagrant closest to the castle; returns its distance, or null when there is none.</summary>
-        private static float? CallOne(Baker point, float cx)
+        /// <summary>Calls the free vagrant closest to the castle if it is within maxDist; returns its distance, or null when there is none.</summary>
+        private static float? CallOne(Baker point, float cx, float maxDist, string why)
         {
             Beggar best = null;
             var bestDist = float.MaxValue;
@@ -182,7 +194,7 @@ namespace KingdomRogue.Systems
                     best = b;
                 }
             }
-            if (best == null)
+            if (best == null || bestDist > maxDist)
                 return null;
 
             var camp = best.camp;
@@ -190,9 +202,33 @@ namespace KingdomRogue.Systems
             best.ComeToBaker(point);
             var r = new Rallied { Beggar = best, Name = best.name + "#" + (best.Pointer.ToInt64() & 0xFFFF).ToString("X4"), Target = SpotFor(best, cx) };
             RalliedBeggars[best.Pointer] = r;
-            var campLeft = camp != null && camp._beggars != null ? $", camp now {camp._beggars.Count}/{camp.maxBeggars}" : "";
-            RogueLog.Info($"[rally] called {r.Name} from {campInfo} at x={best.transform.position.x:0.0} -> spot {r.Target:0.0} (castle {cx:0.0}{campLeft}, rallied {RalliedBeggars.Count}/{RallyCap})");
+            var campLeft = camp != null ? $", camp now {CampCount(camp)}" : "";
+            RogueLog.Info($"[rally] {why}: {r.Name} from {campInfo} at x={best.transform.position.x:0.0} -> spot {r.Target:0.0} (castle {cx:0.0}{campLeft}, waiting {RalliedBeggars.Count})");
             return bestDist;
+        }
+
+        /// <summary>
+        /// Vagrants that really belong to the camp, as "count/max". <c>_beggars</c> was seen at 104 for a camp of 2 (vanilla
+        /// adds without a duplicate check); entries that are gone, inactive (pooled), duplicated or now in another camp
+        /// are dropped, since the camp only respawns while the list is below maxBeggars.
+        /// </summary>
+        public static string CampCount(BeggarCamp camp)
+        {
+            var list = camp?._beggars;
+            if (list == null)
+                return "?";
+            var raw = list.Count;
+            var seen = new HashSet<IntPtr>();
+            for (var i = list.Count - 1; i >= 0; i--)
+            {
+                var b = list[i];
+                var keep = b != null && b.gameObject.activeInHierarchy && b.camp != null && b.camp.Pointer == camp.Pointer && seen.Add(b.Pointer);
+                if (!keep)
+                    list.RemoveAt(i);
+            }
+            if (list.Count != raw)
+                RogueLog.Info($"[rally] camp {camp.name}@{camp.transform.position.x:0}: dropped {raw - list.Count} stale entr{(raw - list.Count == 1 ? "y" : "ies")} from its vagrant list ({raw} -> {list.Count})");
+            return $"{list.Count}/{camp.maxBeggars}";
         }
 
         /// <summary>Each vagrant gets its own spot near the castle so they do not stack on one pixel.</summary>

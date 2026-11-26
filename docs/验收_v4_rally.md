@@ -13,7 +13,7 @@
 ## 实现
 
 - 城堡处放一个**未激活**的 `Baker`（`KingdomRogue_RallyPoint`，DontDestroyOnLoad + HideAndDontSave），Awake/OnEnable 不执行（没有 PayableShop、CallBeggars、网络注册），手动给 `_beggars`、`_breads` 空列表（OnDisable / hasBread / TryEatBread 会读）。每 1.5 秒把它挪到城堡 x。
-- 召集：白天每 1.5 秒对离城堡最近的一个空闲流民（已经站在城堡 ±5.5 格内的一次全部收回，读档后用）（不在召集名单、`!hasFoundBaker`、非玩家控制、不在吃面包、非 Inert）调原版 `ComeToBaker(召集点)`，最多同时 12 名；夜里暂停新召集。
+- 召集：白天每 1.5 秒对离城堡最近的一个空闲流民（已经站在城堡 ±5.5 格内的一次全部收回，读档后用）（不在召集名单、`!hasFoundBaker`、非玩家控制、不在吃面包、非 Inert）调原版 `ComeToBaker(召集点)`，最多同时 12 名；夜里暂停新召集。**11-27（K21）改为按天计**：每层每天召 1 名（`RunState.RallyCalls/RallyDawn`，黎明重置，随本局存档），去掉 12 名上限；城堡 ±5.5 格内的流民重新收回不占当天名额。
 - `Baker.GetBreadPosition` 后缀：召集点给每个流民一个固定位置（城堡 x ±3，13 档），流民用原版 GoToBaker 跑过去。到达后原版 TryEatBread 失败 → 回 Idle、无营地。
 - 停留：每 1.5 秒给已召集的流民刷新 `_idleStarted`，原版 Idle 就不会去找营地，只在原地 ±0.5 闲逛。被赶远（捡币、躲避后超出 5 格）或又进了营地 → 再调一次 `ComeToBaker`（日志 `recalled`）。
 - 真面包房：它的 CallBeggars 仍然可以挑走已到达的流民（`_baker` 已空），挑走后从召集名单移除（日志 `taken by bakery`），原版喂面包/晋升不受影响。正在路上的流民 `hasFoundBaker=true`，真面包房不会抢。
@@ -40,3 +40,8 @@
 - 未激活 Baker 的做法离线推断安全（只读到 `_beggars`/`_breads`/`transform`），需要游戏内确认 `AddComponent<Baker>` 在未激活物体上不触发 Awake（若触发，日志会有 PayableShop 相关报错）。
 - `timeToCamp` 的具体值未知；靠每 1.5 秒刷新 `_idleStarted` 保证不回营。
 - 同时最多 12 名按召集名单计；读档后名单重建，期间旧的城堡旁流民会被优先重新召集。
+
+## 11-27 修订（K21）验证
+
+- 卡可叠 3 层。白天日志 `[rally] call 1/n today: Beggar(Clone)#XXXX from camp … (castle …, camp now a/b, waiting k)`，每天最多 n 条 `call`；天亮后计数归零。读档时城堡旁的流民是 `[rally] re-adopted: …`，不占名额。
+- 营地人数：`camp now a/b` 只数真正属于该营地、在场景里的流民。营地列表里有残留（已离开、被回收进对象池、重复、已加入别的营地）时，先出一条 `[rally] camp BeggarCamp@x: dropped N stale entries from its vagrant list (104 -> 2)` 并清掉；流民收容所黎明补人前也做同样清理。
