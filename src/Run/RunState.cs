@@ -16,6 +16,14 @@ namespace KingdomRogue.Run
         public int Counter { get; set; }
     }
 
+    /// <summary>One stack of a K8/K9 negative effect.</summary>
+    internal sealed class NegativeGain
+    {
+        public string Id { get; set; }
+        /// <summary>Run dawn count when it was drawn.</summary>
+        public int Day { get; set; }
+    }
+
     internal sealed class RunState
     {
         public int Version { get; set; } = 1;
@@ -108,6 +116,20 @@ namespace KingdomRogue.Run
         public bool LandingBattleTonight { get; set; }
         /// <summary>K7: the contract/curse migration already ran on this save.</summary>
         public bool ContractsMigrated { get; set; }
+
+        /// <summary>K8/K9: every negative stack drawn this run, in order.</summary>
+        public List<NegativeGain> Negatives { get; set; } = new();
+        /// <summary>先见: the two negatives offered (empty = no choice open).</summary>
+        public List<string> NegativeChoice { get; set; } = new();
+        /// <summary>Draws ("periodic" / "blood") waiting behind an open 先见 choice.</summary>
+        public List<string> NegativeQueue { get; set; } = new();
+        /// <summary>Negatives drawn since the details panel was last opened (marked 「新」).</summary>
+        public List<string> NegativeNew { get; set; } = new();
+        /// <summary>N6: dawn count whose noon raid already ran.</summary>
+        public int NoonRaidDawn { get; set; } = -1;
+        /// <summary>R6: spawn day / land of the latest 血月频繁 stack; blood moons before it keep the old interval.</summary>
+        public int BloodRushAnchor { get; set; }
+        public int BloodRushLand { get; set; } = -1;
 
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }

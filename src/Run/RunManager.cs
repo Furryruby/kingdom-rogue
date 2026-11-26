@@ -228,6 +228,12 @@ namespace KingdomRogue.Run
             Run.Veterans ??= new Dictionary<string, int>();
             Run.LastVoyage ??= new Dictionary<string, int>();
             Run.Backpack ??= new Dictionary<string, int>();
+            Run.Negatives ??= new List<NegativeGain>();
+            Run.Negatives.RemoveAll(g => g == null || NegativeEffects.Get(g.Id) == null);
+            Run.NegativeChoice ??= new List<string>();
+            Run.NegativeChoice.RemoveAll(id => NegativeEffects.Get(id) == null);
+            Run.NegativeQueue ??= new List<string>();
+            Run.NegativeNew ??= new List<string>();
             foreach (var bad in Run.Backpack.Where(kv => kv.Value <= 0 || !Enum.TryParse<StructureKind>(kv.Key, out _)).Select(kv => kv.Key).ToList())
             {
                 RogueLog.Info($"Unknown backpack entry skipped: {bad}");
@@ -238,6 +244,7 @@ namespace KingdomRogue.Run
             RebuildStats();
             WardCharges = Stats.CrownWardPerNight;
             RogueLog.Info($"Run loaded for {key}: picks={Run.PickOrder.Count} dawns={Run.DawnCount} pending={Run.PendingDrafts}");
+            RogueLog.Info("[negative] restored " + NegativeEffects.Dump());
         }
 
         /// <summary>
@@ -446,6 +453,8 @@ namespace KingdomRogue.Run
             KingdomEffects.OnNightfall();
             try { Systems.SynergyEffects.OnNightfall(); }
             catch (Exception ex) { RogueLog.Error("SynergyEffects.OnNightfall: " + ex); }
+            try { NegativeEffects.OnNightfall(); }
+            catch (Exception ex) { RogueLog.Error("NegativeEffects.OnNightfall: " + ex); }
         }
 
         private static void OnDawn()
@@ -479,6 +488,9 @@ namespace KingdomRogue.Run
                 catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonSurvived: " + ex); }
             }
             Run.LandingBattleTonight = false;
+
+            try { NegativeEffects.OnDawn(Run.DawnCount, survivedRedMoon); }
+            catch (Exception ex) { RogueLog.Error("NegativeEffects.OnDawn: " + ex); }
 
             try { KingdomEffects.OnDawn(Run, Stats, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("KingdomEffects.OnDawn: " + ex); }
@@ -649,6 +661,7 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
+            RogueLog.Info("[negative] " + NegativeEffects.Dump());
             var neutral = new RogueStats();
             var diffs = typeof(RogueStats).GetFields()
                 .Where(f => !f.FieldType.IsArray) // SchoolPoints: printed by SynergyEffects.Dump
@@ -1019,6 +1032,7 @@ namespace KingdomRogue.Run
                 Systems.SynergyEffects.Apply(Run, stats);
             if (Run != null)
                 Systems.VoyageEffects.ApplyVeterans(Run, stats);
+            NegativeEffects.Apply(stats);
             stats.RerollsPerIsland += LegacyShop.Level(LegacyShop.Reroll);
             stats.InterestCap = Mathf.RoundToInt(stats.InterestCap * stats.InterestCapMult);
             if (stats.SniperSquad && stats.MarksmanEvery == 0)
@@ -1037,6 +1051,14 @@ namespace KingdomRogue.Run
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
             Stats = stats;
             StatsChanged?.Invoke();
+        }
+
+        public static void SaveNow()
+        {
+            if (Run == null)
+                return;
+            _dirtySaveAt = -1f;
+            RunStore.SaveRun(Run);
         }
 
         public static void MarkDirty()
