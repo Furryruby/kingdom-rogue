@@ -144,7 +144,7 @@ namespace KingdomRogue.UI
             var info = new StringBuilder();
             var real = Math.Max(0, meta?.HighestCrown ?? 0);
             if (DifficultyManager.TestUnlockAll)
-                info.Append($"<color=#FF80AB>测试：全部解锁</color>　<color=#9E9E9E>真实进度 0–{real} 级，不会改写</color>");
+                info.Append($"<color=#FF80AB>全部可选</color>　<color=#9E9E9E>真实进度 0–{real} 级，不会改写</color>");
             else
             {
                 info.Append($"已解锁 0–{Highest} 级");

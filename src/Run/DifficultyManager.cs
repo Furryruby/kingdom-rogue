@@ -719,7 +719,7 @@ namespace KingdomRogue.Run
                 lines.Add("<b>王冠</b>：练习模式（和平存档或 cfg Practice）——不替换难度、不应用王冠规则、不计入解锁与传承加成");
                 return lines;
             }
-            lines.Add($"<b><color=#FFB74D>王冠 {Level} 级</color></b>　已解锁到 {meta?.HighestCrown ?? 0} 级{(TestUnlockAll ? "<color=#FF80AB>（测试：全部解锁）</color>" : "")}　传承点加成 ×{CrownLevel.LegacyBonusTenths / 10f:0.0#}" + (run.CrownLocked ? "" : "（尚未选择）"));
+            lines.Add($"<b><color=#FFB74D>王冠 {Level} 级</color></b>　已解锁到 {meta?.HighestCrown ?? 0} 级{(TestUnlockAll ? "<color=#FF80AB>（全部可选）</color>" : "")}　传承点加成 ×{CrownLevel.LegacyBonusTenths / 10f:0.0#}" + (run.CrownLocked ? "" : "（尚未选择）"));
             lines.Add(CrownInForce
                 ? $"      <color=#FF9E40>已生效（第 {ActivateAfterDay} 个黎明起；当前第 {run.DawnCount} 个黎明）</color>"
                 : $"      <color=#7CE08A>尚未生效：前 {ActivateAfterDay} 天按 0 级（原版非常困难），第 {ActivateAfterDay + 1} 天黎明起生效（当前第 {run.DawnCount} 个黎明）；开局惩罚已生效</color>");
