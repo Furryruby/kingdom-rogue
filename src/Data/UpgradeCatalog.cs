@@ -206,7 +206,7 @@ namespace KingdomRogue.Data
                 _ => "冬季每天黎明，每块农田仍上交 2 枚金币",
                 (s, _) => s.WinterCoinsPerFarmland += 2);
             AddCard("harvest_rally", School.Harvest, Tier.Advanced, Rarity.Rare, 1, "流民归心",
-                _ => $"流民离开营地，跑到城门内侧等待雇佣（同时最多 {HarvestEffects.RallyCap} 名）；营地照原版继续再生流民",
+                _ => $"流民离开营地，跑到城堡旁等待雇佣（同时最多 {HarvestEffects.RallyCap} 名）；营地照原版继续再生流民",
                 (s, _) => s.BeggarRally = true);
             AddCard("harvest_tireless", School.Harvest, Tier.Advanced, Rarity.Rare, 1, "勤勉农夫",
                 _ => "农民在夜晚和敌人来袭时也留在农田工作，没有休息时间（冬季照常休息）。夜里在城外工作，会被敌人攻击",
