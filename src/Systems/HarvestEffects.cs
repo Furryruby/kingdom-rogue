@@ -7,26 +7,51 @@ using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
-    /// <summary>Harvest school (v4): 流民归心 gathers the vagrants at the town gate, 伐木 adds tree coins, 勤勉农夫 keeps farmers working.</summary>
+    /// <summary>Harvest school (v4): 流民归心 calls the vagrants to the castle, 伐木 adds tree coins, 勤勉农夫 keeps farmers working.</summary>
     internal static class HarvestEffects
     {
-        /// <summary>Vagrants pulled out of their camps at the same time. The camps refill behind them, so this bounds the total.</summary>
+        /// <summary>Vagrants called away from their camps at the same time. The camps refill behind them, so this bounds the total.</summary>
         public const int RallyCap = 12;
-        private const float ScanInterval = 2f;
-        private const float GateInset = 2f;
-        private const float DefaultHalfWidth = 8f;
+        private const float ScanInterval = 1.5f;
+        /// <summary>Waiting spots are spread over castle x ± this, always inside the innermost walls.</summary>
+        private const float SpotSpread = 3f;
+        private const float ArriveDistance = 2.5f;
+        private const float RecallDistance = 5f;
 
         private static float _nextScan;
-        /// <summary>Mover pointer of a rallied vagrant -> (gate goal x, side: -1 left of the castle, +1 right).</summary>
-        private static readonly Dictionary<IntPtr, (float Goal, float Side)> RallyGoals = new();
-        /// <summary>Vagrants already taken off their camp's list (the camp then spawns a replacement).</summary>
-        private static readonly HashSet<IntPtr> Detached = new();
+        private static bool _saveGuardPatched;
+        private static bool _warnedNoGuard;
+
+        /// <summary>
+        /// Stand-in for a bakery at the castle. Vanilla <c>Beggar.ComeToBaker</c> pulls a vagrant off its camp and the
+        /// GoToBaker state runs it to <c>Baker.GetBreadPosition</c>. The component sits on an inactive object so
+        /// Awake/OnEnable (PayableShop, CallBeggars, network registration) never run; its lists are filled by hand
+        /// because OnDisable/hasBread/TryEatBread read them. With no bread, TryEatBread fails on arrival and the
+        /// vagrant drops back to Idle with no camp, where it stays as long as <c>_idleStarted</c> is kept fresh.
+        /// </summary>
+        private static Baker _rallyPoint;
+
+        private sealed class Rallied
+        {
+            public Beggar Beggar;
+            public string Name;
+            public float Target;
+            public bool Arrived;
+        }
+
+        private static readonly Dictionary<IntPtr, Rallied> RalliedBeggars = new();
 
         public static void Patch(Harmony harmony)
         {
-            var redirect = new HarmonyMethod(typeof(HarvestEffects), nameof(SetGoal_Prefix));
-            Try("Mover.SetGoal(x)", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoal), new[] { typeof(float), typeof(float) }), prefix: redirect));
-            Try("Mover.SetGoalNoHaglet", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoalNoHaglet)), prefix: redirect));
+            Try("Baker.GetBreadPosition", () => harmony.Patch(AccessTools.Method(typeof(Baker), nameof(Baker.GetBreadPosition)),
+                postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(BreadPosition_Postfix))));
+            Try("Beggar.RetrieveData", () =>
+            {
+                harmony.Patch(AccessTools.Method(typeof(Beggar), nameof(Beggar.Persistent_IBehaviour_RetrieveData)),
+                    prefix: new HarmonyMethod(typeof(HarvestEffects), nameof(RetrieveData_Prefix)),
+                    postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(RetrieveData_Postfix)));
+                _saveGuardPatched = true;
+            });
             Try("WorkableTree.OnJobFinish", () => harmony.Patch(AccessTools.Method(typeof(WorkableTree), nameof(WorkableTree.OnJobFinish)),
                 prefix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Prefix)), postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Postfix))));
             Try("Farmer.ShouldFarm", () => harmony.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.ShouldFarm)),
@@ -46,13 +71,13 @@ namespace KingdomRogue.Systems
             if (!GameAccess.IsPlaying || Time.time < _nextScan)
                 return;
             _nextScan = Time.time + ScanInterval;
-            if (!RunManager.HasRun || !RunManager.Stats.BeggarRally || !GameAccess.HasAuthority)
+            try
             {
-                RallyGoals.Clear();
-                Detached.Clear();
-                return;
+                if (RunManager.HasRun && RunManager.Stats.BeggarRally && GameAccess.HasAuthority)
+                    Rally();
+                else
+                    ReleaseAll("card inactive");
             }
-            try { Rally(); }
             catch (Exception ex) { RogueLog.Debug("HarvestEffects.Rally: " + ex.Message); }
         }
 
@@ -60,82 +85,211 @@ namespace KingdomRogue.Systems
 
         private static void Rally()
         {
+            if (!_saveGuardPatched)
+            {
+                if (!_warnedNoGuard)
+                    RogueLog.Warn("[rally] Beggar.RetrieveData guard not patched; 流民归心 disabled to keep saves safe");
+                _warnedNoGuard = true;
+                return;
+            }
             var castle = GameAccess.Kingdom?.castle;
             if (castle == null)
             {
-                RallyGoals.Clear();
+                ReleaseAll("no castle");
                 return;
             }
+            var point = EnsureRallyPoint();
+            if (point == null)
+                return;
             var cx = castle.transform.position.x;
-            float left = cx - DefaultHalfWidth, right = cx + DefaultHalfWidth;
-            foreach (var w in GameAccess.FindAll<Wall>())
-            {
-                var d = w != null ? w._damageable : null;
-                if (d == null || d.isDead)
-                    continue;
-                var x = w.transform.position.x;
-                left = Mathf.Min(left, x);
-                right = Mathf.Max(right, x);
-            }
+            var pos = point.transform.position;
+            if (Mathf.Abs(pos.x - cx) > 0.01f)
+                point.transform.position = new Vector3(cx, pos.y, pos.z);
 
-            RallyGoals.Clear();
-            var seen = new HashSet<IntPtr>();
+            UpdateRallied(point, cx);
+            // Like Baker.CallBeggars: one vagrant per interval, closest first. New calls pause at night; the ones
+            // already called keep their vanilla night behaviour (ducking from enemies).
+            // Vagrants already standing by the castle (e.g. right after loading a save) are taken back at once.
+            if (!RunManager.IsNight)
+                while (RalliedBeggars.Count < RallyCap && CallOne(point, cx) is float d && d <= SpotSpread + ArriveDistance) { }
+        }
+
+        private static void UpdateRallied(Baker point, float cx)
+        {
+            List<IntPtr> gone = null;
+            foreach (var kv in RalliedBeggars)
+            {
+                var r = kv.Value;
+                var b = r.Beggar;
+                string drop = null;
+                if (b == null || !b.isActiveAndEnabled)
+                    drop = "hired or despawned";
+                else
+                {
+                    var baker = b._baker;
+                    if (baker != null && baker.Pointer != point.Pointer)
+                        drop = $"taken by bakery@{baker.transform.position.x:0}";
+                }
+                if (drop != null)
+                {
+                    (gone ??= new List<IntPtr>()).Add(kv.Key);
+                    RogueLog.Info($"[rally] {r.Name} no longer rallied: {drop} (rallied {RalliedBeggars.Count - gone.Count}/{RallyCap})");
+                    continue;
+                }
+
+                // Keeps Idle from looking for the nearest camp (vanilla does that once timeToCamp has passed with no camp).
+                b._idleStarted = Time.time;
+                r.Target = SpotFor(b, cx);
+                if (b.ShouldPlayerControl() || b.IsInert())
+                    continue;
+                var x = b.transform.position.x;
+                var dist = Mathf.Abs(x - r.Target);
+                if (b._baker != null)
+                    continue;
+                if (b.camp != null || dist > RecallDistance)
+                {
+                    b.ComeToBaker(point);
+                    r.Arrived = false;
+                    RogueLog.Info($"[rally] {r.Name} recalled at x={x:0.0} (camp={(b.camp != null ? b.camp.name : "none")}) -> {r.Target:0.0}");
+                }
+                else if (!r.Arrived && dist <= ArriveDistance)
+                {
+                    r.Arrived = true;
+                    RogueLog.Info($"[rally] {r.Name} arrived at x={x:0.0} (spot {r.Target:0.0}, castle {cx:0.0}), waiting to be hired");
+                }
+            }
+            if (gone != null)
+                foreach (var p in gone)
+                    RalliedBeggars.Remove(p);
+        }
+
+        /// <summary>Calls the free vagrant closest to the castle; returns its distance, or null when there is none.</summary>
+        private static float? CallOne(Baker point, float cx)
+        {
+            Beggar best = null;
+            var bestDist = float.MaxValue;
             foreach (var b in GameAccess.FindAll<Beggar>())
             {
-                if (b == null || b._mover == null)
+                if (b == null || !b.isActiveAndEnabled || RalliedBeggars.ContainsKey(b.Pointer))
                     continue;
-                bool inert;
-                try { inert = b.IsInert(); }
-                catch { inert = false; }
-                if (inert)
+                // Same filter as Baker.CallBeggars (not already heading to a bakery, not player-controlled), plus vanilla states we leave alone.
+                if (b.hasFoundBaker || b.ShouldPlayerControl() || b._isEating || b.IsInert())
                     continue;
-                var ptr = b.Pointer;
-                if (!Detached.Contains(ptr))
+                var d = Mathf.Abs(b.transform.position.x - cx);
+                if (d < bestDist)
                 {
-                    if (Detached.Count >= RallyCap)
-                        continue;
-                    DetachFromCamp(b);
-                    Detached.Add(ptr);
+                    bestDist = d;
+                    best = b;
                 }
-                seen.Add(ptr);
-
-                var bx = b.transform.position.x;
-                var side = bx < cx ? -1f : 1f;
-                var goal = (side < 0f ? left : right) - side * GateInset;
-                var mover = b._mover;
-                RallyGoals[mover.Pointer] = (goal, side);
-                // Only vagrants still outside the gate are pulled in; the ones already waiting keep their vanilla idling.
-                if (side * (bx - goal) > 4f && (!mover.movingToGoal || side * (mover.GetGoal().x - goal) > 1f))
-                    mover.SetGoalNoHaglet(goal, b.runSpeed);
             }
-            Detached.RemoveWhere(p => !seen.Contains(p));
+            if (best == null)
+                return null;
+
+            var camp = best.camp;
+            var campInfo = camp != null ? $"camp {camp.name}@{camp.transform.position.x:0}" : "no camp";
+            best.ComeToBaker(point);
+            var r = new Rallied { Beggar = best, Name = best.name + "#" + (best.Pointer.ToInt64() & 0xFFFF).ToString("X4"), Target = SpotFor(best, cx) };
+            RalliedBeggars[best.Pointer] = r;
+            var campLeft = camp != null && camp._beggars != null ? $", camp now {camp._beggars.Count}/{camp.maxBeggars}" : "";
+            RogueLog.Info($"[rally] called {r.Name} from {campInfo} at x={best.transform.position.x:0.0} -> spot {r.Target:0.0} (castle {cx:0.0}{campLeft}, rallied {RalliedBeggars.Count}/{RallyCap})");
+            return bestDist;
         }
 
-        private static void DetachFromCamp(Beggar b)
+        /// <summary>Each vagrant gets its own spot near the castle so they do not stack on one pixel.</summary>
+        private static float SpotFor(Beggar b, float cx)
         {
-            var camp = b.camp;
-            if (camp == null)
+            var h = (int)((b.Pointer.ToInt64() >> 4) % 13);
+            return cx + (h - 6) * (SpotSpread / 6f);
+        }
+
+        private static Baker EnsureRallyPoint()
+        {
+            if (_rallyPoint != null)
+                return _rallyPoint;
+            try
+            {
+                var go = new GameObject("KingdomRogue_RallyPoint");
+                go.SetActive(false);
+                UnityEngine.Object.DontDestroyOnLoad(go);
+                go.hideFlags = HideFlags.HideAndDontSave;
+                var baker = go.AddComponent<Baker>();
+                baker._beggars = new Il2CppSystem.Collections.Generic.List<Beggar>();
+                baker._breads = new Il2CppSystem.Collections.Generic.List<Droppable>();
+                _rallyPoint = baker;
+                RogueLog.Info("[rally] rally point created (inactive Baker, no shop/bread)");
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[rally] rally point creation failed: " + ex.Message);
+            }
+            return _rallyPoint;
+        }
+
+        /// <summary>Card gone / run over: vagrants still on the way stop; all of them go back to vanilla Idle (and find a camp after timeToCamp).</summary>
+        private static void ReleaseAll(string why)
+        {
+            if (RalliedBeggars.Count == 0)
                 return;
-            try { camp.RemoveBeggar(b); }
-            catch (Exception ex) { RogueLog.Debug("BeggarCamp.RemoveBeggar: " + ex.Message); }
-            // The vagrant's own routine still anchors on its camp; outward goals are redirected in SetGoal_Prefix.
-            if (b.camp == null)
-                b.camp = camp;
-            var left = camp._beggars != null ? camp._beggars.Count : -1;
-            RogueLog.Info($"[rally] beggar {b.name} left camp {camp.name}@{camp.transform.position.x:0} (camp now {left}/{camp.maxBeggars}, rallied {Detached.Count + 1}/{RallyCap})");
+            var point = _rallyPoint;
+            var cancelled = 0;
+            foreach (var r in RalliedBeggars.Values)
+            {
+                try
+                {
+                    var b = r.Beggar;
+                    if (b == null || point == null)
+                        continue;
+                    var baker = b._baker;
+                    if (baker != null && baker.Pointer == point.Pointer)
+                    {
+                        b.CancelMoveToBaker();
+                        cancelled++;
+                    }
+                }
+                catch { }
+            }
+            RogueLog.Info($"[rally] released {RalliedBeggars.Count} vagrant(s) ({why}), {cancelled} were still on the way");
+            RalliedBeggars.Clear();
         }
 
-        /// <summary>A rallied vagrant never walks back out past its gate: such goals are moved just inside the gate.</summary>
-        private static void SetGoal_Prefix(Mover __instance, ref float __0)
+        private static void BreadPosition_Postfix(Baker __instance, Beggar beggar, ref float __result)
         {
-            if (RallyGoals.Count == 0 || __instance == null)
+            try
+            {
+                if (_rallyPoint == null || __instance == null || __instance.Pointer != _rallyPoint.Pointer || beggar == null)
+                    return;
+                if (RalliedBeggars.TryGetValue(beggar.Pointer, out var r))
+                    __result = r.Target;
+            }
+            catch { }
+        }
+
+        /// <summary>The rally point has no Persistent component, so a save link to it would throw: save the vagrant as bakery-less.</summary>
+        private static void RetrieveData_Prefix(Beggar __instance, out bool __state)
+        {
+            __state = false;
+            try
+            {
+                if (_rallyPoint == null || __instance == null)
+                    return;
+                var baker = __instance._baker;
+                if (baker != null && baker.Pointer == _rallyPoint.Pointer)
+                {
+                    __instance._baker = null;
+                    __state = true;
+                }
+            }
+            catch { }
+        }
+
+        private static void RetrieveData_Postfix(Beggar __instance, bool __state)
+        {
+            if (!__state)
                 return;
             try
             {
-                if (!RallyGoals.TryGetValue(__instance.Pointer, out var g))
-                    return;
-                if (g.Side * (__0 - g.Goal) > 1f)
-                    __0 = g.Goal - g.Side * UnityEngine.Random.Range(0f, 3f);
+                if (_rallyPoint != null && __instance != null)
+                    __instance._baker = _rallyPoint;
             }
             catch { }
         }
