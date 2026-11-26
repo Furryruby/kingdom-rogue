@@ -262,8 +262,13 @@ namespace KingdomRogue.Run
                     for (var i = 0; i < perSide; i++)
                     {
                         var bp = new EnemyBlueprint(EnemyType.TrollWeak, 0u) { waveType = WaveType.EventWave, trollRetreatAtDawn = true };
-                        if (bp.Instantiate(pos + new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, 0f), parent) != null)
-                            spawned++;
+                        var e = bp.Instantiate(pos + new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, 0f), parent);
+                        if (e == null)
+                            continue;
+                        spawned++;
+                        e.shouldRetreat = false;
+                        e.retreatAtDawn = true;
+                        NoonRaiderIds.Add(e.gameObject.GetInstanceID());
                     }
                 }
                 RogueLog.Info($"[negative] N6 noon raid: {spawned} small trolls ({perSide}/side) at {string.Join(", ", where)}");
@@ -273,9 +278,16 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Warn("[negative] N6 noon raid failed: " + ex.Message); }
         }
 
+        /// <summary>
+        /// N6 raiders spawned this afternoon (instance ids). Daytime trolls would otherwise turn back to the portal (Troll.ShouldRetreat);
+        /// DifficultyHooks keeps them attacking until nightfall, after which they are ordinary night trolls that retreat at the next dawn.
+        /// </summary>
+        public static readonly HashSet<int> NoonRaiderIds = new();
+
         /// <summary>From RunManager.OnNightfall.</summary>
         public static void OnNightfall()
         {
+            NoonRaiderIds.Clear();
             var n = Stacks("N7");
             if (n <= 0)
                 return;

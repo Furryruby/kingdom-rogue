@@ -39,6 +39,8 @@ namespace KingdomRogue.Systems
                 harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.PickupLoot)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(PickupLoot_Postfix))));
             Try("Troll.Update", () =>
                 harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.Update)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollUpdate_Postfix))));
+            Try("Troll.ShouldRetreat", () =>
+                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ShouldRetreat)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(ShouldRetreat_Postfix))));
             var hunterWall = new HarmonyMethod(typeof(DifficultyHooks), nameof(HunterWall_Prefix));
             Try("Troll.TryDamage", () => harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.TryDamage)), prefix: hunterWall));
             Try("Troll.ApplyCollisionDamage", () => harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ApplyCollisionDamage)), prefix: hunterWall));
@@ -281,6 +283,28 @@ namespace KingdomRogue.Systems
                 __instance._mover?.SetGoal(kx, __instance.WalkSpeed);
             }
             catch (Exception ex) { RogueLog.Debug("TrollUpdate_Postfix: " + ex.Message); }
+        }
+
+        private static readonly HashSet<int> LoggedRaiderHolds = new();
+
+        /// <summary>K8 N6 白日骚扰: the afternoon raiders keep attacking until nightfall instead of turning back because it is daytime (a raider carrying loot still leaves).</summary>
+        private static void ShouldRetreat_Postfix(Troll __instance, ref bool __result)
+        {
+            if (!__result || NegativeEffects.NoonRaiderIds.Count == 0 || __instance == null || RunManager.IsNight)
+                return;
+            try
+            {
+                var id = __instance.gameObject.GetInstanceID();
+                if (!NegativeEffects.NoonRaiderIds.Contains(id) || __instance.loot != null)
+                    return;
+                __result = false;
+                __instance.shouldRetreat = false;
+                if (LoggedRaiderHolds.Add(id))
+                    RogueLog.Info($"[negative] N6 raider {__instance.Type} @{__instance.transform.position.x:F0}: daytime retreat suppressed until nightfall");
+                if (LoggedRaiderHolds.Count > 64)
+                    LoggedRaiderHolds.Clear();
+            }
+            catch (Exception ex) { RogueLog.Debug("ShouldRetreat_Postfix: " + ex.Message); }
         }
 
         private static bool HunterWall_Prefix(Troll __instance, Damageable __0)
