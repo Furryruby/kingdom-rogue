@@ -156,6 +156,9 @@ namespace KingdomRogue.Run
                 else if (Run.PendingDrafts > 0)
                 {
                     Run.PendingDrafts--;
+                    Run.OfferIsPeriodic = Run.PendingPeriodic > 0;
+                    if (Run.OfferIsPeriodic)
+                        Run.PendingPeriodic--;
                     GenerateOffer();
                     MarkDirty();
                 }
@@ -261,6 +264,15 @@ namespace KingdomRogue.Run
                 if (!run.Picks.ContainsKey(id))
                     RogueLog.Info($"Unknown card id skipped: {id}");
                 run.PickOrder.RemoveAll(i => i == id);
+            }
+            // Cards whose max level was lowered (v4: 淬火箭头, 神射手, 锁子甲) keep only the new maximum.
+            foreach (var kv in run.Picks.ToList())
+            {
+                var def = UpgradeCatalog.Get(kv.Key);
+                if (def == null || def.IsRepeatable || kv.Value <= def.MaxStacks)
+                    continue;
+                RogueLog.Info($"Card stacks clamped: {kv.Key} {kv.Value} -> {def.MaxStacks}");
+                run.Picks[kv.Key] = def.MaxStacks;
             }
             if (run.CurrentOffer.Count > 0)
             {
@@ -398,6 +410,7 @@ namespace KingdomRogue.Run
                 // J7: the periodic draft (every 4th dawn); 狂潮之约 doubles exactly this one.
                 var periodic = Math.Max(1, Stats.DraftsPerDawn);
                 Run.PendingDrafts += periodic;
+                Run.PendingPeriodic += periodic;
                 Push($"第 {Run.DawnCount} 个黎明：定期抽卡 +{periodic}", new Color(1f, 0.85f, 0.4f));
                 RogueLog.Info($"Periodic draft +{periodic} at dawn {Run.DawnCount} (every {every})");
             }
@@ -420,6 +433,7 @@ namespace KingdomRogue.Run
             }
             if (Run.GreedNightsLeft > 0)
                 Run.GreedNightsLeft--;
+            Run.LandingBattleTonight = false;
 
             try { KingdomEffects.OnDawn(Run, Stats, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("KingdomEffects.OnDawn: " + ex); }
@@ -704,11 +718,14 @@ namespace KingdomRogue.Run
 
         private static bool IsEpic(UpgradeDef def) => def != null && def.Rarity == Rarity.Epic;
 
+        /// <summary>远洋商路: extra choices of the open periodic draft.</summary>
+        private static int PeriodicExtraChoices => Run.OfferIsPeriodic && Stats.SeaRoute ? Run.SeaRouteBonus : 0;
+
         private static List<string> BuildOffer()
         {
             var pool = UpgradeCatalog.All.Where(IsAvailable).ToList();
             var offer = new List<string>();
-            var count = Math.Min(ChoiceCount, pool.Count);
+            var count = Math.Min(Math.Min(MaxOfferSize, ChoiceCount + PeriodicExtraChoices), pool.Count);
 
             // Prefer one card per school so every draft is a real choice of direction.
             var schools = new HashSet<School>();
@@ -748,6 +765,8 @@ namespace KingdomRogue.Run
             Run.CurrentOffer = BuildOffer();
             Run.OfferIsContract = false;
             Run.OfferIsHeirloom = false;
+            if (PeriodicExtraChoices > 0)
+                RogueLog.Info($"[draft] periodic offer: 远洋商路 +{PeriodicExtraChoices} choices -> {Run.CurrentOffer.Count} cards");
         }
 
         /// <summary>传家宝: 3 random basic cards (different schools where possible), pick 1; no reroll.</summary>
@@ -985,6 +1004,7 @@ namespace KingdomRogue.Run
             Run.CurrentOffer = new List<string>();
             Run.OfferIsContract = false;
             Run.OfferIsHeirloom = false;
+            Run.OfferIsPeriodic = false;
             if (def == null)
                 return;
 
@@ -1041,9 +1061,6 @@ namespace KingdomRogue.Run
             stats.PriceDiscount = Mathf.Clamp(stats.PriceDiscount, -0.5f, 0.6f);
             stats.ArcherCooldownMult = Mathf.Max(0.35f, stats.ArcherCooldownMult);
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
-            stats.UnitDamageTakenMult = Mathf.Max(0.3f, stats.UnitDamageTakenMult);
-            stats.WallDamageTakenMult = Mathf.Max(0.2f, stats.WallDamageTakenMult);
-            stats.KnightTakenMult = Mathf.Max(0.2f, stats.KnightTakenMult);
             Stats = stats;
             StatsChanged?.Invoke();
         }

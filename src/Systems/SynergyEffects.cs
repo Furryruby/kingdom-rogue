@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -47,8 +47,8 @@ namespace KingdomRogue.Systems
                     Name2 = "火箭 Ⅱ", Desc2 = "火箭概率提高到 25%（与「火焰箭雨」概率相加）" },
             new() { School = School.Bulwark, Name1 = "石匠号子", Desc1 = "城墙、箭塔的建造与升级工时 -30%",
                     Name2 = "夜幕加固", Desc2 = "每晚开始时所有城墙回满生命" },
-            new() { School = School.Siege, Name1 = "熟练工兵", Desc1 = "当前地图有的工程兵种（投石机、弩炮、长矛兵，以及忍者、狂战士、战魂）伤害 +20%",
-                    Name2 = "烈焰弹", Desc2 = "工程兵种伤害合计 +50%；本图有投石机时，投石机命中处的敌人被点燃（3 秒，每秒 1 点灼烧，吃火油桶、焦土加成）" },
+            new() { School = School.Siege, Name1 = "熟练工兵", Desc1 = "当前地图有的工程兵种（投石机、弩炮、长矛兵，以及忍者、狂战士、战魂）双倍伤害概率 +20%",
+                    Name2 = "烈焰弹", Desc2 = "工程兵种双倍伤害概率合计 +50%；本图有投石机时，投石机命中处的敌人被点燃（3 秒，每秒 1 点灼烧，吃火油桶、焦土加成）" },
             new() { School = School.Crown, Name1 = "王室恩赏", Desc1 = "每登上一个新岛，重抽次数 +1",
                     Name2 = "王冠威仪", Desc2 = "本局王卡上限 +1（与传承「王冠扩容」叠加）" },
             new() { School = School.Blood, Name1 = "猩红预兆", Desc1 = "血月当晚获得 1 次王冠护符（不叠加到下一晚）",

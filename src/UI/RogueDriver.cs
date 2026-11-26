@@ -57,6 +57,7 @@ namespace KingdomRogue.UI
                 KingdomEffects.Tick();
                 VoyageEffects.Tick();
                 HuntEffects.Tick();
+                HarvestEffects.Tick();
                 SynergyEffects.Tick();
                 DifficultyManager.Tick();
                 DifficultyHooks.Tick();

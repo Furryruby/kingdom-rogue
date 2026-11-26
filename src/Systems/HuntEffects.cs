@@ -23,12 +23,40 @@ namespace KingdomRogue.Systems
 
         public static bool IsWildlife(GameObject go) => go.GetComponent<Deer>() != null || go.GetComponent<Boar>() != null || IsRabbit(go);
 
+        public const int MaxHerdDeer = 8;
+        public const int TrainingKills = 3;
+
         public static void OnDawn(RogueStats stats)
         {
+            if (HunterKills.Count > 0)
+                RogueLog.Info($"[hunt] 猎手训练 reset at dawn ({HunterKills.Count} archers had kills)");
+            HunterKills.Clear();
             try { SpawnRabbits(stats, false); }
             catch (Exception ex) { RogueLog.Error("SpawnRabbits: " + ex); }
+            if (stats.DeerHerdPerDawn > 0)
+                CloneDeer(stats.DeerHerdPerDawn, MaxHerdDeer, "鹿群", false);
             SpawnDeer(stats, false);
         }
+
+        // ───────────── 猎手训练: wildlife kills of the day speed the archer up for the night ─────────────
+
+        private static readonly Dictionary<IntPtr, int> HunterKills = new();
+
+        public static void OnArcherHunt(GameObject attacker, RogueStats stats)
+        {
+            var archer = attacker != null ? attacker.GetComponent<Archer>() : null;
+            if (archer == null || stats.HunterTrainingPct <= 0f)
+                return;
+            var ptr = archer.Pointer;
+            var n = HunterKills.TryGetValue(ptr, out var k) ? k : 0;
+            if (n >= TrainingKills)
+                return;
+            HunterKills[ptr] = ++n;
+            RogueLog.Info($"[hunt] 猎手训练 {archer.name}: kill {n}/{TrainingKills} today -> tonight cooldown -{stats.HunterTrainingPct * n * 100f:0}%");
+        }
+
+        public static int TrainedKills(Archer archer) =>
+            archer != null && HunterKills.TryGetValue(archer.Pointer, out var n) ? n : 0;
 
         // ───────────── Rabbits ─────────────
 
@@ -160,20 +188,30 @@ namespace KingdomRogue.Systems
         // ───────────── Deer (count bonuses come with the H3 bonds) ─────────────
 
         /// <summary>Clones living deer next to themselves; vanilla has no public deer spawner to call.</summary>
-        public static int SpawnDeer(RogueStats stats, bool debug)
+        public static int SpawnDeer(RogueStats stats, bool debug) =>
+            CloneDeer(debug ? Math.Max(1, stats.DeerPerDawn) : stats.DeerPerDawn, MaxDeer, "鹿群迁徙", debug);
+
+        private static int CloneDeer(int want, int cap, string label, bool debug)
         {
+            if (want <= 0)
+                return 0;
             var alive = GameAccess.FindAll<Deer>().Where(d => d != null && d._damageable != null && !d._damageable.isDead).ToList();
             if (alive.Count == 0)
             {
                 if (debug)
                     RunManager.Push("调试：附近没有活着的鹿可以复制", Color.cyan);
+                else
+                    RogueLog.Info($"{label}: no living deer to clone");
                 return 0;
             }
 
-            var want = debug ? Math.Max(1, stats.DeerPerDawn) : stats.DeerPerDawn;
-            want = Math.Min(want, MaxDeer - alive.Count);
+            want = Math.Min(want, cap - alive.Count);
             if (want <= 0)
+            {
+                if (!debug)
+                    RogueLog.Info($"{label}: deer cap reached ({alive.Count}/{cap})");
                 return 0;
+            }
 
             var spawned = 0;
             for (var i = 0; i < want; i++)
@@ -194,8 +232,8 @@ namespace KingdomRogue.Systems
             }
             if (spawned > 0)
             {
-                RunManager.Push($"鹿群迁徙：{spawned} 头鹿来到了森林", RunManager.SchoolColor(School.Hunt));
-                RogueLog.Info($"Spawned {spawned} deer (alive before: {alive.Count})");
+                RunManager.Push($"{label}：{spawned} 头鹿来到了森林", RunManager.SchoolColor(School.Hunt));
+                RogueLog.Info($"Spawned {spawned} deer by {label} (alive before: {alive.Count}, cap {cap})");
             }
             return spawned;
         }

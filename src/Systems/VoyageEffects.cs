@@ -313,8 +313,22 @@ namespace KingdomRogue.Systems
         private static int Count(Dictionary<string, int> counts, string kind) =>
             counts != null && counts.TryGetValue(kind, out var n) ? n : 0;
 
+        public const int SeaRouteMax = 2;
+
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
+            if (newLand && s.LandingBattle)
+            {
+                run.LandingBattleTonight = true;
+                RunManager.Push("登陆战：今晚全体友军 30% 概率双倍伤害、30% 概率挡下伤害", RunManager.SchoolColor(School.Voyage), 8f);
+                RogueLog.Info("[landing] 登陆战 active until the next dawn");
+            }
+            if (newLand && s.SeaRoute && run.SeaRouteBonus < SeaRouteMax)
+            {
+                run.SeaRouteBonus++;
+                RunManager.Push($"远洋商路：定期抽卡选项 +{run.SeaRouteBonus}", RunManager.SchoolColor(School.Voyage), 8f);
+                RogueLog.Info($"[landing] 远洋商路 periodic draft choices +{run.SeaRouteBonus}");
+            }
             run.Veterans ??= new Dictionary<string, int>();
             var voyage = run.LastVoyage ?? new Dictionary<string, int>();
             var player = GameAccess.MainPlayer();
@@ -373,10 +387,10 @@ namespace KingdomRogue.Systems
 
         public static void ApplyVeterans(RunState run, RogueStats s)
         {
-            // Additive per head: total bonus = headcount x per-head value, applied once as a single multiplier.
-            s.ArrowDamageMult *= ArcherMult(s, V(run, "Archer"));
-            s.KnightTakenMult *= KnightTakenFactor(s, V(run, "Knight"));
-            s.SiegeDamageMult *= PikemanMult(s, V(run, "Pikeman"));
+            // Additive per head: total bonus = headcount x per-head value, added to the card percentages (K6 chances).
+            s.ArrowDamageMult += ArcherMult(s, V(run, "Archer")) - 1f;
+            s.KnightTakenMult -= 1f - KnightTakenFactor(s, V(run, "Knight"));
+            s.SiegeDamageMult += PikemanMult(s, V(run, "Pikeman")) - 1f;
             if (s.VeteranWorkerPct > 0f)
                 s.WorkerWorkTimeMult *= WorkerFactor(s, V(run, "Worker"));
             if (s.VeteranFarmers)
@@ -390,22 +404,22 @@ namespace KingdomRogue.Systems
         private static float WorkerFactor(RogueStats s, int n) => Mathf.Max(0.5f, 1f - s.VeteranWorkerPct * n);
         private static int FarmerCoins(int n) => n / 5;
 
-        /// <summary>Resolved totals for the landing toast, e.g. "弓手 12 名 → 弓箭伤害 +60%".</summary>
+        /// <summary>Resolved totals for the landing toast, e.g. "弓手 12 名 → 弓箭双倍伤害概率 +60%".</summary>
         private static List<string> DescribeVeteranBonuses(RunState run, RogueStats s)
         {
             var parts = new List<string>();
             var a = V(run, "Archer");
             if (a > 0 && s.VeteranArcherPct > 0f)
-                parts.Add($"弓手 {a} 名 → 弓箭伤害 +{Mathf.RoundToInt((ArcherMult(s, a) - 1f) * 100f)}%");
+                parts.Add($"弓手 {a} 名 → 弓箭双倍伤害概率 +{Mathf.RoundToInt((ArcherMult(s, a) - 1f) * 100f)}%");
             var k = V(run, "Knight");
             if (k > 0 && s.VeteranKnightPct > 0f)
-                parts.Add($"骑士 {k} 名 → 受到伤害 -{Mathf.RoundToInt((1f - KnightTakenFactor(s, k)) * 100f)}%");
+                parts.Add($"骑士 {k} 名 → 挡下伤害概率 +{Mathf.RoundToInt((1f - KnightTakenFactor(s, k)) * 100f)}%");
             var w = V(run, "Worker");
             if (w > 0 && s.VeteranWorkerPct > 0f)
                 parts.Add($"工人 {w} 名 → 工时 -{Mathf.RoundToInt((1f - WorkerFactor(s, w)) * 100f)}%");
             var p = V(run, "Pikeman");
             if (p > 0 && s.VeteranPikemanPct > 0f)
-                parts.Add($"长枪兵 {p} 名 → 攻城伤害 +{Mathf.RoundToInt((PikemanMult(s, p) - 1f) * 100f)}%");
+                parts.Add($"长枪兵 {p} 名 → 攻城双倍伤害概率 +{Mathf.RoundToInt((PikemanMult(s, p) - 1f) * 100f)}%");
             var f = V(run, "Farmer");
             if (f > 0 && s.VeteranFarmers)
                 parts.Add($"农民 {f} 名 → 每块农田收获 +{FarmerCoins(f)} 金币");

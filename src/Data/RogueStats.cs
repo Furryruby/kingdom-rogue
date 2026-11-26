@@ -8,6 +8,8 @@ namespace KingdomRogue.Data
     {
         // Economy
         public float CoinBonusChance;
+        /// <summary>金库士气: main-purse coins and gems raise attack speed (StatApplier.MoraleBonus).</summary>
+        public bool TreasuryMorale;
         public float InterestPct;
         public int InterestCap;
         public float InterestCapMult = 1f;
@@ -15,6 +17,8 @@ namespace KingdomRogue.Data
         public float PriceDiscount;
         public int GemEveryNDawns;
         public int BeggarsPerDawn;
+        /// <summary>流民归心: vagrants leave their camps and wait at the town gate (HarvestEffects).</summary>
+        public bool BeggarRally;
         public int ExtraDraftChoices;
         /// <summary>Extra reroll charges granted on every new island (crown bond, 命运丝线, 命运骰子); the base 3 is RunManager.BaseRerollsPerIsland.</summary>
         public int RerollsPerIsland;
@@ -34,9 +38,19 @@ namespace KingdomRogue.Data
         public float DeerCoinMult = 1f;
         public float HuntRangeMult = 1f;
         public float GemShardChance;
+        /// <summary>猎手训练: night cooldown cut per wildlife kill of that archer today (first HuntEffects.TrainingKills kills).</summary>
+        public float HunterTrainingPct;
+        /// <summary>鹿群: deer cloned at dawn, up to HuntEffects.MaxHerdDeer alive.</summary>
+        public int DeerHerdPerDawn;
 
-        // Combat
+        // Combat. K6: the "...Mult" damage fields are 1 + Σ(+X%) − Σ(−X%) (cards add/subtract, never multiply); DamageHooks turns the part
+        // above 1 into a double-damage chance and the part below 1 into a halve/block chance. The true multipliers are FireDamageMult,
+        // MarksmanDamageMult, CritMult, RoyalArtilleryMult and the "...X" fields.
         public float ArrowDamageMult = 1f;
+        /// <summary>兵工厂: ×N on catapult, ballista and pikeman damage.</summary>
+        public float EngineerDamageX = 1f;
+        /// <summary>猎手之眼: ×N on archer damage to wildlife.</summary>
+        public float WildlifeDamageX = 1f;
         public float ArcherCooldownMult = 1f;
         public float ArcherRangeMult = 1f;
         public float KnightDamageMult = 1f;
@@ -81,6 +95,10 @@ namespace KingdomRogue.Data
 
         // Harvest / economy extras
         public int ExtraFarmlandsPerFarmhouse;
+        /// <summary>伐木: extra coins on every tree a worker chops down.</summary>
+        public int LumberCoins;
+        /// <summary>勤勉农夫: farmers keep farming at night and never flee.</summary>
+        public bool TirelessFarmers;
         public float FarmYieldMult = 1f;
         public int WinterCoinsPerFarmland;
         public int DawnCoinsPerFarmland;
@@ -109,10 +127,10 @@ namespace KingdomRogue.Data
         public float NinjaTakenMult = 1f;
         public float BerserkerDamageMult = 1f;
         public float BerserkerHpMult = 1f;
-        public float GhostDamageMult = 1f;
-        public float GhostDurationMult = 1f;
-        public float BombPriceCut;
-        public float BombRollSpeedMult = 1f;
+        /// <summary>守城工事: price cut for the catapult workshop / oil barrels / pike shop / ballista tower upgrade.</summary>
+        public float SiegePriceCut;
+        /// <summary>守城工事: catapult crank rate and ballista reload speed bonus.</summary>
+        public float SiegeReloadPct;
 
         // Bulwark / knight / crown extras
         public int WallRegenPerTick;
@@ -167,6 +185,10 @@ namespace KingdomRogue.Data
         public float VeteranPikemanPct;
         public bool VeteranFarmers;
         public bool HermesPurse;
+        /// <summary>登陆战: the night after landing on a new island (RunState.LandingBattleTonight).</summary>
+        public bool LandingBattle;
+        /// <summary>远洋商路: periodic drafts get RunState.SeaRouteBonus extra choices.</summary>
+        public bool SeaRoute;
 
         // ───────────── School bonds (H1–H4, H6) — all derived from the held cards in SynergyEffects.Apply ─────────────
         /// <summary>School points (index = (int)School). Derived from the picks, never saved.</summary>
