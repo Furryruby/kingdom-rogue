@@ -42,6 +42,7 @@ namespace KingdomRogue.UI
 
                 // 手柄：读取一次本帧输入（无手柄时几乎零开销）；菜单里长按 View 也能切换总开关。
                 GamepadInput.Tick();
+                RogueDebug.TickClock();
 
                 if (!Plugin.ModEnabled.Value)
                 {

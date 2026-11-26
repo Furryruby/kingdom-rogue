@@ -10,35 +10,68 @@ namespace KingdomRogue.Systems
     /// <summary>Debug-only helpers (dumps for the test log, fast clock). Nothing here runs unless a debug hotkey is pressed.</summary>
     internal static class RogueDebug
     {
-        private static bool _fast;
+        private const float FastClock = 20f, SlowClock = 0.25f;
+
+        /// <summary>Director whose clock a debug key changed this session (null = none); the multiplier never outlives it.</summary>
+        private static IntPtr _clockDir;
 
         /// <summary>Ctrl+F7: toggles the in-game clock between normal and x20 speed (skips nights/days quickly).</summary>
-        public static void ToggleFastClock()
-        {
-            var dir = GameAccess.Director;
-            if (dir == null)
-                return;
-            _fast = !_fast;
-            try { dir.ClockSpeedModifier = _fast ? 20f : 1f; }
-            catch (Exception ex) { RogueLog.Warn("ClockSpeedModifier: " + ex.Message); }
-            RogueLog.Info($"Debug: clock speed x{(_fast ? 20 : 1)}");
-            RunManager.Push(_fast ? "调试：时间 ×20" : "调试：时间恢复正常", Color.cyan);
-        }
-
-        private static bool _slow;
+        public static void ToggleFastClock() => ToggleClock(FastClock);
 
         /// <summary>Alt+Ctrl+F7: toggles a x0.25 clock (nights last 4x longer in real time, so slow-walking enemies actually reach the archers).</summary>
-        public static void ToggleSlowClock()
+        public static void ToggleSlowClock() => ToggleClock(SlowClock);
+
+        private static void ToggleClock(float speed)
         {
             var dir = GameAccess.Director;
             if (dir == null)
                 return;
-            _slow = !_slow;
-            _fast = false;
-            try { dir.ClockSpeedModifier = _slow ? 0.25f : 1f; }
+            float cur;
+            try { cur = dir.ClockSpeedModifier; }
+            catch { cur = 1f; }
+            var on = !Mathf.Approximately(cur, speed);
+            try { dir.ClockSpeedModifier = on ? speed : 1f; }
             catch (Exception ex) { RogueLog.Warn("ClockSpeedModifier: " + ex.Message); }
-            RogueLog.Info($"Debug: clock speed x{(_slow ? 0.25f : 1f)}");
-            RunManager.Push(_slow ? "调试：时间 ×0.25" : "调试：时间恢复正常", Color.cyan);
+            _clockDir = on ? dir.Pointer : IntPtr.Zero;
+            RogueLog.Info($"Debug: clock speed x{(on ? speed : 1f):0.##}");
+            RunManager.Push(on ? $"调试：时间 ×{speed:0.##}" : "调试：时间恢复正常", Color.cyan);
+        }
+
+        private static float _nextClockCheck;
+
+        /// <summary>
+        /// The game saves Director.ClockSpeedModifier with the campaign (DirectorData.clockSpeedModifier), so a debug x20 / x0.25 left on at save time
+        /// came back after a restart. Twice a second: a debug value this session did not set (loaded from a save, or a new Director), or any debug
+        /// value once DebugHotkeys is off, is put back to x1.
+        /// </summary>
+        public static void TickClock()
+        {
+            if (Time.realtimeSinceStartup < _nextClockCheck)
+                return;
+            _nextClockCheck = Time.realtimeSinceStartup + 0.5f;
+            var dir = GameAccess.Director;
+            if (dir == null)
+                return;
+            try
+            {
+                var cur = dir.ClockSpeedModifier;
+                if (!Mathf.Approximately(cur, FastClock) && !Mathf.Approximately(cur, SlowClock))
+                {
+                    _clockDir = IntPtr.Zero;
+                    return;
+                }
+                var debugOn = Plugin.DebugHotkeys != null && Plugin.DebugHotkeys.Value;
+                var ours = dir.Pointer == _clockDir;
+                if (debugOn && ours)
+                    return;
+                // x0.25 is only undone when this session set it: a slow clock from elsewhere may be the game's own (ghost hints carry a clock modifier).
+                if (!ours && !Mathf.Approximately(cur, FastClock))
+                    return;
+                dir.ClockSpeedModifier = 1f;
+                _clockDir = IntPtr.Zero;
+                RogueLog.Info($"Debug: clock speed x{cur:0.##} -> x1 ({(debugOn ? "left over from a save / earlier session" : "debug hotkeys off")})");
+            }
+            catch (Exception ex) { RogueLog.Debug("TickClock: " + ex.Message); }
         }
 
         /// <summary>Payables within 14 units of the monarch: type, x, price, whether the monarch could pay.</summary>
