@@ -44,8 +44,11 @@ namespace KingdomRogue.Run
         public bool RedMoonTonight { get; set; }
         public bool SacrificeActive { get; set; }
         public int LoanDawnsLeft { get; set; }
+        /// <summary>Obsolete (K7: contracts removed). Only read from old saves by the contract migration, then zeroed.</summary>
         public int GreedNightsLeft { get; set; }
+        /// <summary>Obsolete (K7), see <see cref="GreedNightsLeft"/>.</summary>
         public int PendingContracts { get; set; }
+        /// <summary>Obsolete (K7), see <see cref="GreedNightsLeft"/>.</summary>
         public bool OfferIsContract { get; set; }
         public int DestinyUsedLand { get; set; } = -1;
         public bool Ended { get; set; }
@@ -103,6 +106,8 @@ namespace KingdomRogue.Run
         public int SeaRouteBonus { get; set; }
         /// <summary>登陆战: set when landing on a new island, cleared at the next dawn.</summary>
         public bool LandingBattleTonight { get; set; }
+        /// <summary>K7: the contract/curse migration already ran on this save.</summary>
+        public bool ContractsMigrated { get; set; }
 
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }

@@ -15,6 +15,8 @@ namespace KingdomRogue.Run
         /// </summary>
         public static List<string> DescribeLines() => new();
 
+        public static bool ChoicePending => false;
+
         public static string PageText()
         {
             var sb = new StringBuilder();

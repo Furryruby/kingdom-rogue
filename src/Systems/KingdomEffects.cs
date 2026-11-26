@@ -130,7 +130,7 @@ namespace KingdomRogue.Systems
             return false;
         }
 
-        /// <summary>孤王之约: the first hit on an ally near the monarch each night opens a short shield.</summary>
+        /// <summary>孤王: the first hit on an ally near the monarch each night opens a short shield.</summary>
         public static bool TryLoneKing(float victimX)
         {
             if (_loneKingUsed || !RunManager.IsNight)
@@ -142,7 +142,7 @@ namespace KingdomRogue.Systems
             if (Mathf.Abs(px - victimX) > 8f)
                 return false;
             _loneKingUsed = true;
-            AddZone(px, 8f, 5f, "孤王之约");
+            AddZone(px, 8f, 5f, "孤王");
             return true;
         }
 
@@ -226,12 +226,6 @@ namespace KingdomRogue.Systems
                 run.LoanDawnsLeft--;
                 var paid = GameAccess.TakeCoins(player, 2);
                 RunManager.Push($"高利贷：还款 {paid} 金币（还剩 {run.LoanDawnsLeft} 天）", RunManager.SchoolColor(School.Treasury));
-            }
-
-            if (s.DawnCoinTax > 0 && player != null)
-            {
-                var paid = GameAccess.TakeCoins(player, s.DawnCoinTax);
-                RunManager.Push($"劳役之约：支付 {paid} 金币劳役税", RunManager.SchoolColor(School.Blood));
             }
         }
 

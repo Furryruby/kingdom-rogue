@@ -215,8 +215,8 @@ namespace KingdomRogue.UI
             }
 
             // ── mode switching ──
-            // J3: a pending draft / heirloom / contract also switches the pad into mod mode (the game is paused, the choice is mandatory).
-            var panel = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.ContractOpen || RunManager.DraftPending;
+            // J3: a pending draft / heirloom / 先见 choice also switches the pad into mod mode (the game is paused, the choice is mandatory).
+            var panel = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.DraftPending;
             if (panel && !_prevAuto)
                 _manual = false;   // a paused panel takes over; afterwards play continues normally
             _prevAuto = panel;
@@ -410,14 +410,12 @@ namespace KingdomRogue.UI
                 return $"↑↓ 选择　{a} 买一级　{K(PadBtn.North)} 退一级　←→ / {K(PadBtn.LB)}{K(PadBtn.RB)} 切换流派偏好　{K(PadBtn.West)} 全部退款　{K(PadBtn.Menu)} 确认并开始";
             if (RunManager.CrownPanelOpen)
                 return $"←→ 王冠等级　↑↓ 开局祝福　{a} 确认并开始";
-            if (RunManager.ContractOpen)
-                return $"←→ 选择契约　{a} 签订　{K(PadBtn.North)} 详情　（契约必须签订）";
             if (UiDetails)
                 return $"↑↓ 滚动　{K(PadBtn.LB)}{K(PadBtn.RB)} 切换「本局强化 / 流派羁绊 / 负面效果」页　{K(PadBtn.North)} / {K(PadBtn.East)} 关闭详情（游戏暂停中）";
             if (UiOfferShown)
             {
                 var run = RunManager.Run;
-                var reroll = run != null && !RunManager.Stats.NoRerolls && !run.OfferIsHeirloom
+                var reroll = run != null && !run.OfferIsHeirloom
                     ? (RunManager.CanReroll
                         ? $"　{K(PadBtn.West)} 重抽 ×{run.RerollCharges}（{RunManager.RerollCost} 金）"
                         : $"　<color=#757575>[{PadDevice.Label(PadBtn.West)}] 重抽 ×{run.RerollCharges}（{RunManager.RerollCost} 金）</color>")

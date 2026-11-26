@@ -213,15 +213,14 @@ namespace KingdomRogue.Data
         /// <summary>Veterans per kind: 15, or 25 with the voyage bond (6 points).</summary>
         public int VeteranCap = 15;
 
-        // Contracts
-        public float ContractOutgoingMult = 1f;
-        public float ContractIncomingMult = 1f;
-        public int DawnCoinTax;
-        /// <summary>诅咒「漏底钱袋」: fraction of the purse lost every dawn.</summary>
-        public float DawnPurseLossPct;
+        // K7 fusions (former contract boons)
+        /// <summary>孤王: the first hit on an ally near the monarch each night opens a short shield.</summary>
         public bool LoneKing;
-        public bool NoRerolls;
-        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4): 1, or 2 with 狂潮之约.</summary>
+        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4): 1, or 2 with 丰年.</summary>
         public int DraftsPerDawn = 1;
+
+        // K8/K9 negative effects (NegativeEffects.Apply)
+        /// <summary>R8 腐蚀: chance that a hit on a wall deals double damage (added on its own, not netted against the wall block chances).</summary>
+        public float WallCorrosion;
     }
 }

@@ -69,7 +69,7 @@ namespace KingdomRogue.Systems
                 if (kv.Value <= 0)
                     continue;
                 var def = UpgradeCatalog.Get(kv.Key);
-                if (def == null || def.IsContract || def.Id == HermesCardId)
+                if (def == null || def.Id == HermesCardId)
                     continue;
                 if (def.IsKing)
                 {
@@ -115,7 +115,7 @@ namespace KingdomRogue.Systems
         /// <summary>Text for the "+1 骑士" badge on a card face and in the card list export.</summary>
         public static string PointBadge(UpgradeDef def)
         {
-            if (def == null || def.IsContract)
+            if (def == null)
                 return "";
             if (def.Id == HermesCardId)
                 return "钱袋等级 +1（不计点）";
@@ -1172,7 +1172,7 @@ namespace KingdomRogue.Systems
         {
             var sb = new StringBuilder();
             sb.AppendLine("<b><color=#FFD54F>流派羁绊</color></b>　<color=#9E9E9E>（Tab 切回「本局强化」）</color>");
-            sb.AppendLine("<color=#9E9E9E>计点：每张卡每层给所属流派 1 点；融合卡两个流派各 1 点；王卡 / 进阶王卡各 2 点；契约和「赫尔墨斯钱袋」不计点。点数随持有的卡实时变化。</color>");
+            sb.AppendLine("<color=#9E9E9E>计点：每张卡每层给所属流派 1 点；融合卡两个流派各 1 点；王卡 / 进阶王卡各 2 点；「赫尔墨斯钱袋」不计点。点数随持有的卡实时变化。</color>");
             sb.AppendLine();
             var pts = s.SchoolPoints;
 
