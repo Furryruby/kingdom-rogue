@@ -54,6 +54,9 @@ namespace KingdomRogue.Core
             public IControllerTemplateAxis[] Axes;        // LT, RT
             public IControllerTemplateAxis StickX, StickY;
             public string Name;
+            public int OwnerIndex = -1;                  // 0 = P1, 1 = P2, -1 = not assigned to a player yet
+            public PadBtn Held, Prev;
+            public bool Primed;
         }
 
         private static readonly PadBtn[] ButtonOrder =
@@ -140,6 +143,8 @@ namespace KingdomRogue.Core
             // The owners may change below: give the old owners' maps back first, the caller's watchdog re-blocks the new set.
             if (Blocked.Count > 0)
                 Restore();
+            RestoreReserved();
+            _reserved = PadBtn.None;
             Handles.Clear();
             Owners.Clear();
             var seen = new HashSet<int>();
@@ -160,7 +165,7 @@ namespace KingdomRogue.Core
                 Owners.Add(p);
                 var joys = p.controllers.Joysticks;
                 for (var ji = 0; ji < p.controllers.joystickCount; ji++)
-                    TryAdd(joys[ji], p, seen);
+                    TryAdd(joys[ji], p, pi, seen);
             }
             // A pad that is connected but not assigned to any player we read yet (assignJoysticksToPlayingPlayersOnly: the second pad
             // stays unassigned until P2 joins). Read it too with AllowP2, otherwise only when there is no other pad.
@@ -168,7 +173,7 @@ namespace KingdomRogue.Core
             {
                 var all = ReInput.controllers.Joysticks;
                 for (var ji = 0; ji < ReInput.controllers.joystickCount; ji++)
-                    TryAdd(all[ji], null, seen);
+                    TryAdd(all[ji], null, -1, seen);
             }
 
             HardwareName = Handles.Count > 0 ? Handles[0].Name : "";
@@ -186,7 +191,7 @@ namespace KingdomRogue.Core
             RogueLog.Info(sb.ToString());
         }
 
-        private static void TryAdd(Joystick joy, RwPlayer owner, HashSet<int> seen)
+        private static void TryAdd(Joystick joy, RwPlayer owner, int ownerIndex, HashSet<int> seen)
         {
             if (joy == null || !joy.isConnected || !seen.Add(joy.id))
                 return;
@@ -198,7 +203,7 @@ namespace KingdomRogue.Core
                     RogueLog.Warn($"[pad] {joy.name}: no Gamepad template (hardware not recognised by Rewired); ignored");
                     return;
                 }
-                var h = new Handle { Joy = joy, JoyId = joy.id, Owner = owner, Name = joy.hardwareName ?? joy.name ?? "?" };
+                var h = new Handle { Joy = joy, JoyId = joy.id, Owner = owner, OwnerIndex = ownerIndex, Name = joy.hardwareName ?? joy.name ?? "?" };
                 h.Buttons = new IControllerTemplateButton[ButtonIds.Length];
                 for (var i = 0; i < ButtonIds.Length; i++)
                     h.Buttons[i] = tpl.GetElement(ButtonIds[i])?.TryCast<IControllerTemplateButton>();
@@ -260,15 +265,23 @@ namespace KingdomRogue.Core
             {
                 foreach (var h in Handles)
                 {
+                    var mine = PadBtn.None;
+                    if (h.Joy.isConnected)
+                    {
+                        for (var i = 0; i < h.Buttons.Length; i++)
+                            if (h.Buttons[i] != null && h.Buttons[i].value)
+                                mine |= ButtonOrder[i];
+                        if (h.Axes[0] != null && h.Axes[0].value > 0.6f)
+                            mine |= PadBtn.LT;
+                        if (h.Axes[1] != null && h.Axes[1].value > 0.6f)
+                            mine |= PadBtn.RT;
+                    }
+                    h.Prev = h.Primed ? h.Held : mine;
+                    h.Held = mine;
+                    h.Primed = true;
+                    held |= mine;
                     if (!h.Joy.isConnected)
                         continue;
-                    for (var i = 0; i < h.Buttons.Length; i++)
-                        if (h.Buttons[i] != null && h.Buttons[i].value)
-                            held |= ButtonOrder[i];
-                    if (h.Axes[0] != null && h.Axes[0].value > 0.6f)
-                        held |= PadBtn.LT;
-                    if (h.Axes[1] != null && h.Axes[1].value > 0.6f)
-                        held |= PadBtn.RT;
                     var x = h.StickX != null ? h.StickX.value : 0f;
                     var y = h.StickY != null ? h.StickY.value : 0f;
                     if (Mathf.Abs(x) > Mathf.Abs(stick.x))
@@ -289,6 +302,23 @@ namespace KingdomRogue.Core
                 _signature = -1;
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Player index (0 = P1, 1 = P2, -1 = a pad no player owns yet) of the first pad on which <paramref name="b"/> went down in
+        /// the last <see cref="Poll"/>; false when no pad pressed it.
+        /// </summary>
+        public static bool PressedOn(PadBtn b, out int playerIndex)
+        {
+            playerIndex = -1;
+            foreach (var h in Handles)
+            {
+                if ((h.Held & ~h.Prev & b) == 0)
+                    continue;
+                playerIndex = h.OwnerIndex;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Small rumble on the first pad that supports it (best effort).</summary>
@@ -363,6 +393,145 @@ namespace KingdomRogue.Core
                 catch (Exception ex) { RogueLog.Warn("[pad] restore map: " + ex.Message); }
             }
             Blocked.Clear();
+        }
+
+        // ───────────── reserving single buttons (K23: backpack keys while the game keeps the pad) ─────────────
+
+        /// <summary>Button bindings the mod switched off (they were on); only these are switched back on.</summary>
+        private static readonly Dictionary<IntPtr, ActionElementMap> Unbound = new();
+        private static PadBtn _reserved;
+
+        public static PadBtn Reserved => _reserved;
+
+        /// <summary>
+        /// Takes <paramref name="buttons"/> away from the game without touching anything else: every enabled binding of those physical
+        /// buttons in the owners' Joystick maps (except the game's Menu categories) is switched off, so the monarch keeps moving and
+        /// paying while those buttons only reach the mod. None gives them back. No-op unless the set changed or <paramref name="refresh"/>
+        /// (watchdog for maps the game reloaded or pads that got assigned meanwhile).
+        /// </summary>
+        public static void SetReserved(PadBtn buttons, bool refresh = false)
+        {
+            if (buttons == _reserved && !refresh)
+                return;
+            RestoreReserved();
+            _reserved = buttons;
+            if (buttons == PadBtn.None)
+                return;
+            try
+            {
+                _tmp ??= new Il2CppSystem.Collections.Generic.List<ControllerMap>();
+                foreach (var h in Handles)
+                {
+                    if (h.Owner == null || !h.Joy.isConnected)
+                        continue;
+                    var ids = new HashSet<int>();
+                    for (var i = 0; i < ButtonOrder.Length; i++)
+                    {
+                        if ((buttons & ButtonOrder[i]) == 0)
+                            continue;
+                        var id = HardwareId(h.Buttons[i]);
+                        if (id >= 0)
+                            ids.Add(id);
+                    }
+                    if (ids.Count == 0)
+                        continue;
+                    _tmp.Clear();
+                    h.Owner.controllers.maps.GetAllMaps(ControllerType.Joystick, _tmp);
+                    for (var mi = 0; mi < _tmp.Count; mi++)
+                    {
+                        var m = _tmp[mi];
+                        if (m == null || m.controllerId != h.JoyId || IsGameOwnedCategory(m.categoryId))
+                            continue;
+                        var aems = m.GetButtonMaps(false);
+                        for (var ai = 0; aems != null && ai < aems.Length; ai++)
+                        {
+                            var a = aems[ai];
+                            if (a == null || !a.enabled || a.elementType != ControllerElementType.Button || !ids.Contains(a.elementIdentifierId))
+                                continue;
+                            Unbound[a.Pointer] = a;
+                            a.enabled = false;
+                        }
+                    }
+                }
+                if (!refresh)
+                    RogueLog.Info($"[pad] reserved {buttons} for the mod: {Unbound.Count} game binding(s) switched off");
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[pad] SetReserved(" + buttons + "): " + ex.Message);
+                RestoreReserved();
+            }
+        }
+
+        private static void RestoreReserved()
+        {
+            foreach (var a in Unbound.Values)
+            {
+                try { a.enabled = true; }
+                catch { }
+            }
+            Unbound.Clear();
+        }
+
+        /// <summary>Element identifier id of the physical button behind a template button (-1 if unknown).</summary>
+        private static int HardwareId(IControllerTemplateButton b)
+        {
+            try
+            {
+                var t = b?.source?.target;
+                return t != null && t.hasTarget ? t.elementIdentifierId : -1;
+            }
+            catch { return -1; }
+        }
+
+        /// <summary>
+        /// Debug: the game's actual pad bindings per owner and category, "Default(on): A→Submit+Pay; LB→ActivateRulerAbility; …".
+        /// Lets the K23 "which buttons does the game use" table be checked in game.
+        /// </summary>
+        public static string DescribeBindings()
+        {
+            try
+            {
+                _tmp ??= new Il2CppSystem.Collections.Generic.List<ControllerMap>();
+                var sb = new StringBuilder();
+                foreach (var h in Handles)
+                {
+                    if (h.Owner == null)
+                        continue;
+                    sb.Append($"\n  {h.Owner.name} / {h.Name}:");
+                    _tmp.Clear();
+                    h.Owner.controllers.maps.GetAllMaps(ControllerType.Joystick, _tmp);
+                    for (var mi = 0; mi < _tmp.Count; mi++)
+                    {
+                        var m = _tmp[mi];
+                        if (m == null || m.controllerId != h.JoyId)
+                            continue;
+                        string cat;
+                        try { cat = ReInput.mapping.GetMapCategory(m.categoryId)?.name ?? m.categoryId.ToString(); }
+                        catch { cat = m.categoryId.ToString(); }
+                        var byElement = new SortedDictionary<string, List<string>>();
+                        var aems = m.GetElementMaps(false);
+                        for (var ai = 0; aems != null && ai < aems.Length; ai++)
+                        {
+                            var a = aems[ai];
+                            if (a == null)
+                                continue;
+                            string action;
+                            try { action = ReInput.mapping.GetAction(a.actionId)?.name ?? a.actionId.ToString(); }
+                            catch { action = a.actionId.ToString(); }
+                            var el = a.elementIdentifierName ?? a.elementIdentifierId.ToString();
+                            if (!byElement.TryGetValue(el, out var list))
+                                byElement[el] = list = new List<string>();
+                            list.Add(a.enabled ? action : action + "(off)");
+                        }
+                        sb.Append($"\n    {cat}({(m.enabled ? "on" : "off")}): ");
+                        foreach (var kv in byElement)
+                            sb.Append($"{kv.Key}→{string.Join("+", kv.Value)}; ");
+                    }
+                }
+                return sb.Length > 0 ? sb.ToString() : "no owned pad";
+            }
+            catch (Exception ex) { return "bindings: " + ex.Message; }
         }
 
         private static readonly Dictionary<int, bool> GameOwnedCategories = new();
