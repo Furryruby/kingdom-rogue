@@ -28,13 +28,14 @@ namespace KingdomRogue.Run
     internal static class NegativeEffects
     {
         public const int FirstPeriodicDawn = 8;
+        public const int MaskedPerStack = 2;
         private static readonly System.Random Rng = new();
 
         public static readonly List<NegativeDef> All = new()
         {
-            P("N1", "蜂拥", 5, n => $"小怪数量 +{10 * n}%（普通小怪与弓手；偷金怪、强力怪、Boss 不变）"),
+            P("N1", "蜂拥", 5, n => $"小怪数量 +{10 * n}%（普通小怪与弓手；偷王冠怪、强力怪、Boss 不变）"),
             P("N2", "坚皮", 5, n => $"{20 * n}% 的小怪生成时血量 +1（普通小怪与弓手）"),
-            P("N3", "贪婪成群", 3, n => $"每波多 {n} 只偷金怪"),
+            P("N3", "面具成群", 3, n => $"每波进攻多 {MaskedPerStack * n} 只戴面具的小怪"),
             P("N4", "断弦", 4, n => $"弓手射击间隔 +{5 * n}%"),
             P("N5", "怠工", 3, n => $"工人建造速度 -{10 * n}%"),
             P("N6", "白日骚扰", 3, n => $"每天中午两侧各刷 {n} 只小怪"),
@@ -42,13 +43,13 @@ namespace KingdomRogue.Run
             P("N8", "歉收", 3, n => $"农田每次收获 {15 * n}% 概率少 1 枚（最低 1）"),
             B("R1", "血潮加速", 2, n => $"所有怪物移动速度 +{10 * n}%"),
             B("R2", "凶年", 3, n => $"怪物成长 +{10 * n}%（出怪按更晚的天数算）"),
-            B("R3", "掠夺", 3, n => $"偷金怪每次偷取时多拿 {n} 枚金币"),
+            B("R3", "掠夺", 3, n => $"偷王冠怪每次偷取时多拿 {n} 枚金币"),
             B("R4", "苛税", 3, n => $"所有价格 +{10 * n}%"),
             B("R5", "精英化", 3, n => $"夜里刷出的小怪 {10 * n}% 换成强力怪"),
             B("R6", "血月频繁", 2, n => $"之后的血月间隔 -{2 * n} 天（最短 {DifficultyManager.BloodMoonMinInterval} 天）"),
             B("R7", "攻城锤", 2, n => $"有碾压者的波次及血月夜的波次碾压者 +{n}"),
             B("R8", "腐蚀", 3, n => $"城墙 {10 * n}% 概率受到双倍伤害"),
-            B("R9", "王冠猎手", 2, n => $"每晚 {n} 只怪物优先追君主（被打死前不攻击城墙）"),
+            B("R9", "巨怪夜袭", 2, n => $"每晚的进攻波次里多 {n} 只大怪（强力怪，和其他怪一样攻城）"),
             B("R10", "传送门增生", 2, n => $"每晚第一波普通波次后，远处再涌来 {n} 波（替代：额外传送门）"),
         };
 
@@ -68,7 +69,7 @@ namespace KingdomRogue.Run
 
         public static float CountMult => 1f + 0.1f * Stacks("N1");
         public static float HardSkinChance => 0.2f * Stacks("N2");
-        public static int ExtraStealers => Stacks("N3");
+        public static int ExtraMasked => MaskedPerStack * Stacks("N3");
         public static int NoonRaiders => Stacks("N6");
         public static float FarmShortChance => 0.15f * Stacks("N8");
         public static float EnemySpeedMult => 1f + 0.1f * Stacks("R1");
@@ -77,7 +78,6 @@ namespace KingdomRogue.Run
         public static float EliteChance => 0.1f * Stacks("R5");
         public static int BloodMoonExtraDelta => 2 * Stacks("R6");
         public static int ExtraCrushers => Stacks("R7");
-        public static int HunterCount => Stacks("R9");
         public static int ExtraPortalWaves => Stacks("R10");
 
         /// <summary>R6 applies from this spawn day on (0 = the whole island: it was drawn on an earlier island).</summary>
@@ -116,7 +116,6 @@ namespace KingdomRogue.Run
         /// <summary>From RunManager.OnDawn after the dawn count went up.</summary>
         public static void OnDawn(int dawn, bool survivedRedMoon)
         {
-            Hunters.Clear();
             PortalWavesTonight = 0;
             if (PeriodicDue(dawn))
                 Draw(NegativeKind.Periodic, $"dawn {dawn}");
@@ -307,12 +306,25 @@ namespace KingdomRogue.Run
             RogueLog.Info($"[negative] N7 wall decay: {hit} walls lost {lost} hp ({10 * n}% of max each, min 1 left)");
         }
 
-        // ───────────── R9 crown hunters / R10 extra waves (state for DifficultyHooks) ─────────────
+        // ───────────── R9 night bruisers / R10 extra waves (state for DifficultyHooks) ─────────────
 
-        /// <summary>Instance id → next time its goal is refreshed. Cleared at dawn.</summary>
-        public static readonly Dictionary<int, float> Hunters = new();
+        private static int _bruiserDawn = -1;
+        private static int _bruisersSent;
 
-        public static bool WantsHunter => RunManager.IsNight && Hunters.Count < HunterCount;
+        /// <summary>R9: bruisers still to be added to tonight's attack waves (one batch per night, counted by the dawn number).</summary>
+        public static int BruisersLeftTonight()
+        {
+            if (!RunManager.HasRun)
+                return 0;
+            if (_bruiserDawn != Run.DawnCount)
+            {
+                _bruiserDawn = Run.DawnCount;
+                _bruisersSent = 0;
+            }
+            return Math.Max(0, Stacks("R9") - _bruisersSent);
+        }
+
+        public static void BruisersSent(int n) => _bruisersSent += n;
 
         /// <summary>R10 waves already queued since the last dawn.</summary>
         public static int PortalWavesTonight;

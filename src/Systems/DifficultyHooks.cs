@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -37,13 +37,8 @@ namespace KingdomRogue.Systems
             });
             Try("Troll.PickupLoot", () =>
                 harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.PickupLoot)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(PickupLoot_Postfix))));
-            Try("Troll.Update", () =>
-                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.Update)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollUpdate_Postfix))));
             Try("Troll.ShouldRetreat", () =>
                 harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ShouldRetreat)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(ShouldRetreat_Postfix))));
-            var hunterWall = new HarmonyMethod(typeof(DifficultyHooks), nameof(HunterWall_Prefix));
-            Try("Troll.TryDamage", () => harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.TryDamage)), prefix: hunterWall));
-            Try("Troll.ApplyCollisionDamage", () => harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ApplyCollisionDamage)), prefix: hunterWall));
             Try("EnemyManager.SpawnWave", () =>
             {
                 var m = AccessTools.Method(typeof(EnemyManager), nameof(EnemyManager.SpawnWave));
@@ -176,7 +171,7 @@ namespace KingdomRogue.Systems
             catch { return false; }
         }
 
-        // ───────────── K8 N3 / K9 R7: extra stealers and crushers appended to a wave ─────────────
+        // ───────────── K8 N3 / K9 R7 / K9 R9: extra masked trolls, crushers and night bruisers appended to a wave ─────────────
 
         private static bool IsAttackWave(WaveType t) => t is WaveType.Regular or WaveType.BossWave or WaveType.Retaliation;
 
@@ -186,7 +181,9 @@ namespace KingdomRogue.Systems
             {
                 if (__result == null || __result.Count == 0 || __0 == null || !IsAttackWave(__0.type))
                     return;
-                var stealers = NegativeEffects.ExtraStealers;
+                var masked = NegativeEffects.ExtraMasked;
+                var night = GameAccess.Director != null && !GameAccess.Director.IsDaytime;
+                var bruisers = night ? NegativeEffects.BruisersLeftTonight() : 0;
                 var crushers = 0;
                 if (NegativeEffects.ExtraCrushers > 0)
                 {
@@ -197,20 +194,23 @@ namespace KingdomRogue.Systems
                     if (hasCrusher || RunManager.IsRedMoon || RedMoonToday())
                         crushers = NegativeEffects.ExtraCrushers;
                 }
-                if (stealers <= 0 && crushers <= 0)
+                if (masked <= 0 && crushers <= 0 && bruisers <= 0)
                     return;
                 var sample = __result[0];
                 var added = new List<string>();
-                void Append(EnemyType type, int n)
+                bool Append(EnemyType type, int n)
                 {
                     if (n <= 0 || !HasPrefab(type))
-                        return;
+                        return false;
                     for (var i = 0; i < n; i++)
                         __result.Add(new EnemyBlueprint(type, sample.waveID) { waveType = sample.waveType, trollRetreatAtDawn = sample.trollRetreatAtDawn });
                     added.Add($"{type}+{n}");
+                    return true;
                 }
-                Append(EnemyType.Stealer, stealers);
+                Append(EnemyType.TrollMedium, masked);
                 Append(EnemyType.Crusher, crushers);
+                if (Append(EnemyType.ToughTroll, bruisers))
+                    NegativeEffects.BruisersSent(bruisers);
                 if (added.Count > 0)
                     RogueLog.Info($"[negative] wave {__0.name} ({__0.type}): {string.Join(" ", added)} -> {__result.Count} enemies");
             }
@@ -249,42 +249,6 @@ namespace KingdomRogue.Systems
 
         private const float PlunderRange = 6f;
 
-        // ───────────── K9 R9 王冠猎手: hunters chase the monarch and leave walls alone ─────────────
-
-        private static void TagHunter(Enemy e)
-        {
-            if (e == null || !NegativeEffects.WantsHunter || IsBossOrCrusher(e.Type) || e.GetComponent<Troll>() == null)
-                return;
-            NegativeEffects.Hunters[e.gameObject.GetInstanceID()] = 0f;
-            RogueLog.Info($"[negative] R9 crown hunter tagged: {e.Type} ({NegativeEffects.Hunters.Count}/{NegativeEffects.HunterCount} tonight)");
-        }
-
-        private static void TrollUpdate_Postfix(Troll __instance)
-        {
-            if (NegativeEffects.Hunters.Count == 0 || __instance == null)
-                return;
-            try
-            {
-                var id = __instance.gameObject.GetInstanceID();
-                if (!NegativeEffects.Hunters.TryGetValue(id, out var next) || Time.time < next)
-                    return;
-                NegativeEffects.Hunters[id] = Time.time + 0.5f;
-                var d = __instance.Damageable;
-                if (d != null && d.isDead)
-                {
-                    NegativeEffects.Hunters.Remove(id);
-                    return;
-                }
-                var king = GameAccess.Kingdom?.GetNearestPlayer(__instance.transform.position.x);
-                if (king == null)
-                    return;
-                var kx = king.transform.position.x;
-                __instance.targX = kx;
-                __instance._mover?.SetGoal(kx, __instance.WalkSpeed);
-            }
-            catch (Exception ex) { RogueLog.Debug("TrollUpdate_Postfix: " + ex.Message); }
-        }
-
         private static readonly HashSet<int> LoggedRaiderHolds = new();
 
         /// <summary>K8 N6 白日骚扰: the afternoon raiders keep attacking until nightfall instead of turning back because it is daytime (a raider carrying loot still leaves).</summary>
@@ -305,17 +269,6 @@ namespace KingdomRogue.Systems
                     LoggedRaiderHolds.Clear();
             }
             catch (Exception ex) { RogueLog.Debug("ShouldRetreat_Postfix: " + ex.Message); }
-        }
-
-        private static bool HunterWall_Prefix(Troll __instance, Damageable __0)
-        {
-            if (NegativeEffects.Hunters.Count == 0 || __instance == null || __0 == null)
-                return true;
-            try
-            {
-                return !NegativeEffects.Hunters.ContainsKey(__instance.gameObject.GetInstanceID()) || __0.GetComponent<Wall>() == null;
-            }
-            catch { return true; }
         }
 
         // ───────────── K9 R10 传送门增生: extra waves from the far side ─────────────
@@ -638,7 +591,6 @@ namespace KingdomRogue.Systems
                     __instance.type = (EnemyType)__state;
                 if (__result == null)
                     return;
-                TagHunter(__result);
                 if (!IsSmallMinion(__result.Type))
                     return;
                 var crownBonus = DifficultyManager.HealthBonus;

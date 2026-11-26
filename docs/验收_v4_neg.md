@@ -30,7 +30,7 @@
 | 8.4 | Shift+F8（调试） | 立即抽一个定期负面，日志 `Debug: draw periodic negative now` + `[negative] Nx ...` |
 | 8.5 | N1 蜂拥：入夜刷怪 | 日志 `[difficulty] AddEnemies TrollWeak ... mult a->b ... N1x1.1`（不需要 LogDifficulty） |
 | 8.6 | N2 坚皮（建议用 Shift+F8 叠满 5 层）+ LogDamage | 小怪生成时 `[negative] N2 hard skin: TrollWeak +1 hp` |
-| 8.7 | N3 贪婪成群：入夜 | `[negative] wave <名> (Regular): Stealer+n -> m enemies` |
+| 8.7 | N3 面具成群（11-27 起替换贪婪成群）：入夜 | `[negative] wave <名> (Regular): TrollMedium+2n -> m enemies` |
 | 8.8 | N4 断弦 / N5 怠工：Shift+F11 | `[stats]` 中 `ArcherCooldownMult` = 1+0.05n、`WorkerWorkTimeMult` = 1/(1−0.1n)（与卡牌相乘） |
 | 8.9 | N6 白日骚扰：白天过中午 | `[negative] N6 noon raid: 2n small trolls (n/side) at L@x(portal), R@x(portal)`；屏幕提示「白日骚扰」；同一天不重复。这批小怪白天不撤退：`Troll.ShouldRetreat` 白天对它们返回 false（携带战利品的除外），第一次压制时日志 `[negative] N6 raider TrollWeak @x: daytime retreat suppressed until nightfall`；入夜后清除标记，按普通夜怪处理，第二天黎明照常撤退。**需目测**：中午到傍晚之间它们一直朝城墙走 |
 | 8.9b | 读档后白天不撤退（判断为原版行为，记录） | 夜里刷的怪在黎明自动存档里被保存，读档后白天仍留在城墙边。推测原因在原版存档（未在游戏内单独复现）：`EnemyData` 只存 `shouldRetreat`，不存 `retreatAtDawn`；黎明的撤退由 `Enemy.HandleOnDayStart` 在黎明那一刻触发，读档时黎明已经过去不会再触发，存档时还没被标记撤退的怪读回来就不会走。mod 没有任何代码改写 `shouldRetreat` / `retreatAtDawn` / `EnemyManager.Retreat`（R9 王冠猎手的标记在黎明清空，读档后也是空的；N6 标记只在当天中午到入夜之间存在；Ctrl+F10 用的是原版 `SpawnWaveImmediate`） |
@@ -51,7 +51,7 @@
 | 9.8 | R6 血月频繁：抽到后 Alt+Ctrl+F5 | `[difficulty] bloodMoon days ... now=[...] ... R6=-2@<刷怪日>`：刷怪日之后的血月间隔每个短 2 天，最短 4 天；之前的不变；F6「距下个血月」随之变化。**季节首日不改**：算出的血月日正好是 `firstDay` / `firstDayOfSeason` 时，优先提前 1 天（不短于最短间隔），否则顺延 1 天，所以个别间隔会是 13 或 15（第二轮实测 `now=[…,98,113]` 的 15 就是 112 撞上季节首日被顺延；现已改为先尝试提前到 111）。原版血月节奏本身是固定 16 天，不是 ±1 |
 | 9.9 | R7 攻城锤：血月夜 | `[negative] wave ... Crusher+n`（本岛无碾压者 prefab 时不追加） |
 | 9.10 | R8 腐蚀：Shift+F11；夜里城墙挨打 + LogDamage | `[stats]` `WallCorrosion` = 0.1n；城墙受击偶尔翻倍 |
-| 9.11 | R9 王冠猎手：入夜 | `[negative] R9 crown hunter tagged: TrollWeak (1/n tonight)`；该怪走向君主，不攻击城墙（**尽力实现，需目测**） |
+| 9.11 | R9 巨怪夜袭（11-27 起替换王冠猎手）：入夜 | 当晚第一波 `[negative] wave <名> (Regular): ToughTroll+n -> m enemies`，同一晚后续波次不再加 |
 | 9.12 | R10 传送门增生：入夜第一波普通波次后 | `[negative] R10 portal waves queued: n x <波次>`，15 秒后 `[negative] R10 portal wave spawned: ... ok=True` + 提示「传送门增生」（替代「新建传送门」，见需求文档 K8/K9 实现说明） |
 
 ## K16 负面效果页
