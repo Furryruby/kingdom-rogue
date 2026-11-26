@@ -94,6 +94,16 @@ namespace KingdomRogue.Run
         /// <summary>The campaign was won (Game.DefeatGreed) and the points were settled.</summary>
         public bool Won { get; set; }
 
+        // ───────────── v4 cards ─────────────
+        /// <summary>Of <see cref="PendingDrafts"/>, how many came from the periodic dawn draft (远洋商路 adds choices to those).</summary>
+        public int PendingPeriodic { get; set; }
+        /// <summary>The open offer is a periodic draft (kept through rerolls).</summary>
+        public bool OfferIsPeriodic { get; set; }
+        /// <summary>远洋商路: new islands landed on while owning the card (capped at VoyageEffects.SeaRouteMax).</summary>
+        public int SeaRouteBonus { get; set; }
+        /// <summary>登陆战: set when landing on a new island, cleared at the next dawn.</summary>
+        public bool LandingBattleTonight { get; set; }
+
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }
 

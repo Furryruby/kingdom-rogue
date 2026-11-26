@@ -38,6 +38,10 @@ namespace KingdomRogue.Data
         public float DeerCoinMult = 1f;
         public float HuntRangeMult = 1f;
         public float GemShardChance;
+        /// <summary>猎手训练: night cooldown cut per wildlife kill of that archer today (first HuntEffects.TrainingKills kills).</summary>
+        public float HunterTrainingPct;
+        /// <summary>鹿群: deer cloned at dawn, up to HuntEffects.MaxHerdDeer alive.</summary>
+        public int DeerHerdPerDawn;
 
         // Combat
         public float ArrowDamageMult = 1f;
@@ -117,10 +121,10 @@ namespace KingdomRogue.Data
         public float NinjaTakenMult = 1f;
         public float BerserkerDamageMult = 1f;
         public float BerserkerHpMult = 1f;
-        public float GhostDamageMult = 1f;
-        public float GhostDurationMult = 1f;
-        public float BombPriceCut;
-        public float BombRollSpeedMult = 1f;
+        /// <summary>守城工事: price cut for the catapult workshop / oil barrels / pike shop / ballista tower upgrade.</summary>
+        public float SiegePriceCut;
+        /// <summary>守城工事: catapult crank rate and ballista reload speed bonus.</summary>
+        public float SiegeReloadPct;
 
         // Bulwark / knight / crown extras
         public int WallRegenPerTick;
@@ -175,6 +179,10 @@ namespace KingdomRogue.Data
         public float VeteranPikemanPct;
         public bool VeteranFarmers;
         public bool HermesPurse;
+        /// <summary>登陆战: the night after landing on a new island (RunState.LandingBattleTonight).</summary>
+        public bool LandingBattle;
+        /// <summary>远洋商路: periodic drafts get RunState.SeaRouteBonus extra choices.</summary>
+        public bool SeaRoute;
 
         // ───────────── School bonds (H1–H4, H6) — all derived from the held cards in SynergyEffects.Apply ─────────────
         /// <summary>School points (index = (int)School). Derived from the picks, never saved.</summary>

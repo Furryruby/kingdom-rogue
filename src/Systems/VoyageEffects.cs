@@ -313,8 +313,22 @@ namespace KingdomRogue.Systems
         private static int Count(Dictionary<string, int> counts, string kind) =>
             counts != null && counts.TryGetValue(kind, out var n) ? n : 0;
 
+        public const int SeaRouteMax = 2;
+
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
+            if (newLand && s.LandingBattle)
+            {
+                run.LandingBattleTonight = true;
+                RunManager.Push("登陆战：今晚全体友军 30% 概率双倍伤害、30% 概率挡下伤害", RunManager.SchoolColor(School.Voyage), 8f);
+                RogueLog.Info("[landing] 登陆战 active until the next dawn");
+            }
+            if (newLand && s.SeaRoute && run.SeaRouteBonus < SeaRouteMax)
+            {
+                run.SeaRouteBonus++;
+                RunManager.Push($"远洋商路：定期抽卡选项 +{run.SeaRouteBonus}", RunManager.SchoolColor(School.Voyage), 8f);
+                RogueLog.Info($"[landing] 远洋商路 periodic draft choices +{run.SeaRouteBonus}");
+            }
             run.Veterans ??= new Dictionary<string, int>();
             var voyage = run.LastVoyage ?? new Dictionary<string, int>();
             var player = GameAccess.MainPlayer();

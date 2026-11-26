@@ -30,8 +30,8 @@ namespace KingdomRogue.Systems
             public bool Eligible;
             public bool Shop;
             public bool Shield;
-            /// <summary>Bomb flag/purchase: only 爆破专家 discounts it, none of the general discounts apply.</summary>
-            public bool Bomb;
+            /// <summary>Buys a siege unit (catapult workshop, oil barrel, pike shop, ballista tower upgrade): 守城工事 applies.</summary>
+            public bool Siege;
             public int Original;
             public int LastSet = int.MinValue;
         }
@@ -94,7 +94,7 @@ namespace KingdomRogue.Systems
             try { UpdateMorale(s); } catch (Exception ex) { RogueLog.Debug("UpdateMorale: " + ex.Message); }
             try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
             try { ApplyKnights(s); } catch (Exception ex) { RogueLog.Debug("ApplyKnights: " + ex.Message); }
-            try { ApplyFighters(); } catch (Exception ex) { RogueLog.Debug("ApplyFighters: " + ex.Message); }
+            try { ApplyFighters(s); } catch (Exception ex) { RogueLog.Debug("ApplyFighters: " + ex.Message); }
             try { ApplyCivilians(s); } catch (Exception ex) { RogueLog.Debug("ApplyCivilians: " + ex.Message); }
             try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
             try { ApplySteeds(s); } catch (Exception ex) { RogueLog.Debug("ApplySteeds: " + ex.Message); }
@@ -153,7 +153,11 @@ namespace KingdomRogue.Systems
                 var elite = EliteUnits.Is(a.gameObject, EliteKind.Marksman);
                 var cd = s.ArcherCooldownMult * (elite ? 0.7f : 1f);
                 if (RunManager.IsNight)
+                {
                     cd *= s.NightArcherCooldownMult;
+                    if (s.HunterTrainingPct > 0f)
+                        cd *= Mathf.Max(0.5f, 1f - s.HunterTrainingPct * HuntEffects.TrainedKills(a));
+                }
                 if (s.WallsideCooldownMult < 1f && KingdomEffects.NearWall(a.transform.position.x, 3f))
                     cd *= s.WallsideCooldownMult;
                 cd *= AttackSpeedFactor;
@@ -181,9 +185,27 @@ namespace KingdomRogue.Systems
             }
         }
 
-        /// <summary>Attack cooldowns of the map-bound fighters (berserkers are handled with their health in <see cref="ApplyMapUnits"/>).</summary>
-        private static void ApplyFighters()
+        /// <summary>
+        /// Attack cooldowns of the other fighters (berserkers are handled with their health in <see cref="ApplyMapUnits"/>);
+        /// catapult crank and ballista reload also take 守城工事.
+        /// </summary>
+        private static void ApplyFighters(RogueStats s)
         {
+            var reload = (1f + s.SiegeReloadPct) / AttackSpeedFactor;
+            foreach (var c in GameAccess.FindAll<Catapult>())
+            {
+                if (c == null)
+                    continue;
+                var b = GetBase(c, () => new[] { c.crankRate });
+                c.crankRate = b[0] * reload;
+            }
+            foreach (var bal in GameAccess.FindAll<Ballista>())
+            {
+                if (bal == null)
+                    continue;
+                var b = GetBase(bal, () => new float[] { bal.reloadWork });
+                bal.reloadWork = Mathf.Max(1, Mathf.RoundToInt(b[0] / reload));
+            }
             foreach (var n in GameAccess.FindAll<Ninja>())
             {
                 if (n == null)
@@ -289,7 +311,7 @@ namespace KingdomRogue.Systems
             }
         }
 
-        /// <summary>Field-based effects of the map-bound siege cards: berserker health, ghost lifetime, bomb rolling speed.</summary>
+        /// <summary>Field-based effects of the map-bound siege cards: berserker health and attack cooldown.</summary>
         private static void ApplyMapUnits(RogueStats s)
         {
             foreach (var b in GameAccess.FindAll<Berserker>())
@@ -310,30 +332,6 @@ namespace KingdomRogue.Systems
                 d.hitPoints = target > applied ? d.hitPoints + (target - applied) : Mathf.Min(d.hitPoints, target);
                 v[1] = target;
                 RogueLog.Info($"Berserker {b.name} max HP {applied} -> {target} (base {(int)v[0]})");
-            }
-
-            foreach (var h in GameAccess.FindAll<HelsHead>(true))
-            {
-                if (h == null)
-                    continue;
-                var v = GetBase(h, () => new float[] { h._ghostDuration });
-                if (v[0] <= 0f)
-                    continue;
-                var target = Mathf.Max(1, Mathf.RoundToInt(v[0] * s.GhostDurationMult));
-                if (h._ghostDuration != target)
-                {
-                    RogueLog.Info($"HelsHead ghost duration {h._ghostDuration} -> {target} (base {(int)v[0]})");
-                    h._ghostDuration = target;
-                }
-            }
-
-            foreach (var bomb in GameAccess.FindAll<Bomb>())
-            {
-                if (bomb == null)
-                    continue;
-                var v = GetBase(bomb, () => new[] { bomb.perWorkerRollSpeed, bomb.perWorkerRollSpeedCave });
-                bomb.perWorkerRollSpeed = v[0] * s.BombRollSpeedMult;
-                bomb.perWorkerRollSpeedCave = v[1] * s.BombRollSpeedMult;
             }
         }
 
@@ -382,14 +380,12 @@ namespace KingdomRogue.Systems
             {
                 var shield = p.TryCast<PayableShield>() != null;
                 var shop = shield || p.TryCast<PayableShop>() != null || p.TryCast<PayableWorkshop>() != null;
-                var bomb = p.TryCast<PayableBombPurchase>() != null;
                 entry = new PriceEntry
                 {
                     Shop = shop,
                     Shield = shield,
-                    Bomb = bomb,
+                    Siege = IsSiegePayable(p),
                     Eligible = shop
-                               || bomb
                                || p.TryCast<PayableUpgrade>() != null
                                || p.TryCast<CitizenHousePayable>() != null
                                || p.TryCast<PayableWorkshopBarrel>() != null,
@@ -410,8 +406,8 @@ namespace KingdomRogue.Systems
                 discount += s.ShopDiscount;
             if (IsCastlePayable(p))
                 discount += s.CastleDiscount;
-            if (entry.Bomb)
-                discount = s.NoDiscounts ? 0f : s.BombPriceCut;
+            if (entry.Siege && !s.NoDiscounts)
+                discount += s.SiegePriceCut;
             discount = Mathf.Clamp(discount, -0.5f, 0.75f);
             var cut = entry.Shield ? s.ShieldPriceCut : 0;
             var target = Mathf.Abs(discount) > 0.001f || cut > 0
@@ -433,10 +429,25 @@ namespace KingdomRogue.Systems
                 var p = all[i];
                 if (p == null || !Prices.TryGetValue(p.Pointer, out var e) || !e.Eligible)
                     continue;
-                var tag = e.Shield ? "盾" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "";
+                var tag = (e.Siege ? "攻" : "") + (e.Shield ? "盾" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "");
                 parts.Add($"{p.name}{tag}@{p.transform.position.x:0} {e.Original}->{p.Price}");
             }
             RogueLog.Info("[prices] " + string.Join("; ", parts));
+        }
+
+        private static bool IsSiegePayable(Payable p)
+        {
+            try
+            {
+                if (p.TryCast<PayableWorkshop>() != null || p.TryCast<PayableWorkshopBarrel>() != null)
+                    return true;
+                var item = p.TryCast<PayableShop>()?.itemPrefab;
+                if (item != null && item.name.IndexOf("pike", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+                var next = p.TryCast<PayableUpgrade>()?.nextPrefab;
+                return next != null && next.GetComponentInChildren<Ballista>(true) != null;
+            }
+            catch { return false; }
         }
 
         private static bool IsCastlePayable(Payable p)

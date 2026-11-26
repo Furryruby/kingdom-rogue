@@ -209,7 +209,11 @@ namespace KingdomRogue.Systems
                         RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0})");
                 }
                 if (run != null && wildlife)
+                {
                     HuntEffects.OnWildlifeKilled(__instance, run, s);
+                    if ((__2 & DamageSource.Arrow) != 0)
+                        HuntEffects.OnArcherHunt(ResolveAttacker(__1), s);
+                }
             }
             catch (Exception ex)
             {
@@ -345,6 +349,9 @@ namespace KingdomRogue.Systems
 
         private static float _lastKingDist = -1f;
 
+        /// <summary>登陆战: the night after landing on a new island.</summary>
+        private static bool LandingBattleNow => RunManager.Stats.LandingBattle && RunManager.IsNight && RunManager.Run is { LandingBattleTonight: true };
+
         private static float OutgoingMultiplier(GameObject damager, DamageSource source, GameObject victim)
         {
             var s = RunManager.Stats;
@@ -357,6 +364,8 @@ namespace KingdomRogue.Systems
                 mult *= s.NightOutgoingMult;
                 if (RunManager.IsRedMoon)
                     mult *= s.RedMoonDamageMult;
+                if (LandingBattleNow)
+                    mult *= 1.3f;
             }
             else
             {
@@ -377,8 +386,6 @@ namespace KingdomRogue.Systems
                     mult *= s.NinjaDamageMult;
                 if (s.BerserkerDamageMult != 1f && origin.GetComponentInParent<Berserker>() != null)
                     mult *= s.BerserkerDamageMult;
-                if (s.GhostDamageMult != 1f && origin.GetComponentInParent<HelsGhost>() != null)
-                    mult *= s.GhostDamageMult;
             }
 
             // 熟练工兵 / 烈焰弹 (siege bond): the engineering units that exist on this map hit harder.
@@ -458,6 +465,8 @@ namespace KingdomRogue.Systems
 
             // 'common' (contract/night/greed increases) is applied exactly once, in the return below — never fold it into 'mult'.
             var mult = s.UnitDamageTakenMult;
+            if (LandingBattleNow)
+                mult *= 0.7f;
             if (victim.GetComponent<Farmer>() != null || victim.GetComponent<Worker>() != null || victim.GetComponent<Peasant>() != null)
                 mult *= s.CivilianDamageTakenMult;
             var knight = victim.GetComponent<Knight>();

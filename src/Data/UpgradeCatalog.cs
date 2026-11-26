@@ -90,10 +90,9 @@ namespace KingdomRogue.Data
             const UnitKind cbp = UnitKind.Catapult | UnitKind.Ballista | UnitKind.Pikeman;
             MapCard("fus_artillery", cbp, _ => $"君主附近 8 格内，{MapUnits.NamesOf(cbp)}伤害 ×1.5");
             MapCard("fus_navygun", UnitKind.Pikeman, _ => $"每名老兵{MapUnits.NamesOf(UnitKind.Pikeman)}再使攻城伤害 +5%（按人数累加，最多 15 名，合计每名 +11%）");
+            MapCard("siege_works", cbp, n => $"本图守城单位（{MapUnits.NamesOf(cbp)}）价格 -{25 * n}%，投石机/弩炮装填速度 +{50 * n}%");
             MapCard("siege_ninja", UnitKind.Ninja, null);
             MapCard("siege_berserker", UnitKind.Berserker, null);
-            MapCard("siege_ghost", UnitKind.Ghost, null);
-            MapCard("siege_bomb", UnitKind.Bomb, null);
             // 兵工厂 always has fire damage, so it is never filtered; its text only lists the engineering units of this map.
             MapCard("king_arsenal", UnitKind.None, _ => $"{MapUnits.NamesOf(cbp)}伤害 ×2，火焰伤害 ×1.5");
         }
@@ -162,7 +161,7 @@ namespace KingdomRogue.Data
                 (s, _) => { s.InterestPct += 0.05f; s.InterestCapMult *= 3f; }, requires: "eco_interest");
             AddCard("eco_morale", School.Treasury, Tier.Advanced, Rarity.Rare, 1, "金库士气",
                 _ => $"君主主钱袋里每枚金币使我方攻击速度 +1%，每颗宝石 +5%（备用钱袋不算，最多 +{StatApplier.MoraleCap * 100f:0}%）；" +
-                     $"作用于弓手、骑士、忍者、狂战士、长枪兵{MoraleNow()}",
+                     $"作用于弓手、骑士、忍者、狂战士、长枪兵的攻击间隔与投石机、弩炮的装填{MoraleNow()}",
                 (s, _) => s.TreasuryMorale = true);
         }
 
@@ -238,6 +237,12 @@ namespace KingdomRogue.Data
                 Desc = n => $"每天黎明，草地上多出现 {2 * n} 只兔子（全图上限 30 只，冬天不生成）",
                 Apply = (s, n) => s.RabbitsPerDawn += 2 * n,
             });
+            AddCard("hunt_training", School.Hunt, Tier.Basic, Rarity.Common, 2, "猎手训练",
+                n => $"弓手每天猎杀的前 {HuntEffects.TrainingKills} 只野生动物，每只使这名弓手当晚射击间隔 -{5 * n}%（次日黎明清零）",
+                (s, n) => s.HunterTrainingPct += 0.05f * n);
+            AddCard("hunt_herd", School.Hunt, Tier.Advanced, Rarity.Rare, 2, "鹿群",
+                n => $"每天黎明多出现 {n} 只鹿（复制森林里的活鹿；全图鹿达到 {HuntEffects.MaxHerdDeer} 只时不再增加）",
+                (s, n) => s.DeerHerdPerDawn += n);
             AddCard("hunt_snare", School.Hunt, Tier.Advanced, Rarity.Rare, 1, "猎兔陷阱",
                 _ => "弓手射向兔子的箭必定命中（原版兔子本来就不会被吓跑，所以只强化命中）",
                 (s, _) => s.RabbitSnare = true);
@@ -255,7 +260,7 @@ namespace KingdomRogue.Data
         {
             Add(new UpgradeDef
             {
-                Id = "war_arrow", School = School.Archery, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 3,
+                Id = "war_arrow", School = School.Archery, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 2,
                 Name = "淬火箭头",
                 Desc = n => $"弓箭伤害 +{35 * n}%",
                 Apply = (s, n) => s.ArrowDamageMult += 0.35f * n,
@@ -283,7 +288,7 @@ namespace KingdomRogue.Data
             });
             Add(new UpgradeDef
             {
-                Id = "unit_marksman", School = School.Archery, Tier = Tier.Advanced, Rarity = Rarity.Epic, MaxStacks = 3, Tag = "★特殊单位",
+                Id = "unit_marksman", School = School.Archery, Tier = Tier.Advanced, Rarity = Rarity.Epic, MaxStacks = 2, Tag = "★特殊单位",
                 Name = "神射手",
                 Desc = n => $"每 {MarksmanEvery(n)} 名弓手中有 1 名成为神射手：头顶金星，伤害 ×2，射速 +30%，射程 +20%",
                 Apply = (s, n) => s.MarksmanEvery = MarksmanEvery(n),
@@ -347,7 +352,7 @@ namespace KingdomRogue.Data
             });
             Add(new UpgradeDef
             {
-                Id = "war_armor", School = School.Knight, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 3,
+                Id = "war_armor", School = School.Knight, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 2,
                 Name = "锁子甲",
                 Desc = n => $"我方单位受到的伤害 -{15 * n}%",
                 Apply = (s, n) => s.UnitDamageTakenMult *= 1f - 0.15f * n,
@@ -392,15 +397,10 @@ namespace KingdomRogue.Data
             AddCard("siege_berserker", School.Siege, Tier.Basic, Rarity.Rare, 2, "狂战之怒",
                 n => $"狂战士伤害 +{30 * n}%，生命 +{50 * n}%（只在 Norse Lands 地图出现）",
                 (s, n) => { s.BerserkerDamageMult += 0.3f * n; s.BerserkerHpMult += 0.5f * n; });
-            AddCard("siege_ghost", School.Siege, Tier.Basic, Rarity.Rare, 2, "英灵护佑",
-                n => MapUnits.Biome == MapUnits.Greece
-                    ? $"限时召唤的战魂伤害 +{40 * n}%（本岛的冥犬战魂随坐骑存在、没有时限，所以只强化伤害）"
-                    : $"限时召唤的战魂伤害 +{40 * n}%，存在时间 +{50 * n}%（在 Norse Lands、Call of Olympus 地图出现）",
-                (s, n) => { s.GhostDamageMult += 0.4f * n; s.GhostDurationMult += 0.5f * n; });
-            AddCard("siege_bomb", School.Siege, Tier.Basic, Rarity.Rare, 2, "爆破专家",
-                n => $"炸弹价格 -{25 * n}%，工人搬运炸弹的速度 +{50 * n}%（只在有炸弹的地图出现）",
-                (s, n) => { s.BombPriceCut += 0.25f * n; s.BombRollSpeedMult += 0.5f * n; });
-            AddCard("siege_oil", School.Siege, Tier.Advanced, Rarity.Rare, 2, "火油桶",
+            AddCard("siege_works", School.Siege, Tier.Basic, Rarity.Common, 2, "守城工事",
+                n => $"守城单位（投石机、弩炮、长矛兵）价格 -{25 * n}%，投石机/弩炮装填速度 +{50 * n}%",
+                (s, n) => { s.SiegePriceCut += 0.25f * n; s.SiegeReloadPct += 0.5f * n; });
+            AddCard("siege_oil", School.Siege, Tier.Basic, Rarity.Common, 2, "火油桶",
                 n => $"火焰伤害（含烽火台、火焰箭雨）+{50 * n}%",
                 (s, n) => s.FireDamageMult += 0.5f * n);
         }
@@ -490,6 +490,18 @@ namespace KingdomRogue.Data
                     s.VeteranArcherPct += 0.05f; s.VeteranKnightPct += 0.03f; s.VeteranWorkerPct += 0.04f; s.VeteranPikemanPct += 0.06f;
                     s.VeteranFarmers = true;
                 });
+            AddCard("voy_landing", School.Voyage, Tier.Advanced, Rarity.Rare, 1, "登陆战",
+                _ => "登陆新岛的当晚，全体友军 30% 概率造成双倍伤害、30% 概率挡下伤害",
+                (s, _) => s.LandingBattle = true);
+            AddCard("voy_searoute", School.Voyage, Tier.Advanced, Rarity.Rare, 1, "远洋商路",
+                _ => $"拿卡后每登陆一个新岛，每 4 天一次的定期抽卡永久多 1 个选项（最多 +{VoyageEffects.SeaRouteMax}）{SeaRouteNow()}",
+                (s, _) => s.SeaRoute = true);
+        }
+
+        private static string SeaRouteNow()
+        {
+            try { return Run.RunManager.HasRun && Run.RunManager.Stats.SeaRoute ? $"。当前 +{Run.RunManager.Run.SeaRouteBonus}" : ""; }
+            catch { return ""; }
         }
 
         private static void AddFusions()
@@ -581,8 +593,8 @@ namespace KingdomRogue.Data
                 "骑士反伤击杀敌人时 50% 概率掉落 1 枚金币",
                 s => s.KnightKillCoinChance += 0.5f);
             AddFusion("fus_mintmaster", School.Treasury, School.Crown, "铸币税",
-                "立即在城堡附近的空位建造一座铸币所；每座铸币所每天多产出 2 枚金币",
-                s => s.MintBonusCoins += 2,
+                "立即在城堡附近的空位建造一座铸币所；每座铸币所每天多产出 1 枚金币",
+                s => s.MintBonusCoins += 1,
                 () => StructureManager.PlaceMintNearCastle());
             AddFusion("fus_furtrade", School.Treasury, School.Hunt, "皮货贸易",
                 "兔子被猎杀时 33% 概率多掉 1 枚金币（可与皮毛商人相加）、鹿多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
@@ -771,7 +783,7 @@ namespace KingdomRogue.Data
             });
         }
 
-        public static int MarksmanEvery(int stacks) => stacks switch { <= 0 => 0, 1 => 4, 2 => 3, _ => 2 };
+        public static int MarksmanEvery(int stacks) => stacks switch { <= 0 => 0, 1 => 4, _ => 3 };
 
         /// <summary>远洋舰队 card text for level <paramref name="n"/> (what this level adds; levels accumulate).</summary>
         private static string FleetDesc(int n)
