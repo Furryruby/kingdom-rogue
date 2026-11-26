@@ -6,44 +6,38 @@ namespace KingdomRogue.Run
 {
     internal enum RuleKind { Minor, Major, Ultimate }
 
+    /// <summary>The effect lines of the 15-level table (v4 K11). Each has 2-3 tiers; a higher tier replaces the lower one.</summary>
+    internal enum CrownKind { FarmGold, CoinVanish, AttackSpeed, Price, EnemyHp, FarmSpeed, UnitSpeed, WallHp, Cave }
+
+    internal sealed class CrownKindDef
+    {
+        public CrownKind Kind;
+        /// <summary>Persisted in RunState.PenaltyPool.</summary>
+        public string Id;
+        public string Name;
+        /// <summary>Crown levels at which tier 1, 2, ... start.</summary>
+        public int[] Levels;
+    }
+
     internal sealed class CrownRule
     {
         public int Level;
         public RuleKind Kind;
         public string Name;
-        public string Text;
+        /// <summary>Effect lines that reach a new tier at this level.</summary>
+        public CrownKind[] Adds;
+        public string Text => string.Join("；", Adds.Select(k => DifficultyManager.TierText(k, DifficultyRules.For(Level).Tier(k))));
     }
 
-    /// <summary>
-    /// Tiers the 15-level table (docs/难度管理器.md §0) adds up to at one crown level. Cumulative, never decreasing.
-    /// Only tiers live here; the numbers per tier come from cfg (<see cref="DifficultyConfig"/>) and are resolved by <see cref="DifficultyManager"/>.
-    /// </summary>
+    /// <summary>Tiers of every effect line at one crown level. Cumulative, never decreasing; the numbers per tier come from cfg (<see cref="DifficultyConfig"/>).</summary>
     internal sealed class CrownEffects
     {
         public int Level;
         /// <summary>开局惩罚数量（7 级起 1 项，14 级起 2 项）。</summary>
         public int Penalties;
-        /// <summary>怪物数量档（1/7/13 级 → 1/2/3）。</summary>
-        public int CountTier;
-        /// <summary>价格档（2/8/14 级）。</summary>
-        public int PriceTier;
-        /// <summary>血量档（3/12 级）。</summary>
-        public int HealthTier;
-        /// <summary>血月间隔缩短档（4/10 级）。</summary>
-        public int BloodMoonSteps;
-        /// <summary>经济削减档（5/13 级）。</summary>
-        public int EconomyTier;
-        /// <summary>移速档（6/15 级）。</summary>
-        public int SpeedTier;
-        /// <summary>巢穴档（9 级强力怪，15 级提高比例 + 最强一档）。</summary>
-        public int CaveTier;
+        public int[] Tiers;
 
-        // 旧规则（移出主表，cfg Legacy* 打开时才生效；这里只记录等级是否够）
-        public int LegacyDamageSteps;
-        public bool LegacyRareCut, LegacyBossPlus, LegacyEliteNight;
-        public int LegacyKingCapCut;
-        public bool LegacyExtraWave, LegacyDoubleKingNight;
-        public int LegacyBloodMoonCountSteps;
+        public int Tier(CrownKind k) => Tiers[(int)k];
     }
 
     internal sealed class StartOption
@@ -56,33 +50,41 @@ namespace KingdomRogue.Run
     internal static class DifficultyRules
     {
         public const int MaxLevel = 15;
-        public const int EliteNightEvery = 4;
 
-        public static readonly IReadOnlyList<CrownRule> Rules = new List<CrownRule>
+        public static readonly IReadOnlyList<CrownKindDef> Kinds = new List<CrownKindDef>
         {
-            R(0, RuleKind.Minor, "基线", "游戏「非常困难」全部参数；开局祝福三选一"),
-            R(1, RuleKind.Minor, "兽潮 Ⅰ", "怪物数量 +10%"),
-            R(2, RuleKind.Minor, "物价 Ⅰ", "所有商店与建筑价格 +10%"),
-            R(3, RuleKind.Major, "强健 Ⅰ", "所有怪物血量 +1（传送门、Boss、碾压者除外）"),
-            R(4, RuleKind.Minor, "血月临近 Ⅰ", "血月间隔 −2 天（最短 4 天）"),
-            R(5, RuleKind.Minor, "拮据 Ⅰ", "农田/猎物/铸币所/商人/利息的金币收益 −15%"),
-            R(6, RuleKind.Major, "疾行 Ⅰ", "所有怪物移动速度 +10%"),
-            R(7, RuleKind.Minor, "兽潮 Ⅱ", "怪物数量 +20%（累计）；开局惩罚 1 项"),
-            R(8, RuleKind.Minor, "物价 Ⅱ", "价格 +20%（累计）"),
-            R(9, RuleKind.Major, "巢穴 Ⅰ", "炸山洞时，山洞里的小怪有 25% 换成强力怪"),
-            R(10, RuleKind.Minor, "血月临近 Ⅱ", "血月间隔 −4 天（累计）"),
-            R(11, RuleKind.Minor, "（空）", "原「诅咒卡」已取消（v4 K7，由血月诅咒取代），本级暂无新增"),
-            R(12, RuleKind.Major, "强健 Ⅱ", "所有怪物血量 +2（累计）"),
-            R(13, RuleKind.Minor, "兽潮 Ⅲ / 拮据 Ⅱ", "怪物数量 +35%（累计）；金币收益 −30%（累计）"),
-            R(14, RuleKind.Minor, "物价 Ⅲ", "价格 +30%（累计）；开局惩罚 2 项"),
-            R(15, RuleKind.Ultimate, "疾行 Ⅱ + 巢穴 Ⅱ", "怪物移速 +20%（累计）；炸山洞强力怪 40%、最强一档 10%"),
+            K(CrownKind.FarmGold, "farm_gold", "薄田", 1, 13),
+            K(CrownKind.CoinVanish, "coin_vanish", "漏财", 2, 8, 14),
+            K(CrownKind.AttackSpeed, "attack_speed", "迟钝", 3, 12),
+            K(CrownKind.Price, "price", "物价", 4, 9),
+            K(CrownKind.EnemyHp, "enemy_hp", "强健", 5, 10),
+            K(CrownKind.FarmSpeed, "farm_speed", "缓耕", 6, 13),
+            K(CrownKind.UnitSpeed, "unit_speed", "疲兵", 7, 15),
+            K(CrownKind.WallHp, "wall_hp", "脆墙", 11, 15),
+            K(CrownKind.Cave, "cave", "巢穴", 9, 15),
         };
 
-        /// <summary>Levels of the 3-level big steps (大提升), marked in the panel.</summary>
-        public static bool IsBigStep(int level) => level > 0 && level % 3 == 0;
+        public static CrownKindDef Def(CrownKind k) => Kinds[(int)k];
 
-        private static CrownRule R(int level, RuleKind kind, string name, string text) =>
-            new() { Level = level, Kind = kind, Name = name, Text = text };
+        public static CrownKindDef Def(string id) => Kinds.FirstOrDefault(d => d.Id == id);
+
+        public static readonly IReadOnlyList<CrownRule> Rules = Enumerable.Range(1, MaxLevel).Select(BuildRule).ToList();
+
+        private static CrownRule BuildRule(int level)
+        {
+            var adds = Kinds.Where(d => d.Levels.Contains(level)).Select(d => d.Kind).ToArray();
+            var name = string.Join(" + ", adds.Select(k => $"{Def(k).Name} {Roman(Array.IndexOf(Def(k).Levels, level) + 1)}"));
+            var kind = level == MaxLevel ? RuleKind.Ultimate : adds.Any(k => k is CrownKind.Price or CrownKind.EnemyHp) ? RuleKind.Major : RuleKind.Minor;
+            return new CrownRule { Level = level, Kind = kind, Name = name, Adds = adds };
+        }
+
+        private static string Roman(int n) => n switch { 1 => "Ⅰ", 2 => "Ⅱ", 3 => "Ⅲ", _ => n.ToString() };
+
+        /// <summary>The paired big cuts (price +1/+2 next to small-enemy health +1/+2) and level 15, marked in the panel.</summary>
+        public static bool IsBigStep(int level) => Rule(level) is { } r && r.Kind != RuleKind.Minor;
+
+        private static CrownKindDef K(CrownKind kind, string id, string name, params int[] levels) =>
+            new() { Kind = kind, Id = id, Name = name, Levels = levels };
 
         private static readonly CrownEffects[] Cache = new CrownEffects[MaxLevel + 1];
 
@@ -96,40 +98,21 @@ namespace KingdomRogue.Run
 
         private static int Steps(int l, params int[] at) => at.Count(a => l >= a);
 
-        private static CrownEffects Build(int l)
+        private static CrownEffects Build(int l) => new()
         {
-            var e = new CrownEffects { Level = l };
-            e.Penalties = Steps(l, 7, 14);
-            e.CountTier = Steps(l, 1, 7, 13);
-            e.PriceTier = Steps(l, 2, 8, 14);
-            e.HealthTier = Steps(l, 3, 12);
-            e.BloodMoonSteps = Steps(l, 4, 10);
-            e.EconomyTier = Steps(l, 5, 13);
-            e.SpeedTier = Steps(l, 6, 15);
-            e.CaveTier = Steps(l, 9, 15);
-
-            e.LegacyDamageSteps = Steps(l, 6, 15);
-            e.LegacyRareCut = l >= 8;
-            e.LegacyBossPlus = l >= 13;
-            e.LegacyEliteNight = l >= 5;
-            e.LegacyKingCapCut = l >= 15 ? 1 : 0;
-            e.LegacyExtraWave = l >= 15;
-            e.LegacyDoubleKingNight = l >= 15;
-            e.LegacyBloodMoonCountSteps = l >= 15 ? 2 : 0;
-            return e;
-        }
+            Level = l,
+            Penalties = Steps(l, 7, 14),
+            Tiers = Kinds.Select(d => Steps(l, d.Levels)).ToArray(),
+        };
 
         public static IEnumerable<CrownRule> UpTo(int level) => Rules.Where(r => r.Level <= level);
 
         public static CrownRule Rule(int level) => Rules.FirstOrDefault(r => r.Level == level);
 
-        // ───────────── 开局祝福 / 开局惩罚（§2.4） ─────────────
+        // ───────────── 开局祝福 ─────────────
 
         public const string BGold = "bless_gold", BGuard = "bless_guard", BProphet = "bless_prophet",
             BCraft = "bless_craft", BBeacon = "bless_beacon", BTerrain = "bless_terrain";
-
-        public const string PPurse = "pen_purse", PHesitate = "pen_hesitate", PFate = "pen_fate",
-            PBarren = "pen_barren", PSleepless = "pen_sleepless";
 
         public static readonly IReadOnlyList<StartOption> Blessings = new List<StartOption>
         {
@@ -138,19 +121,9 @@ namespace KingdomRogue.Run
             new() { Id = BProphet, Name = "先知", Desc = "开局多 1 次抽卡" },
             new() { Id = BCraft, Name = "工匠先行", Desc = "开局所有城墙 +1 级（受科技限制）" },
             new() { Id = BBeacon, Name = "随身烽火", Desc = "背包里 +1 座烽火台" },
-            new() { Id = BTerrain, Name = "熟悉地形", Desc = "第一个血月之前，友军双倍伤害概率 +20%" },
-        };
-
-        public static readonly IReadOnlyList<StartOption> Penalties = new List<StartOption>
-        {
-            new() { Id = PPurse, Name = "空空钱袋", Desc = "开局金币减半" },
-            new() { Id = PHesitate, Name = "迟疑", Desc = "开局少 1 次抽卡（最少 1 次）" },
-            new() { Id = PFate, Name = "昂贵命运", Desc = "本局重抽费用 +1" },
-            new() { Id = PBarren, Name = "荒芜", Desc = "开局流民营地少 2 名流民" },
-            new() { Id = PSleepless, Name = "不眠之夜", Desc = "第一晚敌人数量 +50%" },
+            new() { Id = BTerrain, Name = "熟悉地形", Desc = "第一个血月之前，友军 20% 概率造成双倍伤害" },
         };
 
         public static StartOption Blessing(string id) => Blessings.FirstOrDefault(b => b.Id == id);
-        public static StartOption Penalty(string id) => Penalties.FirstOrDefault(p => p.Id == id);
     }
 }

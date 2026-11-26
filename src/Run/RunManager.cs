@@ -174,6 +174,7 @@ namespace KingdomRogue.Run
             Run = RunStore.LoadRun(key);
             MigrateContracts(Run);
             SkipUnknownCards(Run);
+            DifficultyManager.MigratePenalties(Run);
             if (Run.Ended)
             {
                 RunStore.ArchiveRun(Run);
@@ -749,9 +750,6 @@ namespace KingdomRogue.Run
         private static float Weight(UpgradeDef def)
         {
             float w = def.IsKing ? 2f : def.Rarity switch { Rarity.Common => 10f, Rarity.Rare => 6f, _ => 3f };
-            // 王冠 8 级: rare/epic cards are drawn 25% less often.
-            if (!def.IsKing && def.Rarity != Rarity.Common && DifficultyManager.RareWeightCut)
-                w *= 0.75f;
             if (def.IsRepeatable && Run.Stacks(def.Id) > 0)
                 w *= 0.6f;
             if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
@@ -941,8 +939,8 @@ namespace KingdomRogue.Run
             RogueLog.Info($"Island rerolls +{n} -> charges {Run.RerollCharges}");
         }
 
-        /// <summary>Coins one reroll costs now: 2 + 2 per reroll already used on this island, +1 with the 昂贵命运 penalty.</summary>
-        public static int RerollCost => 2 + Run.PaidRerolls * 2 + DifficultyManager.RerollSurcharge;
+        /// <summary>Coins one reroll costs now: 2 + 2 per reroll already used on this island.</summary>
+        public static int RerollCost => 2 + Run.PaidRerolls * 2;
 
         /// <summary>A reroll needs a charge AND the coins; the offer panel greys the reroll hint out otherwise.</summary>
         public static bool CanReroll
@@ -1044,8 +1042,6 @@ namespace KingdomRogue.Run
                 stats.CastleDiscount = 0f;
                 stats.ShieldPriceCut = 0;
             }
-            // 王冠 2 级: shop and building prices +10% (applied after NoDiscounts so it can never be cancelled).
-            stats.PriceDiscount -= DifficultyManager.PriceSurcharge;
             stats.PriceDiscount = Mathf.Clamp(stats.PriceDiscount, -0.5f, 0.6f);
             stats.ArcherCooldownMult = Mathf.Max(0.35f, stats.ArcherCooldownMult);
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);

@@ -3,25 +3,23 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using KingdomRogue.Core;
-using KingdomRogue.Data;
 using KingdomRogue.Systems;
 using UnityEngine;
 
 namespace KingdomRogue.Run
 {
     /// <summary>
-    /// 难度管理器 v2 (docs/难度管理器.md §0): crown level 0 = vanilla「非常困难」, levels 1-15 stack rules on top,
-    /// and only from the dawn count cfg Difficulty.ActivateAfterDay on (J8) — before that the run plays at level 0 (<see cref="EffectiveLevel"/>).
-    /// Runtime application: <see cref="Tick"/> keeps the current campaign's DifficultyData entry and the EnemyManager fields in sync
-    /// with the effective crown level (snapshots of the pristine data are restored when the run/mod/practice mode ends);
-    /// health, speed, growth, blood moon, cave spawns and economy cuts are done by <see cref="DifficultyHooks"/> (and <see cref="DamageHooks"/>
-    /// for the legacy damage rules) reading the queries below. Never touches CampaignSaveData.difficultyLevel.
+    /// 难度管理器 v4 (docs/需求_v4_游戏性改动.md K10/K11): crown level 0 = vanilla「非常困难」, levels 1-15 weaken our economy, units and walls
+    /// (enemy count / speed / blood moons are left to the negative effects, K8/K9), plus monster growth +4% per level.
+    /// Rules only apply from the dawn count cfg Difficulty.ActivateAfterDay on (J8) — before that the run plays at level 0 (<see cref="EffectiveLevel"/>),
+    /// except the lines picked as start penalties, which apply from day 1 (<see cref="TierNow"/>).
+    /// Runtime application: <see cref="Tick"/> keeps the current campaign's DifficultyData entry and the EnemyManager fields at the VeryHard baseline
+    /// (snapshots of the pristine data are restored when the run/mod/practice mode ends); the table lines are applied by <see cref="DifficultyHooks"/>
+    /// (growth, enemy health, cave spawns, farms, unit speed), <see cref="StatApplier"/> (attack speed, prices, wall/knight health) and
+    /// <see cref="EconomyEffects"/> (coin vanish), all reading the queries below. Never touches CampaignSaveData.difficultyLevel.
     /// </summary>
     internal static class DifficultyManager
     {
-        /// <summary>Legacy steps: health +15% (elite night), damage +10% per step; count step = VeryHard − Hard, or +10% of the base without a spread.</summary>
-        public const float HealthPerStep = 0.15f, DamagePerStep = 0.10f, CountFallbackRel = 0.10f;
-
         private static readonly System.Random Rng = new();
 
         // ───────────── mode / level queries ─────────────
@@ -65,65 +63,64 @@ namespace KingdomRogue.Run
         /// <summary>Level the rules are applied at right now: the chosen level once in force, 0 (vanilla 非常困难) before.</summary>
         public static int EffectiveLevel => CrownInForce ? Level : 0;
 
-        public static CrownEffects Fx => DifficultyRules.For(EffectiveLevel);
+        // ───────────── table lines (read by the hooks) ─────────────
 
-        // ───────────── effective values (read by the hooks) ─────────────
+        private static int _earlyFrame = -1;
+        private static int _earlyMask;
 
-        public static bool EliteTonight => Active && DifficultyConfig.LegacyEliteNight.Value && Fx.LegacyEliteNight && Run != null && (Run.DawnCount + 1) % DifficultyRules.EliteNightEvery == 0;
-
-        private static bool NightNow => RunManager.IsNight;
-
-        /// <summary>Enemy damage-taken divisor: legacy elite night (+2 steps) and the cfg global. The crown health rule is the flat <see cref="HealthBonus"/>.</summary>
-        public static float EnemyHealthMult
+        /// <summary>Bit mask of the lines picked as start penalties (in force from day 1), refreshed once per frame.</summary>
+        private static int EarlyMask
         {
             get
             {
-                if (!Active)
-                    return 1f;
-                var steps = EliteTonight && NightNow ? 2 : 0;
-                return (1f + HealthPerStep * steps * Plugin.HealthStepMult.Value) * Plugin.EnemyHealthMult.Value;
+                if (Time.frameCount == _earlyFrame)
+                    return _earlyMask;
+                _earlyFrame = Time.frameCount;
+                var mask = 0;
+                foreach (var k in ActivePenalties)
+                    mask |= 1 << (int)k;
+                return _earlyMask = mask;
             }
         }
 
-        /// <summary>Hit points added to every spawned enemy except bosses and crushers (3 级 +1, 12 级 +2).</summary>
-        public static int HealthBonus => Active ? Mathf.RoundToInt(DifficultyConfig.Tier(DifficultyConfig.HealthBonus, Fx.HealthTier)) : 0;
+        public static bool IsEarly(CrownKind k) => (EarlyMask & (1 << (int)k)) != 0;
 
-        /// <summary>Enemy walking speed multiplier (6 级 ×1.1, 15 级 ×1.2).</summary>
-        public static float SpeedMult => Active ? 1f + Math.Max(0f, DifficultyConfig.Tier(DifficultyConfig.SpeedPct, Fx.SpeedTier)) : 1f;
+        /// <summary>Tier of one line right now: the chosen level's tier once the crown is in force (or from day 1 for a start penalty), else 0.</summary>
+        public static int TierNow(CrownKind k) =>
+            Active ? DifficultyRules.For(CrownInForce || IsEarly(k) ? Level : 0).Tier(k) : 0;
 
-        public static int LegacyDamageSteps => Active && DifficultyConfig.LegacyAttack.Value ? Fx.LegacyDamageSteps : 0;
+        public static float Value(CrownKind k, int tier) => DifficultyConfig.Tier(DifficultyConfig.Entry(k), tier);
 
-        public static float EnemyDamageMult =>
-            Active ? (1f + DamagePerStep * LegacyDamageSteps * Plugin.DamageStepMult.Value) * Plugin.EnemyDamageMult.Value : 1f;
+        private static float Now(CrownKind k, float max) => Mathf.Clamp(Value(k, TierNow(k)), 0f, max);
+
+        public static float FarmGoldCut => Now(CrownKind.FarmGold, 0.95f);
+        public static float CoinVanishChance => Now(CrownKind.CoinVanish, 1f);
+        public static float AttackSpeedCut => Now(CrownKind.AttackSpeed, 0.9f);
+        public static int PriceAdd => Mathf.RoundToInt(Now(CrownKind.Price, 99f));
+        /// <summary>Hit points added to every spawned enemy except bosses and crushers (5 级 +1, 10 级 +2).</summary>
+        public static int HealthBonus => Mathf.RoundToInt(Now(CrownKind.EnemyHp, 99f));
+        public static float FarmSpeedCut => Now(CrownKind.FarmSpeed, 0.9f);
+        /// <summary>Walking speed factor of the friendly fighters (7 级 ×0.9, 15 级 ×0.8).</summary>
+        public static float UnitSpeedMult => 1f - Now(CrownKind.UnitSpeed, 0.9f);
+        /// <summary>Max hit points factor of walls and knights (11 级 ×0.85, 15 级 ×0.7).</summary>
+        public static float WallHpMult => 1f - Now(CrownKind.WallHp, 0.9f);
+
+        /// <summary>Enemy damage-taken divisor (cfg global only).</summary>
+        public static float EnemyHealthMult => Active ? Plugin.EnemyHealthMult.Value : 1f;
+
+        public static float EnemyDamageMult => Active ? Plugin.EnemyDamageMult.Value : 1f;
 
         /// <summary>成长速度: targetDay × this (1 + 4% per level).</summary>
         public static float RampMult => Active ? 1f + DifficultyConfig.GrowthPerLevel.Value * EffectiveLevel * Plugin.RampStepMult.Value : 1f;
 
         public static int GrowthMaxDay => Math.Max(1, DifficultyConfig.GrowthMaxDay.Value);
 
-        /// <summary>Blood-moon interval shortening in days (0 = vanilla).</summary>
-        public static int BloodMoonDelta => Active ? Fx.BloodMoonSteps * Math.Max(0, DifficultyConfig.BloodMoonDaysPerStep.Value) : 0;
-
         public static int BloodMoonMinInterval => Math.Max(1, DifficultyConfig.BloodMoonMinInterval.Value);
 
-        /// <summary>旧「双王之夜」: the last island treats every night as a blood moon.</summary>
-        public static bool DoubleKingNightHere => Active && DifficultyConfig.LegacyDoubleKingNight.Value && Fx.LegacyDoubleKingNight && IsFinalIsland();
-
-        public static float CountPct => Active ? Math.Max(-0.9f, DifficultyConfig.Tier(DifficultyConfig.CountPct, Fx.CountTier)) : 0f;
-        public static float PriceSurcharge => Active ? DifficultyConfig.Tier(DifficultyConfig.PricePct, Fx.PriceTier) : 0f;
-        public static bool RareWeightCut => Active && DifficultyConfig.LegacyRareCut.Value && Fx.LegacyRareCut;
-        public static int KingCapCut => Active && DifficultyConfig.LegacyKingCap.Value ? Fx.LegacyKingCapCut : 0;
-        public static bool ExtraWaveActive => Active && DifficultyConfig.LegacyExtraWave.Value && Fx.LegacyExtraWave;
-        public static bool BossPlus => Active && DifficultyConfig.LegacyBossPlus.Value && Fx.LegacyBossPlus;
-        public static int BloodMoonCountSteps => Active && DifficultyConfig.LegacyBloodMoonCount.Value ? Fx.LegacyBloodMoonCountSteps : 0;
-
-        /// <summary>经济收益削减比例（5 级 15%，13 级 30%）。</summary>
-        public static float EconomyCut => Active ? Mathf.Clamp(DifficultyConfig.Tier(DifficultyConfig.EconomyCut, Fx.EconomyTier), 0f, 0.95f) : 0f;
-
-        /// <summary>Farm, prey, mint and merchant yields: every coin is withheld with probability <see cref="EconomyCut"/>, at least 1 is kept.</summary>
-        public static int CutDrop(int amount)
+        /// <summary>Farm yield: every coin is withheld with probability <see cref="FarmGoldCut"/>, at least 1 is kept.</summary>
+        public static int CutFarmCoins(int amount)
         {
-            var cut = EconomyCut;
+            var cut = FarmGoldCut;
             if (amount <= 1 || cut <= 0f)
                 return amount;
             var kept = 0;
@@ -133,24 +130,10 @@ namespace KingdomRogue.Run
             return Math.Max(1, kept);
         }
 
-        /// <summary>Interest is scaled directly (×0.85 / ×0.7), never to 0.</summary>
-        public static int CutInterest(int amount)
-        {
-            var cut = EconomyCut;
-            return amount > 0 && cut > 0f ? Math.Max(1, Mathf.RoundToInt(amount * (1f - cut))) : amount;
-        }
-
-        /// <summary>Single-coin roll (merchant drops one coin per call): true = withhold this coin.</summary>
-        public static bool WithholdCoin()
-        {
-            var cut = EconomyCut;
-            return cut > 0f && Rng.NextDouble() < cut;
-        }
-
         // ───────────── 巢穴: cave spawns upgraded while a cave is being bombed ─────────────
 
-        public static float CaveStrongChance => Active ? Mathf.Clamp01(DifficultyConfig.Tier(DifficultyConfig.CaveStrongChance, Fx.CaveTier)) : 0f;
-        public static float CaveTopChance => Active && Fx.CaveTier >= 2 ? Mathf.Clamp01(DifficultyConfig.CaveTopChance.Value) : 0f;
+        public static float CaveStrongChance => Now(CrownKind.Cave, 1f);
+        public static float CaveTopChance => TierNow(CrownKind.Cave) >= 2 ? Mathf.Clamp01(DifficultyConfig.CaveTopChance.Value) : 0f;
 
         /// <summary>Rolls one cave spawn: 0 = keep, 1 = strong (精英), 2 = strongest tier.</summary>
         public static int RollCaveUpgrade()
@@ -165,23 +148,35 @@ namespace KingdomRogue.Run
             return r < top + strong ? 1 : 0;
         }
 
+        // ───────────── first-trigger log ─────────────
+
+        private static readonly HashSet<CrownKind> Noted = new();
+
+        /// <summary>Logs the first time a line actually changes something in this run (one line per kind; reset with the run / level).</summary>
+        public static void NoteFirst(CrownKind k, string detail)
+        {
+            if (!Noted.Add(k))
+                return;
+            RogueLog.Info($"[difficulty] first {DifficultyRules.Def(k).Id} (tier {TierNow(k)}{(IsEarly(k) && !CrownInForce ? ", start penalty" : "")}): {detail}");
+        }
+
         // ───────────── start blessing / penalties ─────────────
 
-        public static IEnumerable<string> ActivePenalties =>
-            Active && Run != null && Run.CrownLocked ? Run.PenaltyPool.Take(DifficultyRules.For(Level).Penalties) : Enumerable.Empty<string>();
+        /// <summary>Start penalties: the first <see cref="CrownEffects.Penalties"/> lines of the run's shuffled pool that the chosen level has.</summary>
+        public static IEnumerable<CrownKind> ActivePenalties =>
+            Active && Run != null && Run.CrownLocked ? PenaltyKinds(Run, Level) : Enumerable.Empty<CrownKind>();
 
-        public static bool HasPenalty(string id) => ActivePenalties.Contains(id);
+        private static IEnumerable<CrownKind> PenaltyKinds(RunState run, int level)
+        {
+            var fx = DifficultyRules.For(level);
+            return run.PenaltyPool.Select(DifficultyRules.Def).Where(d => d != null && fx.Tier(d.Kind) > 0).Take(fx.Penalties).Select(d => d.Kind);
+        }
 
         public static bool HasBlessing(string id) => Active && Run != null && Run.BlessingId == id;
 
-        /// <summary>熟悉地形: friendly damage +20% until the first blood moon starts.</summary>
+        /// <summary>熟悉地形: +20% friendly damage (a 20% double-damage chance, K6) until the first blood moon starts.</summary>
         public static float TerrainBonus =>
             HasBlessing(DifficultyRules.BTerrain) && Run.RedMoonsSurvived == 0 && !Run.RedMoonTonight ? 1.2f : 1f;
-
-        public static int RerollSurcharge => HasPenalty(DifficultyRules.PFate) ? 1 : 0;
-
-        /// <summary>不眠之夜: first night enemy count ×1.5.</summary>
-        public static bool SleeplessTonight => HasPenalty(DifficultyRules.PSleepless) && Run.DawnCount == 0;
 
         // ───────────── DifficultyData / EnemyManager application ─────────────
 
@@ -244,31 +239,6 @@ namespace KingdomRogue.Run
         }
 
         private static Snap VeryHard => Snaps.TryGetValue((int)DifficultyData.DifficultyLevel.VeryHard, out var s) ? s : null;
-        private static Snap Hard => Snaps.TryGetValue((int)DifficultyData.DifficultyLevel.Hard, out var s) ? s : null;
-
-        private static float Step(float vh, float hd, float fallbackRel)
-        {
-            var d = vh - hd;
-            return Math.Abs(d) > 1e-4f ? d : vh * fallbackRel;
-        }
-
-        /// <summary>vanilla VeryHard value × (1 + crown count %) + night steps × (VeryHard − Hard); bosses ×1.3 with the legacy boss rule.</summary>
-        private static float CountValue(int cat, float steps)
-        {
-            var vh = VeryHard;
-            var hd = Hard ?? vh;
-            if (vh == null)
-                return 1f;
-            float b = cat == 0 ? vh.Dm : cat == 1 ? vh.Bosses : vh.Crushers;
-            float h = cat == 0 ? hd.Dm : cat == 1 ? hd.Bosses : hd.Crushers;
-            var v = b * (1f + CountPct) + steps * Step(b, h, CountFallbackRel);
-            if (cat == 1 && BossPlus)
-                v *= 1.3f;
-            return Math.Max(0f, v);
-        }
-
-        /// <summary>The crown count rule is a percentage now; steps only come from night modifiers (legacy elite night / blood-moon count).</summary>
-        private const float TotalCountSteps = 0f;
 
         public static int CountCategory(EnemyType t) => t switch
         {
@@ -277,23 +247,8 @@ namespace KingdomRogue.Run
             _ => 0,
         };
 
-        /// <summary>Extra count ratio of a night modifier worth <paramref name="extraSteps"/> count steps, relative to the base steps already applied to the EnemyManager.</summary>
-        public static float CountRatio(EnemyType type, int extraSteps)
-        {
-            if (extraSteps <= 0 || VeryHard == null)
-                return 1f;
-            var cat = CountCategory(type);
-            var baseV = CountValue(cat, TotalCountSteps);
-            if (baseV <= 1e-4f)
-                return 1f;
-            return CountValue(cat, TotalCountSteps + extraSteps * Plugin.CountStepMult.Value) / baseV;
-        }
-
         private static string CfgKey() =>
-            $"{Plugin.CountStepMult.Value}/{Plugin.HealthStepMult.Value}/{Plugin.DamageStepMult.Value}/{Plugin.RampStepMult.Value}/" +
-            $"{Plugin.EnemyHealthMult.Value}/{Plugin.EnemyCountMult.Value}/{Plugin.EnemyDamageMult.Value}/" +
-            $"{DifficultyConfig.CountPct.Value}/{DifficultyConfig.BloodMoonDaysPerStep.Value}/{DifficultyConfig.BloodMoonMinInterval.Value}/{DifficultyConfig.GrowthPerLevel.Value}/" +
-            $"{DifficultyConfig.LegacyBossPlus.Value}/{DifficultyConfig.LegacyDoubleKingNight.Value}/{DifficultyConfig.ActivateAfterDay.Value}";
+            $"{Plugin.RampStepMult.Value}/{DifficultyConfig.GrowthPerLevel.Value}/{DifficultyConfig.ActivateAfterDay.Value}";
 
         private static string _forceRun;
         private static bool _forceLast;
@@ -307,6 +262,7 @@ namespace KingdomRogue.Run
             {
                 _forceRun = key;
                 _forceLast = now;
+                Noted.Clear();
                 return;
             }
             if (now == _forceLast)
@@ -316,6 +272,7 @@ namespace KingdomRogue.Run
                 return;
             var day = GameAccess.Director?.TotalDaysInReign ?? -1;
             RogueLog.Info($"[difficulty] crown pressure: level {Level} in force from dawn {Run.DawnCount} (ActivateAfterDay={ActivateAfterDay}, reign day {day})");
+            LogEffects("in force");
             if (Level > 0)
                 RunManager.Push($"王冠的重压降临：难度 {Level} 级生效", new Color(1f, 0.55f, 0.25f), 9f);
         }
@@ -360,24 +317,12 @@ namespace KingdomRogue.Run
             DifficultyHooks.OnLevelChanged();
         }
 
+        /// <summary>Every campaign difficulty plays with the VeryHard data (crown level 0 = vanilla 非常困难).</summary>
         private static void ApplyData(DifficultyData.DifficultyLevel curLvl)
         {
             if (!TryGetData(curLvl, out var cur) || VeryHard == null)
                 return;
-            var vh = VeryHard;
-
-            cur.difficultyMultiplier = CountValue(0, TotalCountSteps);
-            cur.difficultyMultiplierBosses = CountValue(1, TotalCountSteps);
-            cur.difficultyMultiplierBBBCrushers = CountValue(2, TotalCountSteps);
-            cur.retaliationMultiplier = vh.Retal;
-            cur.portalDefenseMultiplier = vh.PortalDef;
-            cur.eventMultiplier = vh.Event;
-            cur.portalHealthAddition = vh.PortalHp + (BossPlus ? 3 : 0);
-            cur.maskedTrollHealthAddition = vh.MaskedHp;
-            cur.levelSizeAddition = vh.LevelSize;
-            cur.BerryBushCount = vh.Berry;
-            cur.FallingStoneToughTrollChance = vh.FallStone;
-            cur.BBBDefenseCooldown = vh.BbbCd;
+            VeryHard.WriteTo(cur);
             _patched = curLvl;
         }
 
@@ -441,13 +386,25 @@ namespace KingdomRogue.Run
         /// <summary>The crown selection panel is on screen (game paused): after the legacy shop, before the first draft.</summary>
         public static bool CrownPanelOpen => RunManager.HasRun && Run.CrownOpen && !Run.LegacyOpen && !RunManager.DebugLegacyPanel;
 
+        private static List<string> ShuffledKinds() => DifficultyRules.Kinds.OrderBy(_ => Rng.Next()).Select(d => d.Id).ToList();
+
         /// <summary>Rolls the blessing offer and the penalty pool once (persisted, so reloading does not reroll).</summary>
         public static void PrepareCrownPanel(RunState run)
         {
             if (run.BlessingOffer.Count == 0)
                 run.BlessingOffer = DifficultyRules.Blessings.OrderBy(_ => Rng.Next()).Take(3).Select(b => b.Id).ToList();
             if (run.PenaltyPool.Count == 0)
-                run.PenaltyPool = DifficultyRules.Penalties.OrderBy(_ => Rng.Next()).Select(p => p.Id).ToList();
+                run.PenaltyPool = ShuffledKinds();
+        }
+
+        /// <summary>Runs saved before v4 K11 hold the old penalty ids (空空钱袋 …, already handed out once): reroll the pool with table lines.</summary>
+        public static void MigratePenalties(RunState run)
+        {
+            if (run == null || run.PenaltyPool.Count == 0 || run.PenaltyPool.All(id => DifficultyRules.Def(id) != null))
+                return;
+            var old = string.Join(",", run.PenaltyPool);
+            run.PenaltyPool = ShuffledKinds();
+            RogueLog.Info($"[difficulty] penalty migration: [{old}] -> [{string.Join(",", run.PenaltyPool)}]");
         }
 
         /// <summary>K14: cfg Difficulty.UnlockAllCrowns or debug mode (Insert) make every level selectable without touching meta.HighestCrown.</summary>
@@ -460,15 +417,22 @@ namespace KingdomRogue.Run
 
         public static bool IsUnlocked(int level) => RunManager.Meta != null && level <= SelectableHighest;
 
+        /// <summary>Start penalties a level would give this run, for the panel: the table lines that skip the J8 grace days.</summary>
         public static List<StartOption> PenaltiesFor(int level)
         {
             var run = Run;
             if (run == null)
                 return new List<StartOption>();
-            return run.PenaltyPool.Take(DifficultyRules.For(level).Penalties).Select(DifficultyRules.Penalty).Where(p => p != null).ToList();
+            var fx = DifficultyRules.For(level);
+            return PenaltyKinds(run, level).Select(k => new StartOption
+            {
+                Id = DifficultyRules.Def(k).Id,
+                Name = $"提前生效·{DifficultyRules.Def(k).Name}",
+                Desc = $"{TierText(k, fx.Tier(k))}——开局即生效，不等第 {ActivateAfterDay + 1} 天",
+            }).ToList();
         }
 
-        /// <summary>Panel confirm: locks the level, then hands out penalties and the chosen blessing exactly once.</summary>
+        /// <summary>Panel confirm: locks the level, then hands out the chosen blessing exactly once.</summary>
         public static void ConfirmCrown(int level, string blessingId)
         {
             var run = Run;
@@ -485,12 +449,10 @@ namespace KingdomRogue.Run
                 RunStore.SaveMeta(RunManager.Meta);
             }
 
-            var lines = new List<string>();
+            var lines = PenaltiesFor(level).Select(p => $"惩罚·{p.Name}").ToList();
             if (!run.CrownApplied)
             {
                 run.CrownApplied = true;
-                foreach (var p in PenaltiesFor(level))
-                    ApplyPenalty(run, p.Id, lines);
                 var b = DifficultyRules.Blessing(blessingId);
                 if (b != null)
                     ApplyBlessing(run, b.Id, lines);
@@ -499,6 +461,7 @@ namespace KingdomRogue.Run
             StatApplier.ForceNextTick();
             RunStore.SaveRun(run);
             RogueLog.Info($"[difficulty] crown={level} chosen (selectable 0-{SelectableHighest}, real unlock {RunManager.Meta?.HighestCrown ?? 0}{(TestUnlockAll ? ", test unlock-all" : "")}); blessing={blessingId}; penalties=[{string.Join(",", PenaltiesFor(level).Select(p => p.Id))}]; start effects: {(lines.Count == 0 ? "none" : string.Join("; ", lines))}");
+            LogEffects("chosen");
             RunManager.Push($"王冠 {level}：{(lines.Count == 0 ? "没有开局效果" : string.Join("，", lines))}", new Color(1f, 0.85f, 0.3f), 9f);
         }
 
@@ -527,34 +490,7 @@ namespace KingdomRogue.Run
                     lines.Add("祝福·随身烽火 背包烽火台 ×1");
                     break;
                 case DifficultyRules.BTerrain:
-                    lines.Add("祝福·熟悉地形（首个血月前友军伤害 +20%）");
-                    break;
-            }
-        }
-
-        private static void ApplyPenalty(RunState run, string id, List<string> lines)
-        {
-            switch (id)
-            {
-                case DifficultyRules.PPurse:
-                    var halved = 0;
-                    foreach (var p in GameAccess.ActivePlayers())
-                        halved += GameAccess.TakeCoins(p, GameAccess.Coins(p) / 2);
-                    lines.Add($"惩罚·空空钱袋 -{halved} 金币");
-                    break;
-                case DifficultyRules.PHesitate:
-                    var before = run.PendingDrafts;
-                    run.PendingDrafts = Math.Max(1, run.PendingDrafts - 1);
-                    lines.Add(run.PendingDrafts < before ? "惩罚·迟疑 -1 次抽卡" : "惩罚·迟疑（已是最少 1 次）");
-                    break;
-                case DifficultyRules.PFate:
-                    lines.Add("惩罚·昂贵命运 重抽费用 +1");
-                    break;
-                case DifficultyRules.PBarren:
-                    lines.Add($"惩罚·荒芜 -{RemoveBeggars(2)} 名流民");
-                    break;
-                case DifficultyRules.PSleepless:
-                    lines.Add("惩罚·不眠之夜 第一晚数量 +50%");
+                    lines.Add("祝福·熟悉地形（首个血月前友军 20% 概率造成双倍伤害）");
                     break;
             }
         }
@@ -578,34 +514,6 @@ namespace KingdomRogue.Run
                 catch (Exception ex) { RogueLog.Warn("UpgradeWalls: " + ex.Message); }
             }
             return done;
-        }
-
-        private static int RemoveBeggars(int count)
-        {
-            var removed = 0;
-            foreach (var camp in GameAccess.FindAll<BeggarCamp>())
-            {
-                if (camp == null || camp._beggars == null)
-                    continue;
-                var list = new List<Beggar>();
-                for (var i = 0; i < camp._beggars.Count; i++)
-                    list.Add(camp._beggars[i]);
-                foreach (var b in list)
-                {
-                    if (removed >= count)
-                        return removed;
-                    if (b == null)
-                        continue;
-                    try
-                    {
-                        camp.RemoveBeggar(b);
-                        UnityEngine.Object.Destroy(b.gameObject);
-                        removed++;
-                    }
-                    catch (Exception ex) { RogueLog.Warn("RemoveBeggar: " + ex.Message); }
-                }
-            }
-            return removed;
         }
 
         // ───────────── unlock progress (§4) ─────────────
@@ -657,8 +565,9 @@ namespace KingdomRogue.Run
             RunManager.RebuildStats();
             StatApplier.ForceNextTick();
             RunManager.MarkDirty();
-            RunManager.Push($"调试：王冠等级 → {run.CrownLevel}（开局祝福/惩罚的一次性效果不会重新发放）", Color.cyan);
+            RunManager.Push($"调试：王冠等级 → {run.CrownLevel}（开局祝福的一次性效果不会重新发放）", Color.cyan);
             RogueLog.Info($"[difficulty] debug crown level -> {run.CrownLevel}");
+            LogEffects("debug");
         }
 
         public static void DebugUnlockAll()
@@ -672,31 +581,79 @@ namespace KingdomRogue.Run
             RogueLog.Info("[difficulty] debug unlocked all crown levels");
         }
 
-        /// <summary>Cumulative numbers of one crown level, from the tier table and cfg (panel, F6, dumps).</summary>
-        internal readonly struct LevelNumbers
+        // ───────────── text ─────────────
+
+        private static string Pct(float v) => $"{v * 100f:0.#}%";
+
+        /// <summary>Full text of one line at one tier (panel rules, F6, start penalties); "" for tier 0.</summary>
+        public static string TierText(CrownKind k, int tier)
         {
-            public readonly int Level, Penalties, Health, BloodMoonDays;
-            public readonly float Growth, Count, Price, Speed, Economy, CaveStrong, CaveTop;
-
-            public LevelNumbers(int level)
+            if (tier <= 0)
+                return "";
+            var v = Value(k, tier);
+            return k switch
             {
-                var fx = DifficultyRules.For(level);
-                Level = fx.Level;
-                Penalties = fx.Penalties;
-                Health = Mathf.RoundToInt(DifficultyConfig.Tier(DifficultyConfig.HealthBonus, fx.HealthTier));
-                BloodMoonDays = fx.BloodMoonSteps * Math.Max(0, DifficultyConfig.BloodMoonDaysPerStep.Value);
-                Growth = 1f + DifficultyConfig.GrowthPerLevel.Value * fx.Level * Plugin.RampStepMult.Value;
-                Count = DifficultyConfig.Tier(DifficultyConfig.CountPct, fx.CountTier);
-                Price = DifficultyConfig.Tier(DifficultyConfig.PricePct, fx.PriceTier);
-                Speed = DifficultyConfig.Tier(DifficultyConfig.SpeedPct, fx.SpeedTier);
-                Economy = DifficultyConfig.Tier(DifficultyConfig.EconomyCut, fx.EconomyTier);
-                CaveStrong = DifficultyConfig.Tier(DifficultyConfig.CaveStrongChance, fx.CaveTier);
-                CaveTop = fx.CaveTier >= 2 ? DifficultyConfig.CaveTopChance.Value : 0f;
-            }
+                CrownKind.FarmGold => $"农田金币 −{Pct(v)}（每次收获每枚金币 {Pct(v)} 概率被扣，至少留 1 枚）",
+                CrownKind.CoinVanish => $"拾取金币时 {Pct(v)} 概率消失（只对新产生的世界金币；自己丢下/钱袋溢出的不算）",
+                CrownKind.AttackSpeed => $"我方攻击速度 −{Pct(v)}（与金库士气相加）",
+                CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1）",
+                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（传送门、Boss、碾压者除外）",
+                CrownKind.FarmSpeed => $"农田产出速度 −{Pct(v)}",
+                CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
+                CrownKind.WallHp => $"城墙与骑士血量 −{Pct(v)}（四舍五入，最低 1）",
+                _ => tier >= 2
+                    ? $"炸山洞时小怪 {Pct(v)} 换成强力怪、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
+                    : $"炸山洞时小怪 {Pct(v)} 换成强力怪",
+            };
+        }
 
-            public string Log() =>
-                $"L{Level}: growth x{Growth:0.00} count +{Count:P0} price +{Price:P0} hp +{Health} speed +{Speed:P0} bloodMoon -{BloodMoonDays}d economy -{Economy:P0} " +
-                $"cave strong {CaveStrong:P0} top {CaveTop:P0} penalties {Penalties}";
+        /// <summary>Short label of one line at one tier (summaries, logs); "" for tier 0.</summary>
+        private static string TierShort(CrownKind k, int tier)
+        {
+            if (tier <= 0)
+                return "";
+            var v = Value(k, tier);
+            return k switch
+            {
+                CrownKind.FarmGold => $"农田金币 −{Pct(v)}",
+                CrownKind.CoinVanish => $"拾金消失 {Pct(v)}",
+                CrownKind.AttackSpeed => $"攻速 −{Pct(v)}",
+                CrownKind.Price => $"价格 +{Mathf.RoundToInt(v)}",
+                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}",
+                CrownKind.FarmSpeed => $"农田产出 −{Pct(v)}",
+                CrownKind.UnitSpeed => $"单位移速 −{Pct(v)}",
+                CrownKind.WallHp => $"城墙/骑士血量 −{Pct(v)}",
+                _ => $"巢穴 强力怪 {Pct(v)}" + (tier >= 2 ? $"/最强 {Pct(DifficultyConfig.CaveTopChance.Value)}" : ""),
+            };
+        }
+
+        private static float Growth(int level) => 1f + DifficultyConfig.GrowthPerLevel.Value * level * Plugin.RampStepMult.Value;
+
+        /// <summary>Cumulative numbers of a level for the panel / F6.</summary>
+        public static string StepSummary(int level)
+        {
+            var fx = DifficultyRules.For(level);
+            var parts = new List<string> { $"怪物成长 ×{Growth(level):0.00}" };
+            parts.AddRange(DifficultyRules.Kinds.Select(d => TierShort(d.Kind, fx.Tier(d.Kind))).Where(t => t.Length > 0));
+            if (fx.Penalties > 0)
+                parts.Add($"开局惩罚 {fx.Penalties} 项");
+            return string.Join("　", parts);
+        }
+
+        /// <summary>[difficulty] effects: every line of the chosen level with its tier, value and whether it is in force now.</summary>
+        private static void LogEffects(string why)
+        {
+            if (Run == null)
+                return;
+            var level = DifficultyRules.Clamp(Run.CrownLevel);
+            var fx = DifficultyRules.For(level);
+            var items = DifficultyRules.Kinds.Where(d => fx.Tier(d.Kind) > 0).Select(d =>
+            {
+                var state = TierNow(d.Kind) > 0 ? (IsEarly(d.Kind) && !CrownInForce ? "on (start penalty)" : "on") : $"from day {ActivateAfterDay + 1}";
+                return $"{d.Id} T{fx.Tier(d.Kind)} {Value(d.Kind, fx.Tier(d.Kind)):0.###} [{state}]";
+            }).ToList();
+            RogueLog.Info($"[difficulty] effects L{level} ({why}, active={Active}, inForce={CrownInForce}, dawn {Run.DawnCount}): growth x{Growth(level):0.00}" +
+                          (items.Count == 0 ? "; no table lines" : "; " + string.Join(" | ", items)));
         }
 
         public static void Dump(string why)
@@ -713,9 +670,9 @@ namespace KingdomRogue.Run
             sb.Append($"[difficulty] crown={Level} effective={EffectiveLevel} ({why}): practice={Practice} active={Active} " +
                       $"inForce={CrownInForce} (dawn {Run.DawnCount}, reign day {reignDay}, activates after dawn {ActivateAfterDay} = day {ActivateAfterDay + 1}) " +
                       $"night={RunManager.IsNight} red={RunManager.IsRedMoon}");
-            sb.Append($"\n[difficulty]   now: growth x{RampMult:0.00} (maxDay {GrowthMaxDay}) count +{CountPct:P0} -> x{(VeryHard != null ? CountValue(0, TotalCountSteps) : 0f):0.00} price +{PriceSurcharge:P0} " +
-                      $"hp +{HealthBonus} speed x{SpeedMult:0.00} bloodMoonDelta -{BloodMoonDelta}d (min {BloodMoonMinInterval}) economy -{EconomyCut:P0} " +
-                      $"cave strong {CaveStrongChance:P0} top {CaveTopChance:P0}");
+            sb.Append($"\n[difficulty]   now: growth x{RampMult:0.00} (maxDay {GrowthMaxDay}) farmGold -{FarmGoldCut:0.##} coinVanish {CoinVanishChance:0.##} attackSpeed -{AttackSpeedCut:0.##} " +
+                      $"price +{PriceAdd} hp +{HealthBonus} farmSpeed -{FarmSpeedCut:0.##} unitSpeed x{UnitSpeedMult:0.##} wallHp x{WallHpMult:0.##} " +
+                      $"cave strong {CaveStrongChance:0.##} top {CaveTopChance:0.##}");
             try
             {
                 var em = GameAccess.Mgr?.enemies;
@@ -726,15 +683,12 @@ namespace KingdomRogue.Run
                               $"portalHp+{d.portalHealthAddition} maskedTrollHp+{d.maskedTrollHealthAddition} levelSize+{d.levelSizeAddition} bbbCooldown={d.BBBDefenseCooldown:0}");
             }
             catch (Exception ex) { sb.Append("\n[difficulty]   (read failed: " + ex.Message + ")"); }
-            sb.Append($"\n[difficulty]   legacy (cfg Legacy*): dmg x{EnemyDamageMult:0.00} (steps {LegacyDamageSteps}) hpDivisor x{EnemyHealthMult:0.00} eliteTonight={EliteTonight} rareCut={RareWeightCut} " +
-                      $"kingCapCut={KingCapCut} boss+30%={BossPlus} extraWave={ExtraWaveActive} doubleKingNight={DoubleKingNightHere} redMoonCountSteps={BloodMoonCountSteps}");
-            sb.Append($"\n[difficulty]   blessing={Run.BlessingId} penalties=[{string.Join(",", ActivePenalties)}] pool=[{string.Join(",", Run.PenaltyPool)}] terrainBonus x{TerrainBonus:0.#} locked={Run.CrownLocked}");
-            sb.Append("\n[difficulty]   table: " + string.Join(" | ", new[] { 0, 3, 6, 9, 12, 15 }.Select(l => new LevelNumbers(l).Log())));
+            sb.Append($"\n[difficulty]   blessing={Run.BlessingId} penalties=[{string.Join(",", ActivePenalties.Select(k => DifficultyRules.Def(k).Id))}] pool=[{string.Join(",", Run.PenaltyPool)}] terrainBonus x{TerrainBonus:0.#} locked={Run.CrownLocked}");
+            sb.Append("\n[difficulty]   table: " + string.Join(" | ", new[] { 0, 5, 10, 15 }.Select(l => $"L{l}: {StepSummary(l)}")));
             RogueLog.Info(sb.ToString());
+            LogEffects(why);
             DifficultyHooks.DumpBloodMoons();
         }
-
-        // ───────────── text for HUD / details ─────────────
 
         public static string HudText()
         {
@@ -745,22 +699,6 @@ namespace KingdomRogue.Run
             if (Level > 0 && !CrownInForce)
                 return $"<color=#FFB74D>王冠 {Level}</color><color=#9E9E9E>（第 {ActivateAfterDay + 1} 天生效）</color>";
             return $"<color=#FFB74D>王冠 {Level}</color>";
-        }
-
-        /// <summary>Cumulative numbers of a level for the panel / F6.</summary>
-        public static string StepSummary(int level)
-        {
-            var n = new LevelNumbers(level);
-            var parts = new List<string> { $"成长 ×{n.Growth:0.00}" };
-            if (n.Count > 0f) parts.Add($"数量 +{n.Count:P0}");
-            if (n.Price > 0f) parts.Add($"价格 +{n.Price:P0}");
-            if (n.Health > 0) parts.Add($"血量 +{n.Health}");
-            if (n.Speed > 0f) parts.Add($"移速 +{n.Speed:P0}");
-            if (n.BloodMoonDays > 0) parts.Add($"血月 −{n.BloodMoonDays} 天");
-            if (n.Economy > 0f) parts.Add($"收益 −{n.Economy:P0}");
-            if (n.CaveStrong > 0f || n.CaveTop > 0f) parts.Add($"巢穴 强力怪 {n.CaveStrong:P0}" + (n.CaveTop > 0f ? $"/最强 {n.CaveTop:P0}" : ""));
-            if (n.Penalties > 0) parts.Add($"惩罚 {n.Penalties} 项");
-            return string.Join("　", parts);
         }
 
         public static List<string> DetailLines()
@@ -778,11 +716,11 @@ namespace KingdomRogue.Run
             lines.Add($"<b><color=#FFB74D>王冠 {Level} 级</color></b>　已解锁到 {meta?.HighestCrown ?? 0} 级{(TestUnlockAll ? "<color=#FF80AB>（测试：全部解锁）</color>" : "")}　传承点加成 ×{CrownLevel.LegacyBonusTenths / 10f:0.0#}" + (run.CrownLocked ? "" : "（尚未选择）"));
             lines.Add(CrownInForce
                 ? $"      <color=#FF9E40>已生效（第 {ActivateAfterDay} 个黎明起；当前第 {run.DawnCount} 个黎明）</color>"
-                : $"      <color=#7CE08A>尚未生效：前 {ActivateAfterDay} 天按 0 级（原版非常困难），第 {ActivateAfterDay + 1} 天黎明起生效（当前第 {run.DawnCount} 个黎明）</color>");
+                : $"      <color=#7CE08A>尚未生效：前 {ActivateAfterDay} 天按 0 级（原版非常困难），第 {ActivateAfterDay + 1} 天黎明起生效（当前第 {run.DawnCount} 个黎明）；开局惩罚已生效</color>");
             lines.Add($"      <color=#9E9E9E>本级累计：{StepSummary(Level)}</color>");
-            var em = GameAccess.Mgr?.enemies;
-            lines.Add($"      <color=#9E9E9E>实际：数量倍率 {(em != null ? em.difficultyMultiplier : 0f):0.00}（Boss {(em != null ? em.difficultyMultiplierBosses : 0f):0.00}）　成长 ×{RampMult:0.00}　血量 +{HealthBonus}　移速 ×{SpeedMult:0.00}　价格 +{PriceSurcharge:P0}　血月间隔 −{BloodMoonDelta} 天　金币收益 −{EconomyCut:P0}</color>");
-            foreach (var r in DifficultyRules.UpTo(Level).Where(r => r.Level > 0))
+            var now = DifficultyRules.Kinds.Select(d => TierShort(d.Kind, TierNow(d.Kind))).Where(t => t.Length > 0).ToList();
+            lines.Add($"      <color=#9E9E9E>当前实际：怪物成长 ×{RampMult:0.00}　{(now.Count == 0 ? "无等级效果" : string.Join("　", now))}</color>");
+            foreach (var r in DifficultyRules.UpTo(Level))
             {
                 var color = r.Kind == RuleKind.Minor ? "#BDBDBD" : r.Kind == RuleKind.Major ? "#FF9E40" : "#FF5252";
                 lines.Add($"  <color={color}>{r.Level} 级{(DifficultyRules.IsBigStep(r.Level) ? "【大提升】" : "")} {r.Name}：{r.Text}</color>");
@@ -790,20 +728,14 @@ namespace KingdomRogue.Run
             var b = DifficultyRules.Blessing(run.BlessingId);
             if (b != null)
                 lines.Add($"  <color=#7CE08A>开局祝福：{b.Name}（{b.Desc}）</color>");
-            foreach (var id in ActivePenalties)
-            {
-                var p = DifficultyRules.Penalty(id);
-                if (p != null)
-                    lines.Add($"  <color=#FF6B6B>开局惩罚：{p.Name}（{p.Desc}）</color>");
-            }
-            if (EliteTonight)
-                lines.Add("  <color=#FF9E40>今晚是精英之夜：数量 +1 档、血量 +2 档</color>");
+            foreach (var p in run.CrownLocked ? PenaltiesFor(Level) : new List<StartOption>())
+                lines.Add($"  <color=#FF6B6B>开局惩罚：{p.Name}（{p.Desc}）</color>");
             return lines;
         }
 
         // ───────────── helpers ─────────────
 
-        /// <summary>The current island is the campaign's last (heuristic: CurrentLand >= MaxIslands - 1; the 20 级 night rule and the win rule use it).</summary>
+        /// <summary>The current island is the campaign's last (heuristic: CurrentLand >= MaxIslands - 1; the win rule uses it).</summary>
         public static bool IsFinalIsland()
         {
             try

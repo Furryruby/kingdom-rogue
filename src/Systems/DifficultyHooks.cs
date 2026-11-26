@@ -9,10 +9,10 @@ using UnityEngine;
 namespace KingdomRogue.Systems
 {
     /// <summary>
-    /// Harmony side of the difficulty manager: enemy count/growth (EnemyManager.AddEnemies), blood-moon interval
+    /// Harmony side of the difficulty manager and the K8/K9 negative effects: enemy count/growth (EnemyManager.AddEnemies), blood-moon interval
     /// (LandData.GetDayTypeForDay, which Director.HandleOnDayStart reads: DayType.bossDay starts the red moon), enemy health and cave upgrades
-    /// (EnemyBlueprint.Instantiate, every enemy spawn goes through it), enemy speed (Mover speed setters), economy cuts (farm / deer / merchant payouts),
-    /// the legacy extra small wave (EnemyManager.SpawnWave) and the campaign win (Game.DefeatGreed). Values come from <see cref="DifficultyManager"/>.
+    /// (EnemyBlueprint.Instantiate, every enemy spawn goes through it), enemy and friendly fighter speed (Mover speed setters), farm gold and
+    /// farm speed (Farmland.ReceiveFarming) and the campaign win (Game.DefeatGreed). Values come from <see cref="DifficultyManager"/> / <see cref="NegativeEffects"/>.
     /// Research: docs/调研/v3调研_难度.md.
     /// </summary>
     internal static class DifficultyHooks
@@ -83,26 +83,26 @@ namespace KingdomRogue.Systems
 
             Try("Farmland.ReceiveFarming", () => harmony.Patch(AccessTools.Method(typeof(Farmland), nameof(Farmland.ReceiveFarming)),
                 prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Farm_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Farm_Postfix))));
-            Try("Deer.HandleOnDeath", () => harmony.Patch(AccessTools.Method(typeof(Deer), nameof(Deer.HandleOnDeath)),
-                prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Deer_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Deer_Postfix))));
-            Try("Merchant.DropCurrency", () => harmony.Patch(AccessTools.Method(typeof(Merchant), nameof(Merchant.DropCurrency)),
-                prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(Merchant_Prefix))));
         }
 
-        /// <summary>Once per frame from <see cref="DifficultyManager.Tick"/>: closes a cave scope a missed postfix left open and caches the speed multiplier.</summary>
+        /// <summary>Once per frame from <see cref="DifficultyManager.Tick"/>: closes a cave scope a missed postfix left open and caches the speed multipliers.</summary>
         public static void ResetCaveScope()
         {
             _caveDepth = 0;
-            try { _speedMult = DifficultyManager.SpeedMult * NegativeEffects.EnemySpeedMult; }
-            catch { _speedMult = 1f; }
+            try
+            {
+                _speedMult = NegativeEffects.EnemySpeedMult;
+                _unitSpeedMult = DifficultyManager.UnitSpeedMult;
+            }
+            catch
+            {
+                _speedMult = 1f;
+                _unitSpeedMult = 1f;
+            }
         }
 
-        /// <summary>New land/scene: the mover → enemy cache refers to destroyed objects.</summary>
-        public static void OnEnemyManagerAwake()
-        {
-            EnemyMovers.Clear();
-            MerchantLast.Clear();
-        }
+        /// <summary>New land/scene: the mover kind cache refers to destroyed objects.</summary>
+        public static void OnEnemyManagerAwake() => MoverKinds.Clear();
 
         private static void Try(string name, Action patch)
         {
@@ -117,7 +117,6 @@ namespace KingdomRogue.Systems
         private static int _origDay, _newDay;
         private static float _origMult, _newMult;
         private static string _tag = "";
-        private static bool _extraSpawning;
 
         /// <summary>AddEnemies(type, curve, targetDay, multiplier, list, ref log): count = curve(targetDay) × multiplier.</summary>
         private static void AddEnemies_Prefix(EnemyType __0, ref int __2, ref float __3, Il2CppSystem.Collections.Generic.List<EnemyBlueprint> __4, out int __state)
@@ -142,39 +141,7 @@ namespace KingdomRogue.Systems
                 var tags = growth > 1.0001f ? $" R2x{growth:0.0#}" : "";
                 if (swarm > 1.0001f)
                     tags += $" N1x{swarm:0.0#}";
-                if (!crown)
-                {
-                    __3 *= swarm;
-                    _newDay = __2;
-                    _newMult = __3;
-                    _tag = tags + (RunManager.IsNight ? " night" : " day");
-                    return;
-                }
-
-                var extraSteps = 0;
-                if (DifficultyManager.EliteTonight)
-                {
-                    extraSteps += 1;
-                    tags += " elite";
-                }
-                var red = RunManager.IsRedMoon || RedMoonToday();
-                if (red && DifficultyManager.BloodMoonCountSteps > 0)
-                {
-                    extraSteps += DifficultyManager.BloodMoonCountSteps;
-                    tags += " redmoon";
-                }
-                var m = Plugin.EnemyCountMult.Value * DifficultyManager.CountRatio(__0, extraSteps) * swarm;
-                if (DifficultyManager.SleeplessTonight)
-                {
-                    m *= 1.5f;
-                    tags += " sleepless";
-                }
-                if (_extraSpawning)
-                {
-                    m *= Plugin.ExtraWaveMult.Value;
-                    tags += " extrawave";
-                }
-                __3 *= m;
+                __3 *= crown ? Plugin.EnemyCountMult.Value * swarm : swarm;
                 _newDay = __2;
                 _newMult = __3;
                 _tag = tags + (RunManager.IsNight ? " night" : " day");
@@ -327,7 +294,7 @@ namespace KingdomRogue.Systems
             catch { return true; }
         }
 
-        // ───────────── crown 19: extra small wave after every regular wave; K9 R10 extra waves ─────────────
+        // ───────────── K9 R10 传送门增生: extra waves from the far side ─────────────
 
         private sealed class PendingWave
         {
@@ -335,8 +302,6 @@ namespace KingdomRogue.Systems
             public int TargetDay, MultiplierDay, DaysOnIsland;
             public Side Side;
             public float Due;
-            /// <summary>R10 传送门增生 wave: full size, not tied to crown 19.</summary>
-            public bool Portal;
         }
 
         private static readonly List<PendingWave> Pending = new();
@@ -345,29 +310,19 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (!__result || _extraSpawning || _portalSpawning || __0 == null || __0.type != WaveType.Regular)
+                if (!__result || _portalSpawning || __0 == null || __0.type != WaveType.Regular)
                     return;
-                if (NegativeEffects.PortalWavesTonight == 0 && NegativeEffects.ExtraPortalWaves > 0)
-                {
-                    var n = NegativeEffects.ExtraPortalWaves;
-                    NegativeEffects.PortalWavesTonight = n;
-                    for (var i = 0; i < n; i++)
-                        Pending.Add(new PendingWave
-                        {
-                            Wave = __0, TargetDay = __1, MultiplierDay = __2, DaysOnIsland = __3, Side = FarSide(),
-                            Due = Time.time + 15f + 10f * i, Portal = true,
-                        });
-                    RogueLog.Info($"[negative] R10 portal waves queued: {n} x {__0.name} day {__1} side {FarSide()}");
-                }
-                if (!DifficultyManager.ExtraWaveActive)
+                if (NegativeEffects.PortalWavesTonight != 0 || NegativeEffects.ExtraPortalWaves <= 0)
                     return;
-                Pending.Add(new PendingWave
-                {
-                    Wave = __0, TargetDay = __1, MultiplierDay = __2, DaysOnIsland = __3, Side = __4,
-                    Due = Time.time + Math.Max(1f, Plugin.ExtraWaveDelay.Value),
-                });
-                if (Plugin.LogDifficulty.Value)
-                    RogueLog.Info($"[difficulty] extra wave queued: {__0.name} day {__1} side {__4} in {Plugin.ExtraWaveDelay.Value:0}s (x{Plugin.ExtraWaveMult.Value:0.##})");
+                var n = NegativeEffects.ExtraPortalWaves;
+                NegativeEffects.PortalWavesTonight = n;
+                for (var i = 0; i < n; i++)
+                    Pending.Add(new PendingWave
+                    {
+                        Wave = __0, TargetDay = __1, MultiplierDay = __2, DaysOnIsland = __3, Side = FarSide(),
+                        Due = Time.time + 15f + 10f * i,
+                    });
+                RogueLog.Info($"[negative] R10 portal waves queued: {n} x {__0.name} day {__1} side {FarSide()}");
             }
             catch (Exception ex) { RogueLog.Debug("SpawnWave_Postfix: " + ex.Message); }
         }
@@ -376,10 +331,6 @@ namespace KingdomRogue.Systems
         public static void Tick()
         {
             NegativeEffects.Tick();
-            if (Pending.Count == 0)
-                return;
-            if (!DifficultyManager.ExtraWaveActive)
-                Pending.RemoveAll(p => !p.Portal);
             if (Pending.Count == 0 || !GameAccess.IsPlaying)
                 return;
             var em = GameAccess.Mgr?.enemies;
@@ -391,30 +342,16 @@ namespace KingdomRogue.Systems
                 if (Time.time < p.Due)
                     continue;
                 Pending.RemoveAt(i);
-                if (p.Portal)
-                {
-                    _portalSpawning = true;
-                    try
-                    {
-                        var ok = em.SpawnWave(p.Wave, p.TargetDay, p.MultiplierDay, p.DaysOnIsland, p.Side, true);
-                        RogueLog.Info($"[negative] R10 portal wave spawned: {p.Wave?.name} side {p.Side} ok={ok}");
-                        if (ok)
-                            RunManager.Push("传送门增生：远处又涌来一波敌人", new Color(0.95f, 0.3f, 0.35f), 5f);
-                    }
-                    catch (Exception ex) { RogueLog.Warn("R10 portal wave failed: " + ex.Message); }
-                    finally { _portalSpawning = false; }
-                    continue;
-                }
-                _extraSpawning = true;
+                _portalSpawning = true;
                 try
                 {
-                    var ok = em.SpawnWave(p.Wave, p.TargetDay, p.MultiplierDay, p.DaysOnIsland, p.Side, false);
-                    RogueLog.Info($"[difficulty] extra wave spawned: {p.Wave?.name} side {p.Side} ok={ok}");
+                    var ok = em.SpawnWave(p.Wave, p.TargetDay, p.MultiplierDay, p.DaysOnIsland, p.Side, true);
+                    RogueLog.Info($"[negative] R10 portal wave spawned: {p.Wave?.name} side {p.Side} ok={ok}");
                     if (ok)
-                        RunManager.Push("余波：又一小股敌人来袭", new Color(0.9f, 0.4f, 0.4f), 5f);
+                        RunManager.Push("传送门增生：远处又涌来一波敌人", new Color(0.95f, 0.3f, 0.35f), 5f);
                 }
-                catch (Exception ex) { RogueLog.Warn("extra wave failed: " + ex.Message); }
-                finally { _extraSpawning = false; }
+                catch (Exception ex) { RogueLog.Warn("R10 portal wave failed: " + ex.Message); }
+                finally { _portalSpawning = false; }
             }
         }
 
@@ -442,7 +379,7 @@ namespace KingdomRogue.Systems
             catch { return Side.Right; }
         }
 
-        // ───────────── blood moon interval ─────────────
+        // ───────────── blood moon interval (K9 R6) ─────────────
 
         private const int TableDays = 520;
         private static int MinInterval => DifficultyManager.BloodMoonMinInterval;
@@ -462,12 +399,10 @@ namespace KingdomRogue.Systems
                 return;
             try
             {
-                var delta = DifficultyManager.BloodMoonDelta;
-                var allRed = DifficultyManager.DoubleKingNightHere;
                 var rush = NegativeEffects.BloodMoonExtraDelta;
-                if ((delta <= 0 && !allRed && rush <= 0) || __0 < 0 || __0 >= TableDays || __instance == null)
+                if (rush <= 0 || __0 < 0 || __0 >= TableDays || __instance == null)
                     return;
-                __result = (rush > 0 && !allRed ? Rushed(__instance, delta, rush, NegativeEffects.BloodRushAnchor) : Table(__instance, delta, allRed))[__0];
+                __result = Rushed(__instance, rush, NegativeEffects.BloodRushAnchor)[__0];
             }
             catch (Exception ex)
             {
@@ -491,78 +426,16 @@ namespace KingdomRogue.Systems
         private static bool Fixed(Day.DayType t) => t == Day.DayType.firstDay || t == Day.DayType.firstDayOfSeason;
 
         /// <summary>
-        /// Blood-moon days of this land with intervals shortened by <paramref name="delta"/>: every vanilla blood-moon run is cancelled and a new chain is
-        /// laid out — the next run comes (vanilla gap around that point − delta, at least 3) days after the previous one. Season/first days are never touched.
-        /// </summary>
-        private static Day.DayType[] Table(CycleData.LandData land, int delta, bool allRed)
-        {
-            var key = $"{land.Pointer}/{delta}/{allRed}/{MinInterval}";
-            if (Tables.TryGetValue(key, out var cached))
-                return cached;
-
-            var v = Vanilla(land);
-            var n = (Day.DayType[])v.Clone();
-            var runs = new List<(int start, int len)>();
-            for (var d = 0; d < TableDays; d++)
-            {
-                if (v[d] != Day.DayType.bossDay)
-                    continue;
-                var s = d;
-                while (d + 1 < TableDays && v[d + 1] == Day.DayType.bossDay)
-                    d++;
-                runs.Add((s, d - s + 1));
-            }
-
-            if (allRed)
-            {
-                for (var d = 1; d < TableDays; d++)
-                    if (v[d] == Day.DayType.normalDay)
-                        n[d] = Day.DayType.bossDay;
-            }
-            else
-            {
-                foreach (var r in runs)
-                    for (var i = 0; i < r.len; i++)
-                        n[r.start + i] = Day.DayType.normalDay;
-                var cur = 0;
-                var guard = 0;
-                while (guard++ < 2000)
-                {
-                    var ni = runs.FindIndex(r => r.start > cur);
-                    if (ni < 0)
-                        break;
-                    var next = runs[ni];
-                    var prevEnd = 0;
-                    foreach (var r in runs)
-                        if (r.start <= cur)
-                            prevEnd = r.start + r.len - 1;
-                    var gap = next.start - prevEnd;
-                    var pos = cur + Math.Max(MinInterval, gap - delta);
-                    while (pos < TableDays && Fixed(v[pos]))
-                        pos++;
-                    if (pos >= TableDays)
-                        break;
-                    for (var i = 0; i < next.len && pos + i < TableDays; i++)
-                        if (!Fixed(v[pos + i]))
-                            n[pos + i] = Day.DayType.bossDay;
-                    cur = pos + next.len - 1;
-                }
-            }
-            Tables[key] = n;
-            return n;
-        }
-
-        /// <summary>
         /// K9 R6 血月频繁: blood moons from <paramref name="anchor"/> on (the spawn day the curse was drawn) come <paramref name="rush"/> days earlier
-        /// each, still at least <see cref="MinInterval"/> apart; everything before the anchor keeps the crown table.
+        /// each, still at least <see cref="MinInterval"/> apart; everything before the anchor keeps the vanilla table. Season/first days are never touched.
         /// </summary>
-        private static Day.DayType[] Rushed(CycleData.LandData land, int delta, int rush, int anchor)
+        private static Day.DayType[] Rushed(CycleData.LandData land, int rush, int anchor)
         {
-            var key = $"{land.Pointer}/{delta}/rush{rush}@{anchor}/{MinInterval}";
+            var key = $"{land.Pointer}/rush{rush}@{anchor}/{MinInterval}";
             if (Tables.TryGetValue(key, out var cached))
                 return cached;
 
-            var old = Table(land, delta, false);
+            var old = Vanilla(land);
             var n = (Day.DayType[])old.Clone();
             var prevOldEnd = 0;
             var runs = new List<(int start, int len)>();
@@ -627,7 +500,7 @@ namespace KingdomRogue.Systems
                 string Gaps(List<int> l) => l.Count < 2 ? "-" : string.Join(",", l.Zip(l.Skip(1), (a, b) => b - a).Take(10));
                 var dir = GameAccess.Director;
                 RogueLog.Info($"[difficulty] bloodMoon days(1-120) vanilla=[{string.Join(",", van)}] gaps({Gaps(van)}); now=[{string.Join(",", mod)}] gaps({Gaps(mod)}) " +
-                              $"delta=-{DifficultyManager.BloodMoonDelta} R6=-{NegativeEffects.BloodMoonExtraDelta}@{NegativeEffects.BloodRushAnchor} doubleKingNight={DifficultyManager.DoubleKingNightHere} " +
+                              $"R6=-{NegativeEffects.BloodMoonExtraDelta}@{NegativeEffects.BloodRushAnchor} " +
                               $"currentSpawnDay={dir?.CurrentDayForSpawning} totalDaysInReign={dir?.TotalDaysInReign} islandDay={dir?.CurrentIslandDays}");
             }
             catch (Exception ex) { RogueLog.Warn("DumpBloodMoons: " + ex.Message); }
@@ -697,6 +570,7 @@ namespace KingdomRogue.Systems
                 __state = (int)from;
                 __instance.type = to;
                 RogueLog.Info($"[difficulty] cave spawn upgraded: {from} -> {to}{(roll == 2 ? " (top)" : "")} (crown={DifficultyManager.EffectiveLevel})");
+                DifficultyManager.NoteFirst(CrownKind.Cave, $"{from} -> {to} (strong {DifficultyManager.CaveStrongChance:0.##}, top {DifficultyManager.CaveTopChance:0.##})");
             }
             catch (Exception ex) { RogueLog.Debug("Instantiate_Prefix: " + ex.Message); }
         }
@@ -733,7 +607,8 @@ namespace KingdomRogue.Systems
                 if (__result == null)
                     return;
                 TagHunter(__result);
-                var bonus = DifficultyManager.HealthBonus;
+                var crownBonus = DifficultyManager.HealthBonus;
+                var bonus = crownBonus;
                 if (IsBossOrCrusher(__result.Type))
                     return;
                 var skin = NegativeEffects.HardSkinChance;
@@ -751,84 +626,106 @@ namespace KingdomRogue.Systems
                 var before = d.hitPoints;
                 // Only the live hit points: initialHitPoints sits on the pooled object and OnDisable restores hp from it.
                 d.hitPoints = before + bonus;
+                if (crownBonus > 0)
+                    DifficultyManager.NoteFirst(CrownKind.EnemyHp, $"{__result.Type} hp {before} -> {d.hitPoints} (crown +{crownBonus})");
                 if (Plugin.LogDamage.Value)
                     RogueLog.Info($"[difficulty] enemy {__result.Type} hp {before} -> {d.hitPoints}");
             }
             catch (Exception ex) { RogueLog.Debug("Instantiate_Postfix: " + ex.Message); }
         }
 
-        // ───────────── 疾行: enemy walking speed ─────────────
+        // ───────────── walking speed: R1 血潮加速 (enemies) and 疲兵 (friendly fighters) ─────────────
 
-        private static float _speedMult = 1f;
-        private static readonly Dictionary<int, bool> EnemyMovers = new();
+        private enum MoverKind : byte { Other, Enemy, Fighter }
 
-        private static bool IsEnemyMover(Mover m)
+        private static float _speedMult = 1f, _unitSpeedMult = 1f;
+        private static readonly Dictionary<int, MoverKind> MoverKinds = new();
+
+        /// <summary>Fighters = archers (incl. squad archers), knights, pikemen, ninjas, berserkers; the monarch, steeds, workers, farmers, vagrants and peasants are Other.</summary>
+        private static MoverKind KindOf(Mover m)
         {
             var id = m.GetInstanceID();
-            if (EnemyMovers.TryGetValue(id, out var yes))
-                return yes;
-            if (EnemyMovers.Count > 8192)
-                EnemyMovers.Clear();
-            yes = m.GetComponent<Enemy>() != null;
-            EnemyMovers[id] = yes;
-            return yes;
+            if (MoverKinds.TryGetValue(id, out var kind))
+                return kind;
+            if (MoverKinds.Count > 8192)
+                MoverKinds.Clear();
+            kind = m.GetComponent<Enemy>() != null ? MoverKind.Enemy
+                : m.GetComponent<Archer>() != null || m.GetComponent<Knight>() != null || m.GetComponent<Pikeman>() != null
+                  || m.GetComponent<Ninja>() != null || m.GetComponent<Berserker>() != null ? MoverKind.Fighter
+                : MoverKind.Other;
+            MoverKinds[id] = kind;
+            return kind;
         }
 
         private static int _speedLogs;
 
-        /// <summary>Diagnostics (LogDamage): the first 40 enemy speed rewrites, so the multiplier can be verified in the log.</summary>
+        /// <summary>Diagnostics (LogDamage): the first 40 speed rewrites, so the multipliers can be verified in the log.</summary>
         private static void LogSpeed(Mover m, float from, float to)
         {
             if (_speedLogs >= 40 || Plugin.LogDamage == null || !Plugin.LogDamage.Value)
                 return;
             _speedLogs++;
-            RogueLog.Info($"[difficulty] speed {m.name} {from:0.###} -> {to:0.###} (x{_speedMult:0.00})");
+            RogueLog.Info($"[difficulty] speed {m.name} {from:0.###} -> {to:0.###}");
         }
+
+        private static void ScaleSpeed(Mover m, ref float speed)
+        {
+            if (m == null || speed == 0f)
+                return;
+            try
+            {
+                var kind = KindOf(m);
+                var mult = kind == MoverKind.Enemy ? _speedMult : kind == MoverKind.Fighter ? _unitSpeedMult : 1f;
+                if (Mathf.Abs(mult - 1f) < 0.0001f)
+                    return;
+                LogSpeed(m, speed, speed * mult);
+                if (kind == MoverKind.Fighter)
+                    DifficultyManager.NoteFirst(CrownKind.UnitSpeed, $"{m.name} speed {speed:0.###} -> {speed * mult:0.###} (x{mult:0.##})");
+                speed *= mult;
+            }
+            catch { }
+        }
+
+        private static bool AnySpeedChange => Mathf.Abs(_speedMult - 1f) >= 0.0001f || Mathf.Abs(_unitSpeedMult - 1f) >= 0.0001f;
 
         /// <summary>Speed is the first argument (SetSpeed / SetGoalSpeed).</summary>
         private static void Speed0_Prefix(Mover __instance, ref float __0)
         {
-            if (_speedMult <= 1.0001f || __instance == null)
-                return;
-            try
-            {
-                if (IsEnemyMover(__instance))
-                {
-                    LogSpeed(__instance, __0, __0 * _speedMult);
-                    __0 *= _speedMult;
-                }
-            }
-            catch { }
+            if (AnySpeedChange)
+                ScaleSpeed(__instance, ref __0);
         }
 
         /// <summary>Speed is the second argument (SetGoal / SetGoalNoHaglet).</summary>
         private static void Speed1_Prefix(Mover __instance, ref float __1)
         {
-            if (_speedMult <= 1.0001f || __instance == null)
-                return;
-            try
-            {
-                if (IsEnemyMover(__instance))
-                {
-                    LogSpeed(__instance, __1, __1 * _speedMult);
-                    __1 *= _speedMult;
-                }
-            }
-            catch { }
+            if (AnySpeedChange)
+                ScaleSpeed(__instance, ref __1);
         }
 
-        // ───────────── 拮据: economy cuts at the vanilla payout points ─────────────
+        // ───────────── farms: 缓耕 (farm speed), 薄田 (farm gold), N8 歉收 ─────────────
 
-        private static void Farm_Prefix(Farmland __instance, out int __state)
+        /// <summary>Each call is one farming action: 缓耕 drops it with its chance (the farm makes no progress); the yield is rolled per call and restored in the postfix.</summary>
+        private static bool Farm_Prefix(Farmland __instance, out int __state)
         {
             __state = -1;
             try
             {
+                if (__instance == null)
+                    return true;
+                var slow = DifficultyManager.FarmSpeedCut;
+                if (slow > 0f && UnityEngine.Random.value < slow)
+                {
+                    DifficultyManager.NoteFirst(CrownKind.FarmSpeed, $"farm@{__instance.transform.position.x:0} farming action skipped ({slow:0.##})");
+                    return false;
+                }
+                var cut = DifficultyManager.FarmGoldCut;
                 var shortChance = NegativeEffects.FarmShortChance;
-                if (__instance == null || (DifficultyManager.EconomyCut <= 0f && shortChance <= 0f) || __instance.yieldCurrencyType != CurrencyType.Coins)
-                    return;
+                if ((cut <= 0f && shortChance <= 0f) || __instance.yieldCurrencyType != CurrencyType.Coins)
+                    return true;
                 __state = __instance.coinYield;
-                var y = DifficultyManager.EconomyCut > 0f ? DifficultyManager.CutDrop(__state) : __state;
+                var y = cut > 0f ? DifficultyManager.CutFarmCoins(__state) : __state;
+                if (y < __state)
+                    DifficultyManager.NoteFirst(CrownKind.FarmGold, $"farm@{__instance.transform.position.x:0} yield {__state} -> {y} ({cut:0.##})");
                 if (shortChance > 0f && y > 1 && UnityEngine.Random.value < shortChance)
                 {
                     y--;
@@ -839,58 +736,13 @@ namespace KingdomRogue.Systems
                     RogueLog.Info($"[difficulty] economy farm {__state} -> {__instance.coinYield}");
             }
             catch (Exception ex) { RogueLog.Debug("Farm_Prefix: " + ex.Message); }
+            return true;
         }
 
         private static void Farm_Postfix(Farmland __instance, int __state)
         {
             if (__state >= 0 && __instance != null)
                 __instance.coinYield = __state;
-        }
-
-        private static void Deer_Prefix(Deer __instance, out int __state)
-        {
-            __state = -1;
-            try
-            {
-                if (__instance == null || DifficultyManager.EconomyCut <= 0f)
-                    return;
-                __state = __instance.numCoinsDropped;
-                __instance.numCoinsDropped = DifficultyManager.CutDrop(__state);
-                if (Plugin.LogDifficulty.Value)
-                    RogueLog.Info($"[difficulty] economy deer {__state} -> {__instance.numCoinsDropped}");
-            }
-            catch (Exception ex) { RogueLog.Debug("Deer_Prefix: " + ex.Message); }
-        }
-
-        private static void Deer_Postfix(Deer __instance, int __state)
-        {
-            if (__state >= 0 && __instance != null)
-                __instance.numCoinsDropped = __state;
-        }
-
-        /// <summary>Merchant visits drop one coin per call; the first coin of a visit (no drop by this merchant for 20 s) is always paid.</summary>
-        private static readonly Dictionary<int, float> MerchantLast = new();
-
-        private static bool Merchant_Prefix(Merchant __instance)
-        {
-            try
-            {
-                if (__instance == null || DifficultyManager.EconomyCut <= 0f || __instance.currencyType != CurrencyType.Coins)
-                    return true;
-                var id = __instance.GetInstanceID();
-                var first = !MerchantLast.TryGetValue(id, out var last) || Time.time - last > 20f;
-                MerchantLast[id] = Time.time;
-                if (first || !DifficultyManager.WithholdCoin())
-                    return true;
-                if (Plugin.LogDifficulty.Value)
-                    RogueLog.Info("[difficulty] economy merchant coin withheld");
-                return false;
-            }
-            catch (Exception ex)
-            {
-                RogueLog.Debug("Merchant_Prefix: " + ex.Message);
-                return true;
-            }
         }
 
         // ───────────── campaign win ─────────────
