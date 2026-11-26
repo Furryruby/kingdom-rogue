@@ -34,7 +34,7 @@ namespace KingdomRogue.Systems
             try { SpawnRabbits(stats, false); }
             catch (Exception ex) { RogueLog.Error("SpawnRabbits: " + ex); }
             if (stats.DeerHerdPerDawn > 0)
-                CloneDeer(stats.DeerHerdPerDawn, MaxHerdDeer, "鹿群", false);
+                CloneDeer(stats.DeerHerdPerDawn, MaxHerdDeer, "鹿群", false, capClonesOnly: true);
             SpawnDeer(stats, false);
         }
 
@@ -191,7 +191,9 @@ namespace KingdomRogue.Systems
         public static int SpawnDeer(RogueStats stats, bool debug) =>
             CloneDeer(debug ? Math.Max(1, stats.DeerPerDawn) : stats.DeerPerDawn, MaxDeer, "鹿群迁徙", debug);
 
-        private static int CloneDeer(int want, int cap, string label, bool debug)
+        private const string CloneTag = " [rogue]";
+
+        private static int CloneDeer(int want, int cap, string label, bool debug, bool capClonesOnly = false)
         {
             if (want <= 0)
                 return 0;
@@ -205,11 +207,13 @@ namespace KingdomRogue.Systems
                 return 0;
             }
 
-            want = Math.Min(want, cap - alive.Count);
+            // Vanilla maps already hold ~9 deer, so a small cap must only count the deer we added.
+            var counted = capClonesOnly ? alive.Count(d => d.gameObject.name.EndsWith(CloneTag)) : alive.Count;
+            want = Math.Min(want, cap - counted);
             if (want <= 0)
             {
                 if (!debug)
-                    RogueLog.Info($"{label}: deer cap reached ({alive.Count}/{cap})");
+                    RogueLog.Info($"{label}: deer cap reached ({counted}/{cap})");
                 return 0;
             }
 
@@ -221,7 +225,9 @@ namespace KingdomRogue.Systems
                 {
                     var t = source.transform;
                     var pos = t.position + new Vector3(UnityEngine.Random.Range(-3f, 3f), 0f, 0f);
-                    UnityEngine.Object.Instantiate(source.gameObject, pos, t.rotation, t.parent);
+                    var clone = UnityEngine.Object.Instantiate(source.gameObject, pos, t.rotation, t.parent);
+                    if (!clone.name.EndsWith(CloneTag))
+                        clone.name += CloneTag;
                     spawned++;
                 }
                 catch (Exception ex)
@@ -233,7 +239,7 @@ namespace KingdomRogue.Systems
             if (spawned > 0)
             {
                 RunManager.Push($"{label}：{spawned} 头鹿来到了森林", RunManager.SchoolColor(School.Hunt));
-                RogueLog.Info($"Spawned {spawned} deer by {label} (alive before: {alive.Count}, cap {cap})");
+                RogueLog.Info($"Spawned {spawned} deer by {label} (alive before: {alive.Count}, counted {counted}/{cap})");
             }
             return spawned;
         }

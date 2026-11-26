@@ -236,7 +236,7 @@ namespace KingdomRogue.Data
                 n => $"弓手每天猎杀的前 {HuntEffects.TrainingKills} 只野生动物，每只使这名弓手当晚射击间隔 -{5 * n}%（次日黎明清零）",
                 (s, n) => s.HunterTrainingPct += 0.05f * n);
             AddCard("hunt_herd", School.Hunt, Tier.Advanced, Rarity.Rare, 2, "鹿群",
-                n => $"每天黎明多出现 {n} 只鹿（复制森林里的活鹿；全图鹿达到 {HuntEffects.MaxHerdDeer} 只时不再增加）",
+                n => $"每天黎明多出现 {n} 只鹿（复制森林里的活鹿；由此多出的鹿最多同时存活 {HuntEffects.MaxHerdDeer} 只）",
                 (s, n) => s.DeerHerdPerDawn += n);
             AddCard("hunt_snare", School.Hunt, Tier.Advanced, Rarity.Rare, 1, "猎兔陷阱",
                 _ => "弓手射向兔子的箭必定命中（原版兔子本来就不会被吓跑，所以只强化命中）",

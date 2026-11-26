@@ -1171,7 +1171,7 @@ namespace KingdomRogue.Systems
         public static string PageText(RunState run, RogueStats s)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("<b><color=#FFD54F>流派羁绊</color></b>　<color=#9E9E9E>（Tab 切回「本局强化」）</color>");
+            sb.AppendLine("<b><color=#FFD54F>流派羁绊</color></b>　<color=#9E9E9E>（Tab 下一页「负面效果」，Shift+Tab 上一页）</color>");
             sb.AppendLine("<color=#9E9E9E>计点：每张卡每层给所属流派 1 点；融合卡两个流派各 1 点；王卡 / 进阶王卡各 2 点；「赫尔墨斯钱袋」不计点。点数随持有的卡实时变化。</color>");
             sb.AppendLine();
             var pts = s.SchoolPoints;

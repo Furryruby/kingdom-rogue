@@ -174,7 +174,7 @@ namespace KingdomRogue.Systems
             {
                 var go = __instance.gameObject;
                 var kingdomTarget = IsKingdomTarget(go);
-                if (Plugin.LogDamage.Value && kingdomTarget)
+                if (Plugin.LogDamage.Value && kingdomTarget && _depth == 0)
                     RogueLog.Info($"[dmg] {go.name} after hit hp={__instance.hitPoints} dead={__instance.isDead}");
                 if (!__instance.isDead || !RunManager.HasRun)
                     return;
