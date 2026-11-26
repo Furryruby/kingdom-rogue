@@ -358,6 +358,12 @@ namespace KingdomRogue.UI
                     else
                         VoyageEffects.DebugLaunchBoat();
                 }
+                if (ctrl && shift && !alt && Input.GetKeyDown(KeyCode.F12))
+                {
+                    UnitSpawner.SpawnNearPlayer("Farmer", 1);
+                    RogueLog.Info("Debug: spawned 1 farmer near the monarch (peasant promoted to Farmer)");
+                    RunManager.Push("调试：在君主身边生成 1 名农民（需要农舍才会开垦农田）", Color.cyan);
+                }
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F7))
                     VoyageEffects.DebugSimulateLanding();
                 if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F7))
@@ -501,9 +507,36 @@ namespace KingdomRogue.UI
                 return;
             }
             var name = best.name;
+            var bx = best.transform.position.x;
+            // Pay() reads the paying player (interactingPlayer); nobody is paying outside the kingdom, which threw a NullReferenceException.
+            Player prevPayer = null;
+            try
+            {
+                prevPayer = best.interactingPlayer;
+                if (prevPayer == null)
+                    best.interactingPlayer = player;
+            }
+            catch { }
             try { best.UpgradeNow(); }
-            catch (System.Exception ex) { RogueLog.Warn("UpgradeNow: " + ex.Message); return; }
-            RogueLog.Info($"Debug: force-upgraded {name} at x={best.transform.position.x:F1}");
+            catch (System.Exception ex)
+            {
+                bool gone;
+                try { gone = best == null || !best.gameObject.activeInHierarchy || !best.HasUpgrade(); }
+                catch { gone = true; }
+                RogueLog.Warn($"UpgradeNow {name}@{bx:F1}: {ex.GetType().Name}: {ex.Message} (upgrade {(gone ? "still happened" : "did not happen")})");
+                if (!gone)
+                {
+                    RunManager.Push($"调试：强制升级 {name} 失败（见日志）", Color.cyan);
+                    return;
+                }
+            }
+            try
+            {
+                if (best != null && prevPayer == null)
+                    best.interactingPlayer = null;
+            }
+            catch { }
+            RogueLog.Info($"Debug: force-upgraded {name} at x={bx:F1}");
             RunManager.Push($"调试：强制升级 {name}", Color.cyan);
         }
 
