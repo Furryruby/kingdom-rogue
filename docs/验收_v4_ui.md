@@ -28,3 +28,9 @@
 2. F8 出卡（已暂停）后开关 F6 两次：只有 `[details] open/closed … draftPending=True`，**没有** `Contract pause released`；选完卡后才释放。
 3. Tab / Shift+Tab（手柄 LB/RB）在「本局强化 / 流派羁绊 / 负面效果」间切换；负面效果页显示「定期负面 / 血月诅咒：待 K8/K9 实现」和难度管理器当前等级效果（王冠 N 级、累计数值、实际倍率、规则列表）。
 4. K8/K9 接入点：`Run/NegativeEffects.DescribeLines()`（返回每个负面效果一行）。
+
+### K16 补：详情面板自动进入手柄模式
+1. 插手柄、不在手柄模式时按键盘 F6：底部出现绿色「● 手柄模式」提示条，日志 `[pad] mod mode ON (details), blocking=True maps=[Player0: Default 0/n …]`；约 0.15 秒后手柄 ↑↓ 滚动、LB/RB 翻页可用，君主不动。
+2. 手柄 B 或 Y（或键盘 F6）关闭详情：日志 `[pad] mod mode OFF (waiting for buttons to be released)`，松开所有手柄键后 `[pad] game input restored: Player0: Default n/n …`，之后手柄能正常移动、付钱（不会因为关闭时按着 B 而立刻付钱）。
+3. 先按 View 进入手动手柄模式，再按 Y 打开、B 关闭详情：关闭后**仍留在手柄模式**（与原来一致），再按 B / View 才退出。
+4. 抽卡中（已自动进手柄模式）开关详情：手柄模式不中断，选完卡才退出。

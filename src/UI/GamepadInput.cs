@@ -13,7 +13,7 @@ namespace KingdomRogue.UI
     /// The game binds almost every pad button (A/B/D-pad-down = pay, X/Y/LB/RB/D-pad-up = ruler ability, sticks/D-pad = move, Start = pause),
     /// so the mod never competes for them: a single click of View (Back/Select) enters/leaves "mod mode", in which every Rewired
     /// Joystick map is disabled (the monarch stops, nothing pays) and the pad drives the mod's panels instead. The legacy shop, the
-    /// crown selection and the demonic contract enter mod mode automatically while they are open (the game is paused).
+    /// crown selection, pending drafts / contracts and the details panel enter mod mode automatically while they are open (the game is paused).
     /// </para>
     /// <para>
     /// Everything is read once per frame in <see cref="Tick"/> (from RogueDriver.Update, also while Time.timeScale = 0) and exposed as
@@ -216,10 +216,12 @@ namespace KingdomRogue.UI
 
             // ── mode switching ──
             // J3: a pending draft / heirloom / contract also switches the pad into mod mode (the game is paused, the choice is mandatory).
-            var auto = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.ContractOpen || RunManager.DraftPending;
-            if (auto && !_prevAuto)
+            var panel = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.ContractOpen || RunManager.DraftPending;
+            if (panel && !_prevAuto)
                 _manual = false;   // a paused panel takes over; afterwards play continues normally
-            _prevAuto = auto;
+            _prevAuto = panel;
+            // K16: the details panel pauses too, so it also takes the pad; it keeps a manual mode that was on (Y opened it from mod mode).
+            var auto = panel || RunManager.DetailsOpen;
 
             if (!auto && (pressed & mode) != 0)
             {
@@ -230,7 +232,7 @@ namespace KingdomRogue.UI
 
             var want = auto || _manual;
             if (want && !Active)
-                Activate(now, auto);
+                Activate(now, panel, panel ? "panel" : auto ? "details" : "manual");
             else if (!want && Active)
                 Deactivate();
             else if (Active)
@@ -298,7 +300,7 @@ namespace KingdomRogue.UI
             catch { return false; }
         }
 
-        private static void Activate(float now, bool auto)
+        private static void Activate(float now, bool auto, string why)
         {
             Active = true;
             _releasing = false;
@@ -308,7 +310,7 @@ namespace KingdomRogue.UI
             _repeatAt = now + 1f;       // ... and do not start auto-repeating it either
             PadDevice.SetBlocked(true);
             PadDevice.Rumble(0.3f, 0.08f);
-            RogueLog.Info($"[pad] mod mode ON ({(auto ? "panel" : "manual")}), blocking={PadDevice.IsBlocking} maps=[{PadDevice.DescribeMaps()}]");
+            RogueLog.Info($"[pad] mod mode ON ({why}), blocking={PadDevice.IsBlocking} maps=[{PadDevice.DescribeMaps()}]");
         }
 
         /// <summary>Leaves mod mode; the game's pad maps come back once every button is released (or after 1.5 s).</summary>
