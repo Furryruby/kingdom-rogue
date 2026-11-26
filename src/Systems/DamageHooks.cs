@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
-    /// <summary>Scales every hit at <c>Damageable.ReceiveDamage</c>: kingdom damage up, damage to the kingdom down.</summary>
+    /// <summary>Rolls every hit at <c>Damageable.ReceiveDamage</c> (K6): double-damage / halve chances for the kingdom's hits, block / double chances for hits on the kingdom.</summary>
     internal static class DamageHooks
     {
         private const DamageSource EnemySources =
@@ -66,26 +66,33 @@ namespace KingdomRogue.Systems
                     __state = !__instance.isDead;
                     var before = __0;
                     var arrow = (__2 & DamageSource.Arrow) != 0;
-                    var mult = 1f;
+                    var roll = "";
                     if (RunManager.HasRun)
                     {
-                        mult = OutgoingMultiplier(__1, __2, victim) * DifficultyManager.TerrainBonus;
+                        var s = RunManager.Stats;
+                        var mods = OutgoingMods(__1, __2, victim);
+                        mods.Add(DifficultyManager.TerrainBonus);
                         if (arrow && HuntEffects.IsWildlife(victim))
-                            mult *= RunManager.Stats.WildlifeDamageMult;
+                        {
+                            mods.Add(s.WildlifeDamageMult);
+                            mods.Mult *= s.WildlifeDamageX;
+                        }
+                        __0 = ResolveOutgoing(__0, mods, out roll);
                         // 难度管理器: enemies have no editable health, so "more health" = the damage they take is divided (portals use DifficultyData instead).
                         if (victim.GetComponent<Enemy>() != null && !IsPortal(victim) && !HuntEffects.IsWildlife(victim))
                         {
                             var hp = DifficultyManager.EnemyHealthMult;
                             if (hp > 0.01f && !Mathf.Approximately(hp, 1f))
-                                mult /= hp;
+                            {
+                                __0 = Scale(__0, 1f / hp);
+                                roll += $" hpDiv={hp:0.##}";
+                            }
                         }
-                        __0 = Scale(__0, mult);
-                        var s = RunManager.Stats;
                         // Fire arrows are rolled once per shot in SynergyEffects and turned into vanilla fire arrows at launch (burning via
                         // Arrow.TryDamage). Only when that is unavailable is the roll made here at hit time: +1 fire damage and ignite.
                         if (arrow && s.FireArrowChance > 0f && SynergyEffects.UseHitFallback(__1) && UnityEngine.Random.value < Mathf.Clamp01(s.FireArrowChance))
                         {
-                            __0 += Scale(1, s.FireDamageMult);
+                            __0 += RoundMult(1, s.FireDamageMult);
                             SynergyEffects.IgniteTarget(victim, __1);
                         }
                         // 烈焰弹 (siege bond II): a catapult hit ignites the enemies around the impact.
@@ -95,7 +102,7 @@ namespace KingdomRogue.Systems
                     if (arrow)
                         __0 = Scale(__0, testMult);
                     if (Plugin.LogDamage.Value)
-                        RogueLog.Info($"[dmg] {victim.name} hp={__instance.hitPoints}/{__instance.initialHitPoints} src={__2} {before}->{__0} x{mult:0.##} kingDist={_lastKingDist:0.#}");
+                        RogueLog.Info($"[dmg] {victim.name} hp={__instance.hitPoints}/{__instance.initialHitPoints} src={__2} {before}->{__0} {roll} kingDist={_lastKingDist:0.#}");
                     return __0 > 0;
                 }
 
@@ -117,11 +124,14 @@ namespace KingdomRogue.Systems
                 }
 
                 var raw = __0;
-                __0 = Scale(__0, IncomingMultiplier(victim, wall) * DifficultyManager.EnemyDamageMult);
+                if (ResolveIncoming(ref __0, IncomingMods(victim, wall), out var hitRoll))
+                    __0 = 0;
+                if (Plugin.LogDamage.Value)
+                    RogueLog.Info(wall != null
+                        ? $"[dmg] wall {wall.name} L{wall.level} hp={__instance.hitPoints} hit {raw}->{__0} {hitRoll}"
+                        : $"[dmg] unit {victim.name} hp={__instance.hitPoints} hit {raw}->{__0} src={__2} {hitRoll}");
                 if (wall != null)
                 {
-                    if (Plugin.LogDamage.Value)
-                        RogueLog.Info($"[dmg] wall {wall.name} L{wall.level} hp={__instance.hitPoints} hit {raw}->{__0}");
                     var s = RunManager.Stats;
                     if (s.WallThorns)
                         Thorns(__1, victim);
@@ -134,7 +144,7 @@ namespace KingdomRogue.Systems
                     if (knight != null)
                     {
                         var s = RunManager.Stats;
-                        // 反伤: any melee hit that was not cancelled by protection reflects, even if the hit itself rounds down to 0.
+                        // 反伤: any melee hit that was not cancelled by protection reflects, even a blocked one.
                         if (s.KnightThorns > 0 && IsMeleeHit(__2))
                             KnightThornsHit(__1, victim);
                         if (s.KnightUndying && __0 > 0 && KingdomEffects.TryUndyingKnight(__instance, __0))
@@ -352,24 +362,51 @@ namespace KingdomRogue.Systems
         /// <summary>登陆战: the night after landing on a new island.</summary>
         private static bool LandingBattleNow => RunManager.Stats.LandingBattle && RunManager.IsNight && RunManager.Run is { LandingBattleTonight: true };
 
-        private static float OutgoingMultiplier(GameObject damager, DamageSource source, GameObject victim)
+        /// <summary>
+        /// K6: percentages become chances. <see cref="Bonus"/> = Σ +X% (X% chance of double damage; every full 100% is a sure extra multiple),
+        /// <see cref="Mult"/> = product of the ×N cards (applied first, rounded half away from zero, at least 1),
+        /// <see cref="Reduce"/> = Σ −X% (outgoing: chance to halve; incoming: chance to block the hit, capped at <see cref="MaxBlock"/>).
+        /// </summary>
+        private struct HitMods
+        {
+            public float Bonus;
+            public float Mult;
+            public float Reduce;
+            public bool Crit;
+
+            /// <summary>Adds a "1 ± X" stat: the part above 1 is a bonus, the part below 1 a reduction.</summary>
+            public void Add(float signedMult)
+            {
+                var d = signedMult - 1f;
+                if (d > 0f)
+                    Bonus += d;
+                else
+                    Reduce -= d;
+            }
+        }
+
+        public const float MaxBlock = 0.75f;
+
+        private static HitMods OutgoingMods(GameObject damager, DamageSource source, GameObject victim)
         {
             var s = RunManager.Stats;
             var run = RunManager.Run;
-            var mult = s.GlobalOutgoingMult * s.ContractOutgoingMult;
+            var m = new HitMods { Mult = 1f };
+            m.Add(s.GlobalOutgoingMult);
+            m.Add(s.ContractOutgoingMult);
             if (s.BloodPact && run != null)
-                mult *= 1f + 0.08f * run.RedMoonsSurvived;
+                m.Bonus += 0.08f * run.RedMoonsSurvived;
             if (RunManager.IsNight)
             {
-                mult *= s.NightOutgoingMult;
+                m.Add(s.NightOutgoingMult);
                 if (RunManager.IsRedMoon)
-                    mult *= s.RedMoonDamageMult;
+                    m.Add(s.RedMoonDamageMult);
                 if (LandingBattleNow)
-                    mult *= 1.3f;
+                    m.Bonus += 0.3f;
             }
             else
             {
-                mult *= s.DayOutgoingMult;
+                m.Add(s.DayOutgoingMult);
             }
 
             var attacker = ResolveAttacker(damager);
@@ -383,115 +420,183 @@ namespace KingdomRogue.Systems
             if (origin != null)
             {
                 if (s.NinjaDamageMult != 1f && origin.GetComponentInParent<Ninja>() != null)
-                    mult *= s.NinjaDamageMult;
+                    m.Add(s.NinjaDamageMult);
                 if (s.BerserkerDamageMult != 1f && origin.GetComponentInParent<Berserker>() != null)
-                    mult *= s.BerserkerDamageMult;
+                    m.Add(s.BerserkerDamageMult);
             }
 
             // 熟练工兵 / 烈焰弹 (siege bond): the engineering units that exist on this map hit harder.
             if (s.EngineerBonus > 0f)
             {
-                var eng = 1f + s.EngineerBonus;
-                if ((source & DamageSource.BoulderFriendly) != 0 && MapUnits.Has(UnitKind.Catapult))
-                    mult *= eng;
-                if ((source & DamageSource.Bolt) != 0 && MapUnits.Has(UnitKind.Ballista))
-                    mult *= eng;
-                if ((source & DamageSource.Pike) != 0 && MapUnits.Has(UnitKind.Pikeman))
-                    mult *= eng;
-                if (origin != null && (origin.GetComponentInParent<Ninja>() != null || origin.GetComponentInParent<Berserker>() != null
-                                       || origin.GetComponentInParent<HelsGhost>() != null))
-                    mult *= eng;
+                var eng = ((source & DamageSource.BoulderFriendly) != 0 && MapUnits.Has(UnitKind.Catapult))
+                          || ((source & DamageSource.Bolt) != 0 && MapUnits.Has(UnitKind.Ballista))
+                          || ((source & DamageSource.Pike) != 0 && MapUnits.Has(UnitKind.Pikeman))
+                          || (origin != null && (origin.GetComponentInParent<Ninja>() != null || origin.GetComponentInParent<Berserker>() != null
+                                                 || origin.GetComponentInParent<HelsGhost>() != null));
+                if (eng)
+                    m.Bonus += s.EngineerBonus;
             }
 
             if ((source & DamageSource.Arrow) != 0)
             {
-                mult *= s.ArrowDamageMult;
+                m.Add(s.ArrowDamageMult);
                 if (elite == EliteKind.Marksman)
-                    mult *= s.MarksmanDamageMult;
+                    m.Mult *= s.MarksmanDamageMult;
                 if (run != null && run.SacrificeActive)
-                    mult *= 1.6f;
+                    m.Bonus += 0.6f;
                 var squadArcher = s.KnightArcherDamageMult > 1f || s.SquadArcherPortalMult > 1f;
                 var archer = squadArcher && attacker != null ? attacker.GetComponent<Archer>() : null;
                 if (archer != null && archer.HasKnight())
                 {
-                    mult *= s.KnightArcherDamageMult;
+                    m.Add(s.KnightArcherDamageMult);
                     // 攻城盾卫: archers following a knight hit portals harder.
                     if (s.SquadArcherPortalMult > 1f && victim != null && IsPortal(victim))
-                        mult *= s.SquadArcherPortalMult;
+                        m.Add(s.SquadArcherPortalMult);
                 }
                 var crit = s.CritChance + (s.PerfectAim && s.BlessArcher ? 0.15f : 0f);
                 if (crit > 0f && UnityEngine.Random.value < crit)
-                    mult *= s.CritMult;
+                {
+                    m.Mult *= s.CritMult;
+                    m.Crit = true;
+                }
             }
             if ((source & DamageSource.Knight) != 0)
-            {
-                mult *= s.KnightDamageMult;
-            }
+                m.Add(s.KnightDamageMult);
             if ((source & (DamageSource.Bolt | DamageSource.Pike)) != 0)
-                mult *= s.SiegeDamageMult * (1f + s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3));
+            {
+                m.Add(s.SiegeDamageMult);
+                m.Bonus += s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3);
+                m.Mult *= s.EngineerDamageX;
+            }
             if ((source & DamageSource.BoulderFriendly) != 0)
-                mult *= s.CatapultDamageMult;
+            {
+                m.Add(s.CatapultDamageMult);
+                m.Mult *= s.EngineerDamageX;
+            }
             if ((source & SiegeSources) != 0 && nearKing)
-                mult *= s.RoyalArtilleryMult;
+                m.Mult *= s.RoyalArtilleryMult;
             if ((source & DamageSource.Fire) != 0)
-                mult *= s.FireDamageMult;
+                m.Mult *= s.FireDamageMult;
             if (s.LastStand && nearKing && GameAccess.Coins(player) == 0)
-                mult *= 1.5f;
+                m.Bonus += 0.5f;
 
             if (origin != null && StructureManager.InBannerAura(origin.transform.position.x))
-                mult *= elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 1.8f : 1.4f;
-            return mult;
+                m.Bonus += elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.8f : 0.4f;
+            return m;
         }
 
-        private static float IncomingMultiplier(GameObject victim, Wall wall)
+        private static HitMods IncomingMods(GameObject victim, Wall wall)
         {
             var s = RunManager.Stats;
             var run = RunManager.Run;
-            var common = s.ContractIncomingMult;
+            var m = new HitMods { Mult = 1f };
+            m.Add(s.ContractIncomingMult);
+            m.Add(DifficultyManager.EnemyDamageMult);
             if (RunManager.IsNight)
             {
-                common *= s.NightIncomingMult;
+                m.Add(s.NightIncomingMult);
                 if (run != null && run.GreedNightsLeft > 0)
-                    common *= 1.3f;
+                    m.Bonus += 0.3f;
             }
 
             if (wall != null)
             {
-                var farmBonus = Mathf.Min(0.3f, s.WallDamagePerFarmland * StatApplier.FarmlandCount);
-                var night = RunManager.IsNight ? s.WallDamageTakenNightMult : 1f;
-                var shield = s.KnightShieldWallPct > 0f && KnightNear(wall.transform.position.x, 5f) ? 1f - s.KnightShieldWallPct : 1f;
-                return common * s.WallDamageTakenMult * (1f - farmBonus) * night * shield;
+                m.Add(s.WallDamageTakenMult);
+                m.Reduce += Mathf.Min(0.3f, s.WallDamagePerFarmland * StatApplier.FarmlandCount);
+                if (RunManager.IsNight)
+                    m.Add(s.WallDamageTakenNightMult);
+                if (s.KnightShieldWallPct > 0f && KnightNear(wall.transform.position.x, 5f))
+                    m.Reduce += s.KnightShieldWallPct;
+                return m;
             }
 
-            // 'common' (contract/night/greed increases) is applied exactly once, in the return below — never fold it into 'mult'.
-            var mult = s.UnitDamageTakenMult;
+            m.Add(s.UnitDamageTakenMult);
             if (LandingBattleNow)
-                mult *= 0.7f;
+                m.Reduce += 0.3f;
             if (victim.GetComponent<Farmer>() != null || victim.GetComponent<Worker>() != null || victim.GetComponent<Peasant>() != null)
-                mult *= s.CivilianDamageTakenMult;
+                m.Add(s.CivilianDamageTakenMult);
             var knight = victim.GetComponent<Knight>();
             if (knight != null)
-                mult *= s.KnightTakenMult;
+                m.Add(s.KnightTakenMult);
             else if (s.SquadShare && EliteUnits.IsSquadSpecial(victim))
-                mult *= 1f - (1f - s.KnightTakenMult) * 0.5f; // 百战之师: half of the knight's damage reduction
+                m.Reduce += Mathf.Max(0f, 1f - s.KnightTakenMult) * 0.5f; // 百战之师: half of the knight's block chance
             if (s.NinjaTakenMult != 1f && victim.GetComponentInParent<Ninja>() != null)
-                mult *= s.NinjaTakenMult;
+                m.Add(s.NinjaTakenMult);
 
             var elite = EliteUnits.KindOf(victim);
             if (elite == EliteKind.Paladin)
-                mult *= s.PaladinDamageTakenMult;
+                m.Add(s.PaladinDamageTakenMult);
             if (StructureManager.InBannerAura(victim.transform.position.x))
-                mult *= elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.56f : 0.75f;
-            if (knight != null)
-            {
-                // 攻城盾卫: knights charging a portal (the expedition squad) take less damage.
-                if (s.SquadKnightTakenMult < 1f && IsCharging(knight))
-                    mult *= s.SquadKnightTakenMult;
-                // All reductions multiply, but never below x0.2 (contract/night increases apply on top).
-                mult = Mathf.Max(0.2f, mult);
-            }
-            return common * mult;
+                m.Reduce += elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.5f : 0.25f;
+            // 攻城盾卫: knights charging a portal (the expedition squad) take less damage.
+            if (knight != null && s.SquadKnightTakenMult < 1f && IsCharging(knight))
+                m.Add(s.SquadKnightTakenMult);
+            return m;
         }
+
+        /// <summary>K6 outgoing roll: ×N cards (rounded), then the bonus multiple, then the halving chance. Never below 1.</summary>
+        private static int ResolveOutgoing(int damage, HitMods m, out string roll)
+        {
+            var log = Plugin.LogDamage.Value;
+            var d = RoundMult(damage, m.Mult);
+            var k = RollMultiple(m.Bonus, out var r1);
+            d *= k;
+            roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}" : "";
+            if (m.Reduce > 0f)
+            {
+                var r2 = UnityEngine.Random.value;
+                var halved = r2 < Mathf.Min(1f, m.Reduce);
+                if (halved)
+                    d = Math.Max(1, (d + 1) / 2);
+                if (log)
+                    roll += $" halve={m.Reduce * 100f:0}% roll={r2:0.00}{(halved ? "->halved" : "")}";
+            }
+            return d;
+        }
+
+        /// <summary>K6 incoming roll: the block chance (capped at <see cref="MaxBlock"/>) first, then the enemy's bonus multiple. True = blocked.</summary>
+        private static bool ResolveIncoming(ref int damage, HitMods m, out string roll)
+        {
+            roll = "";
+            var log = Plugin.LogDamage.Value;
+            var block = Mathf.Clamp(m.Reduce, 0f, MaxBlock);
+            if (block > 0f)
+            {
+                var r0 = UnityEngine.Random.value;
+                var blocked = r0 < block;
+                if (log)
+                    roll = $"block={block * 100f:0}%{(m.Reduce > MaxBlock ? $"(raw {m.Reduce * 100f:0}%)" : "")} roll={r0:0.00}{(blocked ? "->BLOCKED" : "")}";
+                if (blocked)
+                    return true;
+            }
+            var k = RollMultiple(m.Bonus, out var r1);
+            damage *= k;
+            if (log && m.Bonus > 0f)
+                roll += $" enemyBonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}";
+            return false;
+        }
+
+        /// <summary>1 + ⌊bonus⌋ sure multiples, plus one more with the chance of the remainder. <paramref name="r"/> = the roll, -1 when none was needed.</summary>
+        private static int RollMultiple(float bonus, out float r)
+        {
+            r = -1f;
+            if (bonus <= 0f)
+                return 1;
+            var whole = Mathf.FloorToInt(bonus + 1e-4f);
+            var frac = bonus - whole;
+            var k = 1 + whole;
+            if (frac > 1e-4f)
+            {
+                r = UnityEngine.Random.value;
+                if (r < frac)
+                    k++;
+            }
+            return k;
+        }
+
+        /// <summary>Multiplicative cards (×1.5, ×2, ×3): rounded half away from zero, at least 1.</summary>
+        private static int RoundMult(int damage, float mult) =>
+            Mathf.Approximately(mult, 1f) ? damage : Math.Max(1, (int)Math.Round(damage * mult, MidpointRounding.AwayFromZero));
 
         private static bool IsCharging(Knight k)
         {

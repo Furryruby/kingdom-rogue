@@ -1058,9 +1058,6 @@ namespace KingdomRogue.Run
             stats.PriceDiscount = Mathf.Clamp(stats.PriceDiscount, -0.5f, 0.6f);
             stats.ArcherCooldownMult = Mathf.Max(0.35f, stats.ArcherCooldownMult);
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
-            stats.UnitDamageTakenMult = Mathf.Max(0.3f, stats.UnitDamageTakenMult);
-            stats.WallDamageTakenMult = Mathf.Max(0.2f, stats.WallDamageTakenMult);
-            stats.KnightTakenMult = Mathf.Max(0.2f, stats.KnightTakenMult);
             Stats = stats;
             StatsChanged?.Invoke();
         }

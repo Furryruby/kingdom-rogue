@@ -143,7 +143,7 @@ namespace KingdomRogue.Run
             new() { Id = BProphet, Name = "先知", Desc = "开局多 1 次抽卡" },
             new() { Id = BCraft, Name = "工匠先行", Desc = "开局所有城墙 +1 级（受科技限制）" },
             new() { Id = BBeacon, Name = "随身烽火", Desc = "背包里 +1 座烽火台" },
-            new() { Id = BTerrain, Name = "熟悉地形", Desc = "第一个血月之前，友军伤害 +20%" },
+            new() { Id = BTerrain, Name = "熟悉地形", Desc = "第一个血月之前，友军双倍伤害概率 +20%" },
         };
 
         public static readonly IReadOnlyList<StartOption> Penalties = new List<StartOption>

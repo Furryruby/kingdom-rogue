@@ -213,7 +213,7 @@ namespace KingdomRogue.Systems
                 if (GameAccess.TakeCoins(player, 3) == 3)
                 {
                     run.SacrificeActive = true;
-                    RunManager.Push("献祭之火：献出 3 金币，今晚弓箭伤害 +60%", RunManager.SchoolColor(School.Blood));
+                    RunManager.Push("献祭之火：献出 3 金币，今晚弓箭 60% 概率造成双倍伤害", RunManager.SchoolColor(School.Blood));
                 }
                 else
                 {

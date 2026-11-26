@@ -43,8 +43,14 @@ namespace KingdomRogue.Data
         /// <summary>鹿群: deer cloned at dawn, up to HuntEffects.MaxHerdDeer alive.</summary>
         public int DeerHerdPerDawn;
 
-        // Combat
+        // Combat. K6: the "...Mult" damage fields are 1 + Σ(+X%) − Σ(−X%) (cards add/subtract, never multiply); DamageHooks turns the part
+        // above 1 into a double-damage chance and the part below 1 into a halve/block chance. The true multipliers are FireDamageMult,
+        // MarksmanDamageMult, CritMult, RoyalArtilleryMult and the "...X" fields.
         public float ArrowDamageMult = 1f;
+        /// <summary>兵工厂: ×N on catapult, ballista and pikeman damage.</summary>
+        public float EngineerDamageX = 1f;
+        /// <summary>猎手之眼: ×N on archer damage to wildlife.</summary>
+        public float WildlifeDamageX = 1f;
         public float ArcherCooldownMult = 1f;
         public float ArcherRangeMult = 1f;
         public float KnightDamageMult = 1f;
