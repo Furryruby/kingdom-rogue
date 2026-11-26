@@ -328,7 +328,7 @@ namespace KingdomRogue.Systems
             if (BackpackTotal == amount)
                 _selected = kind;
             RogueLog.Info($"Backpack +{amount} {kind} (now {run.Backpack[key]})");
-            RunManager.Push($"背包 +{amount}：{KindNameCn(kind)}（{RogueKeys.Label(RogueKeys.BackpackCycle)} 切换 / {RogueKeys.Label(RogueKeys.BackpackPlace)} 放下）", RunManager.SchoolColor(School.Siege));
+            RunManager.Push($"背包 +{amount}：{KindNameCn(kind)}（{UI.GamepadInput.BackpackKeysPlain()}）", RunManager.SchoolColor(School.Siege));
             RunManager.MarkDirty();
         }
 
@@ -351,11 +351,14 @@ namespace KingdomRogue.Systems
             RunManager.Push($"背包选中：{KindNameCn(_selected)} ×{BackpackCount(_selected)}", Color.white, 2.5f);
         }
 
-        /// <summary>G: puts the selected building down at the monarch. Placed buildings cannot be picked up again.</summary>
-        public static bool TryPlaceFromBackpack()
+        /// <summary>
+        /// G: puts the selected building down at the monarch (<paramref name="who"/>, default P1: the pad button of K23 passes the pressing
+        /// player's monarch). Placed buildings cannot be picked up again.
+        /// </summary>
+        public static bool TryPlaceFromBackpack(Player who = null)
         {
             var run = RunManager.Run;
-            var player = GameAccess.MainPlayer();
+            var player = who ?? GameAccess.MainPlayer();
             if (run == null || player == null)
                 return false;
             if (BackpackTotal <= 0)
@@ -386,7 +389,7 @@ namespace KingdomRogue.Systems
                 run.Backpack.Remove(kind.ToString());
             PlaceAt(kind, x);
             RunStore.SaveRun(run);
-            RogueLog.Info($"Backpack placed {kind} at x={x:F1} (left {BackpackCount(kind)})");
+            RogueLog.Info($"Backpack placed {kind} at x={x:F1} by {player.name} (left {BackpackCount(kind)})");
             RunManager.Push($"放下了{KindNameCn(kind)}（不能收回）", RunManager.SchoolColor(School.Siege));
             return true;
         }

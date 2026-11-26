@@ -397,7 +397,9 @@ namespace KingdomRogue.UI
             GamepadInput.UiOfferShown = offerShown;
             GamepadInput.UiDetails = _showDetails;
             GamepadInput.UiBondPage = _detailsPage == 1;
-            GamepadInput.CardFocus = n > 0 ? Mathf.Clamp(GamepadInput.CardFocus, 0, n - 1) : 0;
+            // K24: the 先见 choice shares CardFocus but has no draft cards (n = 0), so clamp to whichever panel is open.
+            var focusable = n > 0 ? n : NegativeEffects.ChoiceOpen ? RunManager.Run.NegativeChoice.Count : 0;
+            GamepadInput.CardFocus = focusable > 0 ? Mathf.Clamp(GamepadInput.CardFocus, 0, focusable - 1) : 0;
 
             if (GamepadInput.Details)
             {
