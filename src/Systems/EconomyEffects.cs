@@ -34,19 +34,28 @@ namespace KingdomRogue.Systems
             {
                 if (__state && __result)
                     CoinMarks.Unmark(__0, "consumed");   // consumed: the mark never outlives the coin
-                if (!__result || !RunManager.HasRun)
+                if (!__result || !RunManager.HasRun || __0 == null || __0.CurrencyType != CurrencyType.Coins || __instance._playerRef == null)
                     return;
                 var chance = RunManager.Stats.CoinBonusChance + RunManager.Stats.GoldTouchChance;
-                if (chance <= 0f || __0 == null || __0.CurrencyType != CurrencyType.Coins)
-                    return;
-                if (__instance._playerRef == null)
-                    return;
                 if (__state)
                 {
-                    // The coin came out of a monarch's purse (dropped, fell out, knocked out, spilled): no bonus roll, or dropping and re-collecting would farm coins.
-                    CoinMarks.NoteSkip(CoinMarks.Count);
+                    // The coin came out of a monarch's purse (dropped, fell out, knocked out, spilled): no bonus roll and no 漏财,
+                    // or dropping and re-collecting would farm (or bleed) coins.
+                    if (chance > 0f)
+                        CoinMarks.NoteSkip(CoinMarks.Count);
                     return;
                 }
+                var vanish = DifficultyManager.CoinVanishChance;
+                if (vanish > 0f && UnityEngine.Random.value < vanish)
+                {
+                    __instance.RemoveCurrency(CurrencyType.Coins, 1);
+                    DifficultyManager.NoteFirst(CrownKind.CoinVanish, $"picked-up coin vanished ({vanish:0.##}), purse now {__instance.Coins}");
+                    if (Plugin.LogDifficulty.Value)
+                        RogueLog.Info($"[difficulty] coin vanished on pickup ({vanish:0.##})");
+                    return;
+                }
+                if (chance <= 0f)
+                    return;
                 var bonus = (int)chance + (UnityEngine.Random.value < chance - (int)chance ? 1 : 0);
                 if (Plugin.LogDamage.Value)
                     RogueLog.Info($"[coin] pickup chance={chance:P0} bonus={bonus}" + (CoinMarks.FateOf(__0) is { } fate ? $" (was marked, lost: {fate})" : ""));
@@ -66,7 +75,7 @@ namespace KingdomRogue.Systems
                 foreach (var player in GameAccess.ActivePlayers())
                 {
                     var coins = SynergyEffects.InterestBase(player); // main purse (+ spare purse at level III+)
-                    var interest = DifficultyManager.CutInterest(Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct)));
+                    var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
                     if (interest <= 0)
                         continue;
                     GameAccess.GiveCoins(player, interest);

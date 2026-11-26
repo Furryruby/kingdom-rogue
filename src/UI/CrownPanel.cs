@@ -106,7 +106,6 @@ namespace KingdomRogue.UI
             EnsureInit();
             var run = RunManager.Run;
             var meta = RunManager.Meta;
-            var fx = DifficultyRules.For(_level);
             var rules = DifficultyRules.UpTo(_level).Where(r => r.Level > 0).OrderByDescending(r => r.Level).ToList();
             var shown = rules.Take(MaxRuleRows).ToList();
 
@@ -157,7 +156,7 @@ namespace KingdomRogue.UI
             var after = DifficultyManager.ActivateAfterDay;
             GUI.Label(new Rect(x + Px(24), yy + Px(110), w - Px(48), Px(28)),
                 after > 0 && _level > 0
-                    ? $"<color=#7CE08A>前 {after} 天按 0 级（原版非常困难）进行，第 {after + 1} 天黎明起王冠难度生效；开局祝福立即生效</color>"
+                    ? $"<color=#7CE08A>前 {after} 天按 0 级（原版非常困难）进行，第 {after + 1} 天黎明起王冠难度生效；开局祝福和开局惩罚立即生效</color>"
                     : "<color=#9E9E9E>王冠难度从开局起生效</color>", Small);
 
             // rules
@@ -179,7 +178,7 @@ namespace KingdomRogue.UI
             ry += Px(6);
             if (penalties.Count > 0)
             {
-                GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#FF6B6B>开局惩罚（随机，本局固定）：</color>", Body);
+                GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#FF6B6B>开局惩罚（从本级效果里随机挑选，开局即生效，本局固定）：</color>", Body);
                 ry += Px(30);
                 foreach (var p in penalties)
                 {

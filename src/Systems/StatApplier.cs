@@ -58,8 +58,8 @@ namespace KingdomRogue.Systems
 
         private static float _loggedMorale;
 
-        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X).</summary>
-        private static float AttackSpeedFactor => 1f / (1f + MoraleBonus);
+        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气 and the crown's 迟钝 cut are summed.</summary>
+        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, 1f + MoraleBonus - DifficultyManager.AttackSpeedCut);
 
         private static void UpdateMorale(RogueStats s)
         {
@@ -92,8 +92,11 @@ namespace KingdomRogue.Systems
             var s = RunManager.Stats;
             Seen.Clear();
             try { UpdateMorale(s); } catch (Exception ex) { RogueLog.Debug("UpdateMorale: " + ex.Message); }
+            if (DifficultyManager.AttackSpeedCut > 0f)
+                DifficultyManager.NoteFirst(CrownKind.AttackSpeed, $"attack speed -{DifficultyManager.AttackSpeedCut:0.##} (morale +{MoraleBonus:0.##}) -> cooldown x{AttackSpeedFactor:0.###}");
             try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
             try { ApplyKnights(s); } catch (Exception ex) { RogueLog.Debug("ApplyKnights: " + ex.Message); }
+            try { ApplyWalls(); } catch (Exception ex) { RogueLog.Debug("ApplyWalls: " + ex.Message); }
             try { ApplyFighters(s); } catch (Exception ex) { RogueLog.Debug("ApplyFighters: " + ex.Message); }
             try { ApplyCivilians(s); } catch (Exception ex) { RogueLog.Debug("ApplyCivilians: " + ex.Message); }
             try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
@@ -175,6 +178,7 @@ namespace KingdomRogue.Systems
         {
             var knights = GameAccess.FindAll<Knight>();
             EliteUnits.Balance(knights, EliteKind.Paladin, s.Paladins ? knights.Length : 0);
+            var hp = DifficultyManager.WallHpMult;
             foreach (var k in knights)
             {
                 if (k == null)
@@ -182,7 +186,39 @@ namespace KingdomRogue.Systems
                 var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage });
                 k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor;
                 k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult));
+                ScaleMaxHp(k.GetComponent<Damageable>(), hp, "Knight");
             }
+        }
+
+        /// <summary>脆墙 (crown 11/15): wall max HP × <see cref="DifficultyManager.WallHpMult"/> (knights: <see cref="ApplyKnights"/>).</summary>
+        private static void ApplyWalls()
+        {
+            var hp = DifficultyManager.WallHpMult;
+            foreach (var w in GameAccess.FindAll<Wall>())
+                if (w != null)
+                    ScaleMaxHp(w._damageable != null ? w._damageable : w.GetComponent<Damageable>(), hp, "Wall");
+        }
+
+        /// <summary>
+        /// Max HP of <paramref name="d"/> = vanilla × mult (rounded, at least 1). Keyed by the Damageable so it never clashes with the owner's own base values;
+        /// base[0] = vanilla max HP, base[1] = max HP currently applied, so a change heals the difference in or clamps the current HP down.
+        /// </summary>
+        private static void ScaleMaxHp(Damageable d, float mult, string what)
+        {
+            if (d == null || d.isDead || !d.useHitPoints)
+                return;
+            var v = GetBase(d, () => new float[] { d.initialHitPoints, d.initialHitPoints });
+            var target = Mathf.Max(1, Mathf.RoundToInt(v[0] * mult));
+            var applied = (int)v[1];
+            if (target == applied)
+                return;
+            d.initialHitPoints = target;
+            d.hitPoints = target > applied ? d.hitPoints + (target - applied) : Mathf.Min(d.hitPoints, target);
+            v[1] = target;
+            if (target < (int)v[0])
+                DifficultyManager.NoteFirst(CrownKind.WallHp, $"{what} {d.name} max HP {(int)v[0]} -> {target} (x{mult:0.##})");
+            if (Plugin.LogDifficulty.Value)
+                RogueLog.Info($"[difficulty] {what} {d.name} max HP {applied} -> {target} (base {(int)v[0]})");
         }
 
         /// <summary>
@@ -260,7 +296,7 @@ namespace KingdomRogue.Systems
                 var yield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
                 if (s.FarmYieldBonus < 0)
                     yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
-                f.coinYield = yield; // 拮据 is rolled per harvest in DifficultyHooks.Farm_Prefix
+                f.coinYield = yield; // 薄田 is rolled per harvest in DifficultyHooks.Farm_Prefix
             }
             foreach (var c in GameAccess.FindAll<BeggarCamp>())
             {
@@ -302,7 +338,7 @@ namespace KingdomRogue.Systems
                     _vanillaDeerCoins = d.numCoinsDropped;
                     return new float[] { d.numCoinsDropped };
                 });
-                var coins = Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult); // 拮据 is rolled per kill in DifficultyHooks.Deer_Prefix
+                var coins = Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult);
                 if (d.numCoinsDropped != coins)
                 {
                     RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {(int)b[0]})");
@@ -398,8 +434,16 @@ namespace KingdomRogue.Systems
             var current = p.Price;
             if (current != entry.LastSet)
                 entry.Original = current;
-            if (entry.Original <= 1)
+            var add = DifficultyManager.PriceAdd;
+            if (entry.Original <= 0)
                 return;
+            if (entry.Original <= 1 && add <= 0)
+            {
+                if (current != entry.Original)
+                    p.Price = entry.Original;
+                entry.LastSet = entry.Original;
+                return;
+            }
 
             var discount = s.PriceDiscount;
             if (entry.Shop)
@@ -410,9 +454,11 @@ namespace KingdomRogue.Systems
                 discount += s.SiegePriceCut;
             discount = Mathf.Clamp(discount, -0.5f, 0.75f);
             var cut = entry.Shield ? s.ShieldPriceCut : 0;
-            var target = Mathf.Abs(discount) > 0.001f || cut > 0
-                ? Mathf.Max(1, Mathf.FloorToInt(entry.Original * (1f - discount) + 0.5001f) - cut)
+            var target = Mathf.Abs(discount) > 0.001f || cut > 0 || add > 0
+                ? Mathf.Max(1, Mathf.FloorToInt((entry.Original + add) * (1f - discount) + 0.5001f) - cut)
                 : entry.Original;
+            if (add > 0)
+                DifficultyManager.NoteFirst(CrownKind.Price, $"{p.name} {entry.Original} -> {target} (+{add}, discount {discount:0.##})");
             if (target != current)
                 p.Price = target;
             entry.LastSet = target;

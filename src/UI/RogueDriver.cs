@@ -801,8 +801,6 @@ namespace KingdomRogue.UI
             var crownText = DifficultyManager.HudText();
             if (crownText.Length > 0)
                 sb.Append("  " + crownText);
-            if (DifficultyManager.EliteTonight && RunManager.IsNight)
-                sb.Append("  <color=#FF9E40>精英之夜</color>");
             if (RunManager.IsRedMoon)
                 sb.Append("  <color=#FF5252>血月</color>");
             if (run.RedMoonsSurvived > 0)
