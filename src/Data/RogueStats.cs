@@ -83,6 +83,10 @@ namespace KingdomRogue.Data
 
         // Harvest / economy extras
         public int ExtraFarmlandsPerFarmhouse;
+        /// <summary>伐木: extra coins on every tree a worker chops down.</summary>
+        public int LumberCoins;
+        /// <summary>勤勉农夫: farmers keep farming at night and never flee.</summary>
+        public bool TirelessFarmers;
         public float FarmYieldMult = 1f;
         public int WinterCoinsPerFarmland;
         public int DawnCoinsPerFarmland;

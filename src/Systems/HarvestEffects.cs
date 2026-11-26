@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
-    /// <summary>Harvest school (v4): 流民归心 gathers the vagrants at the town gate.</summary>
+    /// <summary>Harvest school (v4): 流民归心 gathers the vagrants at the town gate, 伐木 adds tree coins, 勤勉农夫 keeps farmers working.</summary>
     internal static class HarvestEffects
     {
         /// <summary>Vagrants pulled out of their camps at the same time. The camps refill behind them, so this bounds the total.</summary>
@@ -27,6 +27,12 @@ namespace KingdomRogue.Systems
             var redirect = new HarmonyMethod(typeof(HarvestEffects), nameof(SetGoal_Prefix));
             Try("Mover.SetGoal(x)", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoal), new[] { typeof(float), typeof(float) }), prefix: redirect));
             Try("Mover.SetGoalNoHaglet", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetGoalNoHaglet)), prefix: redirect));
+            Try("WorkableTree.OnJobFinish", () => harmony.Patch(AccessTools.Method(typeof(WorkableTree), nameof(WorkableTree.OnJobFinish)),
+                prefix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Prefix)), postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Postfix))));
+            Try("Farmer.ShouldFarm", () => harmony.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.ShouldFarm)),
+                postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(ShouldFarm_Postfix))));
+            Try("Farmer.ShouldFlee", () => harmony.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.ShouldFlee)),
+                postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(ShouldFlee_Postfix))));
         }
 
         private static void Try(string what, Action patch)
@@ -132,6 +138,74 @@ namespace KingdomRogue.Systems
                     __0 = g.Goal - g.Side * UnityEngine.Random.Range(0f, 3f);
             }
             catch { }
+        }
+
+        // ───────────── 伐木: the chopped tree's coin yield is raised just before the worker finishes it ─────────────
+
+        private static readonly Dictionary<IntPtr, IntRange> TreeBase = new();
+
+        private static void TreeJobFinish_Prefix(WorkableTree __instance)
+        {
+            try
+            {
+                var bonus = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
+                if (__instance == null || (bonus <= 0 && TreeBase.Count == 0))
+                    return;
+                var ptr = __instance.Pointer;
+                var current = __instance.coinYield;
+                if (!TreeBase.TryGetValue(ptr, out var b))
+                {
+                    if (bonus <= 0)
+                        return;
+                    b = current;
+                    TreeBase[ptr] = b;
+                }
+                if (current.min == b.min + bonus && current.max == b.max + bonus)
+                    return;
+                __instance.coinYield = new IntRange { min = b.min + bonus, max = b.max + bonus };
+                RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} coinYield {current.min}-{current.max} -> {b.min + bonus}-{b.max + bonus} (base {b.min}-{b.max}, 伐木 +{bonus})");
+            }
+            catch (Exception ex) { RogueLog.Debug("TreeJobFinish_Prefix: " + ex.Message); }
+        }
+
+        private static void TreeJobFinish_Postfix(WorkableTree __instance)
+        {
+            try
+            {
+                if (__instance != null && __instance._chopped)
+                    TreeBase.Remove(__instance.Pointer);
+            }
+            catch { }
+        }
+
+        // ───────────── 勤勉农夫: farmers keep farming at night and never flee ─────────────
+
+        private static float _nextFarmerLog;
+
+        private static bool Tireless => RunManager.HasRun && RunManager.Stats.TirelessFarmers;
+
+        private static void ShouldFarm_Postfix(Farmer __instance, ref bool __result)
+        {
+            if (__result || !Tireless || !RunManager.IsNight || __instance == null)
+                return;
+            try
+            {
+                if ((__instance._farmland == null && __instance.target == null) || KingdomEffects.IsWinter() || __instance.IsInert())
+                    return;
+                __result = true;
+                if (Time.time >= _nextFarmerLog)
+                {
+                    _nextFarmerLog = Time.time + 30f;
+                    RogueLog.Info($"[farmer] 勤勉农夫: {__instance.name} keeps farming at night (x={__instance.transform.position.x:0})");
+                }
+            }
+            catch { }
+        }
+
+        private static void ShouldFlee_Postfix(ref bool __result)
+        {
+            if (__result && Tireless)
+                __result = false;
         }
     }
 }

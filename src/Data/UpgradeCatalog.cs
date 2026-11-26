@@ -186,6 +186,9 @@ namespace KingdomRogue.Data
                 Desc = n => $"农民与工人攻击力 +{n}，工人建造速度 +{20 * n}%",
                 Apply = (s, n) => { s.MilitiaAttackBonus += n; s.WorkerWorkTimeMult *= 1f / (1f + 0.2f * n); },
             });
+            AddCard("harvest_lumber", School.Harvest, Tier.Basic, Rarity.Common, 3, "伐木",
+                n => $"工人砍倒的每棵树多掉落 {n} 枚金币",
+                (s, n) => s.LumberCoins += n);
             AddBlessing("build_bless_farmer", School.Harvest, "神像祝福·农", "农民", s => s.BlessFarmer = true);
             AddCard("harvest_soil", School.Harvest, Tier.Advanced, Rarity.Rare, 2, "沃土",
                 n => $"每座农舍可开垦的农田 +{n}",
@@ -196,6 +199,9 @@ namespace KingdomRogue.Data
             AddCard("harvest_rally", School.Harvest, Tier.Advanced, Rarity.Rare, 1, "流民归心",
                 _ => $"流民离开营地，跑到城门内侧等待雇佣（同时最多 {HarvestEffects.RallyCap} 名）；营地照原版继续再生流民",
                 (s, _) => s.BeggarRally = true);
+            AddCard("harvest_tireless", School.Harvest, Tier.Advanced, Rarity.Rare, 1, "勤勉农夫",
+                _ => "农民在夜晚和敌人来袭时也留在农田工作，没有休息时间（冬季照常休息）。夜里在城外工作，会被敌人攻击",
+                (s, _) => s.TirelessFarmers = true);
         }
 
         // ───────────── 🟤 狩猎 ─────────────
