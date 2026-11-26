@@ -47,7 +47,7 @@
 | 9.5 | R3 掠夺：让偷金怪捡到金币（N3 可增加偷金怪） | `[negative] R3 plunder: stealer@x took a ground coins + b from the purse (xn)` |
 | 9.6 | R4 苛税：Shift+F11 | `[stats]` `PriceDiscount` 降低 0.1n；`[prices]` 中商店/建筑价格变高 |
 | 9.7 | R5 精英化：夜里刷怪 | `[negative] R5 elite spawn: TrollWeak -> ToughTroll (10%)` |
-| 9.8 | R6 血月频繁：抽到后 Alt+Ctrl+F5 | `[difficulty] bloodMoon days ... now=[...] ... R6=-2@<刷怪日>`：刷怪日之后的血月间隔每个短 2 天，最短 4 天；之前的不变；F6「距下个血月」随之变化 |
+| 9.8 | R6 血月频繁：抽到后 Alt+Ctrl+F5 | `[difficulty] bloodMoon days ... now=[...] ... R6=-2@<刷怪日>`：刷怪日之后的血月间隔每个短 2 天，最短 4 天；之前的不变；F6「距下个血月」随之变化。**季节首日不改**：算出的血月日正好是 `firstDay` / `firstDayOfSeason` 时，优先提前 1 天（不短于最短间隔），否则顺延 1 天，所以个别间隔会是 13 或 15（第二轮实测 `now=[…,98,113]` 的 15 就是 112 撞上季节首日被顺延；现已改为先尝试提前到 111）。原版血月节奏本身是固定 16 天，不是 ±1 |
 | 9.9 | R7 攻城锤：血月夜 | `[negative] wave ... Crusher+n`（本岛无碾压者 prefab 时不追加） |
 | 9.10 | R8 腐蚀：Shift+F11；夜里城墙挨打 + LogDamage | `[stats]` `WallCorrosion` = 0.1n；城墙受击偶尔翻倍 |
 | 9.11 | R9 王冠猎手：入夜 | `[negative] R9 crown hunter tagged: TrollWeak (1/n tonight)`；该怪走向君主，不攻击城墙（**尽力实现，需目测**） |

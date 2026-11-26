@@ -458,7 +458,11 @@ namespace KingdomRogue.Systems
             foreach (var r in runs)
             {
                 var gap = r.start - prevOldEnd;
+                var earliest = Math.Max(anchor, cur + MinInterval);
                 var pos = Math.Max(anchor, cur + Math.Max(MinInterval, gap - rush));
+                // A season's first day keeps its type: step back a day when the interval allows it (the curse should never lengthen a gap), else forward.
+                if (pos < TableDays && Fixed(old[pos]) && pos - 1 >= earliest && !Fixed(old[pos - 1]))
+                    pos--;
                 while (pos < TableDays && Fixed(old[pos]))
                     pos++;
                 if (pos >= TableDays)
