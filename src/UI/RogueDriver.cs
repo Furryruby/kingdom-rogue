@@ -72,6 +72,8 @@ namespace KingdomRogue.UI
                 // Whatever happened above, the pause always follows the real contract state (or is released).
                 if (RunManager.DetailsOpen != _showDetails)
                     RogueLog.Info($"[details] {(_showDetails ? "open" : "closed")} page={PageNames[_detailsPage]} draftPending={RunManager.DraftPending} timeScale={Time.timeScale:0.##}");
+                if (RunManager.DetailsOpen && !_showDetails)
+                    NegativeEffects.ClearNew();
                 RunManager.DetailsOpen = _showDetails;
                 try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.WantsPause); }
                 catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
@@ -200,6 +202,15 @@ namespace KingdomRogue.UI
             if (!RunManager.HasRun)
                 return;
 
+            var choiceOpen = NegativeEffects.ChoiceOpen;
+            if (choiceOpen && !_choiceWasOpen)
+            {
+                _choiceOpenedAt = Time.realtimeSinceStartup;
+                GamepadInput.ResetFocus();
+                RogueLog.Info($"[negative] 先见 panel OPEN options={string.Join(",", RunManager.Run.NegativeChoice)} (game paused until picked: keys 1-2)");
+            }
+            _choiceWasOpen = choiceOpen;
+
             if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F5))
             {
                 // Shift+F5 opens/closes the legacy shop mid-run, Ctrl+F5 gives 100 legacy points (plain F5 stays "unlocked fusion/king cards").
@@ -258,10 +269,7 @@ namespace KingdomRogue.UI
                     StructureManager.TryPlaceFromBackpack();
             }
 
-            // J3: every offer (draft, heirloom, contract) is mandatory: it cannot be collapsed (F7 no longer does anything), skipped or saved for later.
-            // A contract also cannot be rerolled (R).
-            var contractOpen = RunManager.ContractOpen;
-
+            // J3: every offer (draft, heirloom) is mandatory: it cannot be collapsed (F7 no longer does anything), skipped or saved for later.
             if (RunManager.OfferOpen)
             {
                 for (var i = 0; i < RunManager.Run.CurrentOffer.Count && i < RunManager.MaxOfferSize; i++)
@@ -273,8 +281,19 @@ namespace KingdomRogue.UI
                         return;
                     }
                 }
-                if (!contractOpen && !RunManager.HeirloomOpen && Input.GetKeyDown(KeyCode.R))
+                if (!RunManager.HeirloomOpen && Input.GetKeyDown(KeyCode.R))
                     RunManager.Reroll();
+            }
+            else if (NegativeEffects.ChoiceOpen && !ChoiceLocked)
+            {
+                for (var i = 0; i < RunManager.Run.NegativeChoice.Count; i++)
+                {
+                    if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                    {
+                        NegativeEffects.Choose(i);
+                        return;
+                    }
+                }
             }
 
             if (Plugin.DebugHotkeys.Value)
@@ -283,6 +302,7 @@ namespace KingdomRogue.UI
                 if (Input.GetKeyDown(KeyCode.F8))
                 {
                     var ctrlDown = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                    var altDown = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
                     if (ctrlDown && shiftDown)
                     {
                         var p = GameAccess.MainPlayer();
@@ -293,7 +313,9 @@ namespace KingdomRogue.UI
                     else if (ctrlDown)
                         DebugTeleport();
                     else if (shiftDown)
-                        RunManager.DebugGrantContract();
+                        NegativeEffects.DebugDraw(NegativeKind.Periodic);
+                    else if (altDown)
+                        NegativeEffects.DebugDraw(NegativeKind.Blood);
                     else
                         RunManager.DebugGrantDraft();
                 }
@@ -356,12 +378,11 @@ namespace KingdomRogue.UI
         }
 
         /// <summary>
-        /// Gamepad actions for the draft / contract / details / backpack while mod mode is on (see <see cref="GamepadInput"/>).
+        /// Gamepad actions for the draft / details / backpack while mod mode is on (see <see cref="GamepadInput"/>).
         /// Legacy shop and crown panels are handled by their own HandlePad.
         /// </summary>
         private void HandlePadMain()
         {
-            var contract = RunManager.ContractOpen;
             var offerShown = RunManager.OfferOpen;
             // J3: a freshly shown offer ignores confirm/reroll for 0.6 s (the player may still be pressing A / ↓ to pay a vendor).
             var offerLocked = offerShown && RunManager.OfferLocked;
@@ -393,6 +414,23 @@ namespace KingdomRogue.UI
                 return;
             }
 
+            if (NegativeEffects.ChoiceOpen)
+            {
+                var count = RunManager.Run.NegativeChoice.Count;
+                if (GamepadInput.Left)
+                    GamepadInput.CardFocus = Math.Max(0, GamepadInput.CardFocus - 1);
+                if (GamepadInput.Right)
+                    GamepadInput.CardFocus = Math.Min(count - 1, GamepadInput.CardFocus + 1);
+                if (GamepadInput.Confirm && !ChoiceLocked)
+                {
+                    var index = Mathf.Clamp(GamepadInput.CardFocus, 0, count - 1);
+                    GamepadInput.ResetFocus();
+                    GamepadInput.Pulse();
+                    NegativeEffects.Choose(index);
+                }
+                return;
+            }
+
             if (n > 0)
             {
                 if (GamepadInput.Left)
@@ -408,7 +446,7 @@ namespace KingdomRogue.UI
                     StatApplier.ForceNextTick();
                     return;
                 }
-                if (GamepadInput.Reroll && !contract && !RunManager.HeirloomOpen && !offerLocked)
+                if (GamepadInput.Reroll && !RunManager.HeirloomOpen && !offerLocked)
                 {
                     RunManager.Reroll();
                     GamepadInput.ResetFocus();
@@ -684,13 +722,15 @@ namespace KingdomRogue.UI
                     CrownPanel.Draw();
                     return;
                 }
-                // The details panel never covers a mandatory contract.
-                // J3: every offer is mandatory; the details panel (Y / F6) never covers it.
-                if (_showDetails && RunManager.OfferOpen)
+                // J3: every offer (and the 先见 choice) is mandatory; the details panel (Y / F6) never covers it.
+                var modal = RunManager.OfferOpen || NegativeEffects.ChoiceOpen;
+                if (_showDetails && modal)
                     DrawDetails();
                 if (RunManager.OfferOpen)
                     DrawDraft();
-                if (_showDetails && !RunManager.OfferOpen)
+                else if (NegativeEffects.ChoiceOpen)
+                    DrawForesight();
+                if (_showDetails && !modal)
                     DrawDetails();
             }
             catch (Exception ex)
@@ -750,13 +790,14 @@ namespace KingdomRogue.UI
                 sb.Append($"  <color=#FFE082>{purseHud}</color>");
             if (run.PendingDrafts > 0 || RunManager.OfferOpen)
             {
-                var waiting = run.PendingDrafts + (RunManager.OfferOpen && !run.OfferIsContract ? 1 : 0);
+                var waiting = run.PendingDrafts + (RunManager.OfferOpen ? 1 : 0);
                 if (waiting > 0)
                     sb.Append($"  <color=#FF9E40>待选 {waiting}</color>");
             }
-            var contracts = run.PendingContracts + (RunManager.ContractOpen ? 1 : 0);
-            if (contracts > 0)
-                sb.Append($"  <color=#F06292>契约 {contracts}</color>");
+            if (run.Negatives.Count > 0)
+                sb.Append($"  <color=#FF8A65>负面 {run.Negatives.Count}{(run.NegativeNew.Count > 0 ? "（新）" : "")}</color>");
+            if (NegativeEffects.ChoicePending)
+                sb.Append("  <color=#FFEB3B>先见待选</color>");
             var crownText = DifficultyManager.HudText();
             if (crownText.Length > 0)
                 sb.Append("  " + crownText);
@@ -814,6 +855,66 @@ namespace KingdomRogue.UI
             GUI.color = Color.white;
         }
 
+        private static bool _choiceWasOpen;
+        private static float _choiceOpenedAt = -100f;
+        private static bool ChoiceLocked => Time.realtimeSinceStartup < _choiceOpenedAt + RunManager.OfferLockSeconds;
+
+        /// <summary>先见: two negative effects, the player must take one (keys 1/2, click, pad ←→ + confirm).</summary>
+        private void DrawForesight()
+        {
+            var ids = RunManager.Run.NegativeChoice;
+            var n = ids.Count;
+            float cardH = Px(170), gap = Px(14), cardW = Px(360);
+            var cardsW = n * cardW + (n - 1) * gap;
+            var totalW = Mathf.Max(cardsW, Px(800));
+            var x0 = (Screen.width - totalW) / 2f;
+            var cardsX0 = (Screen.width - cardsW) / 2f;
+            var y0 = Px(70);
+
+            Fill(new Rect(x0 - Px(16), y0 - Px(48), totalW + Px(32), cardH + Px(96)), _fillPanel);
+            var queued = RunManager.Run.NegativeQueue.Count;
+            GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)),
+                $"<color=#FF8A65>先见：从两个负面效果中选一个承受（游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}）</color>　｜　按 1-{n} 或点击卡片", _title);
+
+            var ev = Event.current;
+            for (var i = 0; i < n; i++)
+            {
+                var def = NegativeEffects.Get(ids[i]);
+                if (def == null)
+                    continue;
+                var rect = new Rect(cardsX0 + i * (cardW + gap), y0, cardW, cardH);
+                var hover = ev != null && Contains(rect, ev.mousePosition);
+                var padFocus = GamepadInput.Active && i == GamepadInput.CardFocus;
+                Fill(rect, hover || padFocus ? _fillCardHover : _fillCard);
+                if (padFocus)
+                    GamepadInput.DrawFocusFrame(rect);
+                var color = def.Kind == NegativeKind.Blood ? new Color(0.95f, 0.3f, 0.35f) : new Color(1f, 0.55f, 0.35f);
+                GUI.color = color;
+                Fill(new Rect(rect.x, rect.y, rect.width, Px(6)), _fillSolid);
+                GUI.color = Color.white;
+
+                var have = NegativeEffects.Stacks(def.Id);
+                var pad = Px(12);
+                var inner = new Rect(rect.x + pad, rect.y + Px(14), rect.width - pad * 2, rect.height - Px(20));
+                GUI.Label(new Rect(inner.x, inner.y, inner.width, Px(30)), $"<color=#{Hex(color)}>[{i + 1}] {def.Name}</color>", _cardName);
+                GUI.Label(new Rect(inner.x, inner.y + Px(30), inner.width, Px(22)),
+                    $"{def.Id} · {(def.Kind == NegativeKind.Blood ? "血月诅咒" : "定期负面")} · {have} → {have + 1} / {def.Cap} 层", _small);
+                GUI.Label(new Rect(inner.x, inner.y + Px(56), inner.width, Px(40)), $"选后：{def.Effect(have + 1)}", _body);
+                if (have > 0)
+                    GUI.Label(new Rect(inner.x, inner.y + Px(100), inner.width, Px(22)), $"<color=#9E9E9E>现在：{def.Effect(have)}</color>", _small);
+
+                if (hover && ev.type == EventType.MouseDown && ev.button == 0 && !ChoiceLocked)
+                {
+                    ev.Use();
+                    NegativeEffects.Choose(i);
+                    return;
+                }
+            }
+
+            GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
+                "<color=#9E9E9E>来自传承「先见」：必须选一个，不能跳过。F6 / Y 可先看详情。</color>", _small);
+        }
+
         private void DrawDraft()
         {
             var run = RunManager.Run;
@@ -829,24 +930,18 @@ namespace KingdomRogue.UI
 
             Fill(new Rect(x0 - Px(16), y0 - Px(48), totalW + Px(32), cardH + Px(96)), _fillPanel);
             string title;
-            if (run.OfferIsContract)
-            {
-                title = $"<color=#F06292>恶魔契约：必须做出选择（游戏已暂停）</color>　｜　按 1-{n} 或点击卡片签订";
-            }
-            else if (run.OfferIsHeirloom)
+            if (run.OfferIsHeirloom)
             {
                 title = $"<color=#FFD54F>传家宝：从 {n} 张基础卡中选 1 张</color>　｜　按 1-{n} 或点击卡片　｜　不能重抽";
             }
             else
             {
                 string rerollText;
-                if (RunManager.Stats.NoRerolls)
-                    rerollText = "<color=#9E9E9E>R 重抽 已禁用</color>";
-                else if (RunManager.CanReroll)
+                if (RunManager.CanReroll)
                     rerollText = $"R 重抽 ×{run.RerollCharges} · {RunManager.RerollCost} 金";
                 else
                     rerollText = $"<color=#9E9E9E>R 重抽 ×{run.RerollCharges} · {RunManager.RerollCost} 金（{(run.RerollCharges <= 0 ? "没有次数" : "金币不足")}）</color>";
-                var left = run.PendingDrafts + run.PendingHeirloom + run.PendingContracts;
+                var left = run.PendingDrafts + run.PendingHeirloom;
                 title = $"选择一项强化（游戏已暂停{(left > 0 ? $"，之后还有 {left} 次选择" : "")}）：按 1-{n}　｜　{rerollText}";
             }
             GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)), title, _title);
@@ -861,11 +956,9 @@ namespace KingdomRogue.UI
             }
 
             GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
-                run.OfferIsContract
-                    ? "<color=#9E9E9E>契约必须签订一份：不能拒绝、收起或重抽。全部选完后游戏自动恢复。</color>"
-                    : run.OfferIsHeirloom
-                        ? "<color=#9E9E9E>来自传承「传家宝」的额外选择，选完后才进入第一次正常抽卡。必须选择，游戏已暂停。</color>"
-                        : "<color=#9E9E9E>抽卡必须选择：不能收起或跳过，全部选完后游戏自动恢复。可以点击卡片，Esc 打开暂停菜单，F6 / Y 看详情。背包建筑选完后再放。</color>", _small);
+                run.OfferIsHeirloom
+                    ? "<color=#9E9E9E>来自传承「传家宝」的额外选择，选完后才进入第一次正常抽卡。必须选择，游戏已暂停。</color>"
+                    : "<color=#9E9E9E>抽卡必须选择：不能收起或跳过，全部选完后游戏自动恢复。可以点击卡片，Esc 打开暂停菜单，F6 / Y 看详情。背包建筑选完后再放。</color>", _small);
         }
 
         [HideFromIl2Cpp]
@@ -966,7 +1059,7 @@ namespace KingdomRogue.UI
             if (owned.Count == 0)
                 sb.AppendLine("  <color=#757575>—</color>");
 
-            foreach (var (title, tiers) in new[] { ("融合", new[] { Tier.Fusion }), ("王卡", new[] { Tier.King, Tier.KingAdvanced }), ("契约", new[] { Tier.Contract }), ("诅咒", new[] { Tier.Curse }) })
+            foreach (var (title, tiers) in new[] { ("融合", new[] { Tier.Fusion }), ("王卡", new[] { Tier.King, Tier.KingAdvanced }) })
             {
                 var mine = owned.Where(p => tiers.Contains(p.def.Tier)).ToList();
                 if (mine.Count == 0)

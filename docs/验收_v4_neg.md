@@ -1,0 +1,83 @@
+# 验收：v4-neg（K7 取消契约 / K8 定期负面 / K9 血月诅咒 / K16 负面效果页 / 先见）
+
+分支 `v4-neg`。日志：`BepInEx/LogOutput.log`（mod 行带 `[KingdomRogue]`）。调试热键需 cfg `Debug.DebugHotkeys = true`（或游戏内按 Insert）。
+加速测试：Ctrl+F7 快速时钟；Ctrl+F11 强制血月；Ctrl+F10 刷一波敌人；Shift+F11 写 `[stats]` + `[negative]` 快照。
+
+---
+
+## K7 取消恶魔契约
+
+| # | 步骤 | 预期 |
+|---|---|---|
+| 7.1 | 新开一局，过 3、6、9 个黎明 | 不再出现契约面板；HUD 没有「契约 N」；日志没有 `contract` 字样的抽卡（`[offer] OPEN kind=` 只有 `draft` / `heirloom`） |
+| 7.2 | 新开一局，选王冠 11 级以上，登上新岛 | 不再强制获得诅咒卡；F6「本局强化」页没有「契约」「诅咒」分组 |
+| 7.3 | 王冠面板 / F6「负面效果」页的难度部分 | 不再出现「契约代价 / 契约档 / 诅咒卡」；11 级规则显示「（空）」 |
+| 7.4 | cfg `Debug.OfferCards = fus_bloodhunt,fus_sappers,fus_loneking,fus_usurp,fus_plenty`，按 F9 | 5 张融合卡可选，名称为 猎血 / 工兵营 / 孤王 / 篡位 / 丰年 |
+| 7.5 | 选「篡位」 | 立即获得 1 张随机王卡；日志 `Usurp: gained king_xxx (kings a/b)`；王卡已满时 `gained none` |
+| 7.6 | 有「丰年」后到第 4 / 8 个黎明 | 日志 `Periodic draft +2 at dawn 8`；连续两次抽卡 |
+| 7.7 | 有「工兵营」后 Shift+F11 | `[stats]` 中 `WorkerWorkTimeMult` ≤ 0.5 |
+| 7.8 | 传承商店 | 原「恶魔行家」显示为「先见」，价格 20 不变；已买过的存档仍是已购买 |
+| 7.9 | **旧存档迁移**：用 main 分支的一局（已签 pact_blood / pact_greed、持有 curse_leak，最好有一份未签契约在面板上）切到本分支读档 | 日志一行 `contract migration: pact_blood -> fus_bloodhunt; pact_greed -> 20 coins; curse_leak removed; open contract offer [...] discarded (+20 coins)`；屏幕提示「恶魔契约已取消…」；钱袋 +20；F6 里 猎血 出现在原契约的位置；再读一次档：`contract migration` 不再出现（只迁移一次） |
+| 7.10 | 暂停仍正常：F6 打开 / 关闭 | 日志 `Contract pause: timeScale 1 -> 0`，关闭后恢复；抽卡面板打开时开关 F6，抽卡仍保持暂停 |
+
+## K8 定期负面（N1–N8）
+
+| # | 步骤 | 预期 |
+|---|---|---|
+| 8.1 | 新局过到第 4 个黎明 | 只有定期抽卡，没有负面（第一次在第 8 天） |
+| 8.2 | 第 8 个黎明 | 定期抽卡 + 抽到 1 个负面；屏幕一次提示「定期负面：蜂拥 1/5（小怪数量 +10%）」；日志 `[negative] N1 蜂拥 -> 1/5 (day 8)`（编号/名称随机） |
+| 8.3 | 第 12、16… 个黎明 | 每次再抽 1 个；已满层的不会再抽到；全部满层时日志 `[negative] periodic pool exhausted` |
+| 8.4 | Shift+F8（调试） | 立即抽一个定期负面，日志 `Debug: draw periodic negative now` + `[negative] Nx ...` |
+| 8.5 | N1 蜂拥：入夜刷怪 | 日志 `[difficulty] AddEnemies TrollWeak ... mult a->b ... N1x1.1`（不需要 LogDifficulty） |
+| 8.6 | N2 坚皮（建议用 Shift+F8 叠满 5 层）+ LogDamage | 小怪生成时 `[negative] N2 hard skin: TrollWeak +1 hp` |
+| 8.7 | N3 贪婪成群：入夜 | `[negative] wave <名> (Regular): Stealer+n -> m enemies` |
+| 8.8 | N4 断弦 / N5 怠工：Shift+F11 | `[stats]` 中 `ArcherCooldownMult` = 1+0.05n、`WorkerWorkTimeMult` = 1/(1−0.1n)（与卡牌相乘） |
+| 8.9 | N6 白日骚扰：白天过中午 | `[negative] N6 noon raid: 2n small trolls (n/side) at L@x(portal), R@x(portal)`；屏幕提示「白日骚扰」；同一天不重复。**需确认**白天刷出的小怪会不会立刻撤退 |
+| 8.10 | N7 朽墙：入夜 | `[negative] N7 wall decay: k walls lost h hp (10n% of max each, min 1 left)`；城墙血量下降但不会被打到 0 |
+| 8.11 | N8 歉收：白天看农田收获 | 偶尔出现 `[negative] N8 poor harvest: farm 2 -> 1 (15%)`；产出为 1 时不再扣 |
+
+## K9 血月诅咒（R1–R10）
+
+| # | 步骤 | 预期 |
+|---|---|---|
+| 9.1 | 熬过一个血月（Ctrl+F11 强制血月，撑到天亮） | 黎明额外抽 1 个强负面：屏幕提示「血月诅咒：xx 1/n（…）」；日志 `Red moon survived` 之后 `[negative] Rx 名称 -> 1/n (day d)` |
+| 9.2 | Alt+F8（调试） | 立即抽一个血月诅咒 |
+| 9.3 | R1 血潮加速 + LogDamage | `[difficulty] speed ... (x1.10)`（王冠速度规则会再乘上去） |
+| 9.4 | R2 凶年：入夜 | `AddEnemies ... day a->b ... R2x1.1`（b ≈ a×1.1） |
+| 9.5 | R3 掠夺：让偷金怪捡到金币（N3 可增加偷金怪） | `[negative] R3 plunder: stealer@x took a ground coins + b from the purse (xn)` |
+| 9.6 | R4 苛税：Shift+F11 | `[stats]` `PriceDiscount` 降低 0.1n；`[prices]` 中商店/建筑价格变高 |
+| 9.7 | R5 精英化：夜里刷怪 | `[negative] R5 elite spawn: TrollWeak -> ToughTroll (10%)` |
+| 9.8 | R6 血月频繁：抽到后 Alt+Ctrl+F5 | `[difficulty] bloodMoon days ... now=[...] ... R6=-2@<刷怪日>`：刷怪日之后的血月间隔每个短 2 天，最短 4 天；之前的不变；F6「距下个血月」随之变化 |
+| 9.9 | R7 攻城锤：血月夜 | `[negative] wave ... Crusher+n`（本岛无碾压者 prefab 时不追加） |
+| 9.10 | R8 腐蚀：Shift+F11；夜里城墙挨打 + LogDamage | `[stats]` `WallCorrosion` = 0.1n；城墙受击偶尔翻倍 |
+| 9.11 | R9 王冠猎手：入夜 | `[negative] R9 crown hunter tagged: TrollWeak (1/n tonight)`；该怪走向君主，不攻击城墙（**尽力实现，需目测**） |
+| 9.12 | R10 传送门增生：入夜第一波普通波次后 | `[negative] R10 portal waves queued: n x <波次>`，15 秒后 `[negative] R10 portal wave spawned: ... ok=True` + 提示「传送门增生」（替代「新建传送门」，见需求文档 K8/K9 实现说明） |
+
+## K16 负面效果页
+
+| # | 步骤 | 预期 |
+|---|---|---|
+| 16.1 | 抽到负面后按 F6 → Tab 到「负面效果」 | 分组「定期负面（每 4 天）」「血月诅咒」：编号、名称、`层数/上限`、当前总效果、「获得于第 x 天」；新抽到的标「新」 |
+| 16.2 | 同页底部 | 「下一次定期负面：第 N 天黎明」；「距下个血月还有 k 天」（今晚是血月时显示「今晚就是血月」） |
+| 16.3 | 关闭 F6 再打开 | 「新」标记消失；HUD「负面 N（新）」变成「负面 N」 |
+| 16.4 | 新抽到负面时 | 屏幕只提示一次（`[toast] 定期负面：…` / `[toast] 血月诅咒：…` 各一行） |
+| 16.5 | 难度部分 | 仍列出王冠等级效果 |
+
+## 先见（传承商店）
+
+| # | 步骤 | 预期 |
+|---|---|---|
+| F.1 | 传承商店买「先见」（或 Ctrl+F5 加点后买），Shift+F8 | 弹出二选一面板，游戏暂停（`Contract pause: timeScale 1 -> 0`）；日志 `[negative] 先见 choice (periodic, debug hotkey): N3 贪婪成群 / N7 朽墙` 与 `[negative] 先见 panel OPEN options=N3,N7` |
+| F.2 | 按 1 或 2 / 点击卡片 / 手柄 ←→ + A | `[negative] 先见 picked N3 (declined N7)` + `[negative] N3 贪婪成群 -> 1/3 (day d)`；暂停解除 |
+| F.3 | 面板刚出现 0.6 秒内按 A / 点击 | 无效（防误触） |
+| F.4 | 先见面板打开时存档退出再读档 | 面板仍在（选项相同）；`[negative] restored ... choice=[N3,N7]` |
+| F.5 | 同一黎明同时有定期负面和血月诅咒 | 第二个排队：`draw queued behind the open 先见 choice`，选完第一个后立刻弹第二个 |
+| F.6 | 只剩 1 个未满层的负面 | 不弹面板，直接获得 |
+| F.7 | 同一黎明还有定期抽卡 | 先选负面（抽卡面板等先见选完后才出现） |
+
+## 存档
+
+| # | 步骤 | 预期 |
+|---|---|---|
+| S.1 | 有若干负面后存档退出、重进 | `[negative] restored negatives=[N1x2,R4x1] choice=[] queue=[] nextPeriodic=… bloodIn=…`；F6 层数与获得天数不变；`[stats]` 数值不变 |
+| S.2 | 打开 `BepInEx/config/KingdomRogue/run_<存档>.json` | 有 `Negatives`（Id + Day）、`NegativeChoice`、`NegativeQueue`、`NegativeNew`、`NoonRaidDawn`、`BloodRushAnchor`、`BloodRushLand` |

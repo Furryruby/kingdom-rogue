@@ -37,9 +37,6 @@ namespace KingdomRogue.Run
         public int SpeedTier;
         /// <summary>巢穴档（9 级强力怪，15 级提高比例 + 最强一档）。</summary>
         public int CaveTier;
-        public bool Curses;
-        /// <summary>0: 原版契约；1: 代价 ×1.25；2: 代价 ×1.5 + 诅咒契约；3: 代价 ×1.5、好处 ×0.8、间隔 2 个黎明。</summary>
-        public int ContractTier;
 
         // 旧规则（移出主表，cfg Legacy* 打开时才生效；这里只记录等级是否够）
         public int LegacyDamageSteps;
@@ -68,17 +65,17 @@ namespace KingdomRogue.Run
             R(2, RuleKind.Minor, "物价 Ⅰ", "所有商店与建筑价格 +10%"),
             R(3, RuleKind.Major, "强健 Ⅰ", "所有怪物血量 +1（传送门、Boss、碾压者除外）"),
             R(4, RuleKind.Minor, "血月临近 Ⅰ", "血月间隔 −2 天（最短 4 天）"),
-            R(5, RuleKind.Minor, "拮据 Ⅰ", "农田/猎物/铸币所/商人/利息的金币收益 −15%；契约代价 ×1.25"),
+            R(5, RuleKind.Minor, "拮据 Ⅰ", "农田/猎物/铸币所/商人/利息的金币收益 −15%"),
             R(6, RuleKind.Major, "疾行 Ⅰ", "所有怪物移动速度 +10%"),
             R(7, RuleKind.Minor, "兽潮 Ⅱ", "怪物数量 +20%（累计）；开局惩罚 1 项"),
             R(8, RuleKind.Minor, "物价 Ⅱ", "价格 +20%（累计）"),
             R(9, RuleKind.Major, "巢穴 Ⅰ", "炸山洞时，山洞里的小怪有 25% 换成强力怪"),
-            R(10, RuleKind.Minor, "血月临近 Ⅱ", "血月间隔 −4 天（累计）；契约代价 ×1.5，可能出现诅咒契约"),
-            R(11, RuleKind.Minor, "诅咒", "每登上新岛强制获得 1 张诅咒卡（可用「赎罪之约」移除）"),
+            R(10, RuleKind.Minor, "血月临近 Ⅱ", "血月间隔 −4 天（累计）"),
+            R(11, RuleKind.Minor, "（空）", "原「诅咒卡」已取消（v4 K7，由血月诅咒取代），本级暂无新增"),
             R(12, RuleKind.Major, "强健 Ⅱ", "所有怪物血量 +2（累计）"),
             R(13, RuleKind.Minor, "兽潮 Ⅲ / 拮据 Ⅱ", "怪物数量 +35%（累计）；金币收益 −30%（累计）"),
             R(14, RuleKind.Minor, "物价 Ⅲ", "价格 +30%（累计）；开局惩罚 2 项"),
-            R(15, RuleKind.Ultimate, "疾行 Ⅱ + 巢穴 Ⅱ", "怪物移速 +20%（累计）；炸山洞强力怪 40%、最强一档 10%；契约好处 ×0.8、间隔 2 个黎明"),
+            R(15, RuleKind.Ultimate, "疾行 Ⅱ + 巢穴 Ⅱ", "怪物移速 +20%（累计）；炸山洞强力怪 40%、最强一档 10%"),
         };
 
         /// <summary>Levels of the 3-level big steps (大提升), marked in the panel.</summary>
@@ -110,8 +107,6 @@ namespace KingdomRogue.Run
             e.EconomyTier = Steps(l, 5, 13);
             e.SpeedTier = Steps(l, 6, 15);
             e.CaveTier = Steps(l, 9, 15);
-            e.Curses = l >= 11;
-            e.ContractTier = Steps(l, 5, 10, 15);
 
             e.LegacyDamageSteps = Steps(l, 6, 15);
             e.LegacyRareCut = l >= 8;
@@ -134,7 +129,7 @@ namespace KingdomRogue.Run
             BCraft = "bless_craft", BBeacon = "bless_beacon", BTerrain = "bless_terrain";
 
         public const string PPurse = "pen_purse", PHesitate = "pen_hesitate", PFate = "pen_fate",
-            PBarren = "pen_barren", PSleepless = "pen_sleepless", PDebt = "pen_debt";
+            PBarren = "pen_barren", PSleepless = "pen_sleepless";
 
         public static readonly IReadOnlyList<StartOption> Blessings = new List<StartOption>
         {
@@ -153,7 +148,6 @@ namespace KingdomRogue.Run
             new() { Id = PFate, Name = "昂贵命运", Desc = "本局重抽费用 +1" },
             new() { Id = PBarren, Name = "荒芜", Desc = "开局流民营地少 2 名流民" },
             new() { Id = PSleepless, Name = "不眠之夜", Desc = "第一晚敌人数量 +50%" },
-            new() { Id = PDebt, Name = "恶魔催债", Desc = "第一个契约提前到第 1 个黎明（必须签）" },
         };
 
         public static StartOption Blessing(string id) => Blessings.FirstOrDefault(b => b.Id == id);

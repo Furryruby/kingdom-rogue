@@ -14,14 +14,14 @@ namespace KingdomRogue.Data
                                                  - Run.DifficultyManager.KingCapCut);
 
         private static IEnumerable<UpgradeDef> Owned(IReadOnlyDictionary<string, int> picks) =>
-            picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null && !d.IsContract && !d.IsCurse);
+            picks.Where(kv => kv.Value > 0).Select(kv => UpgradeCatalog.Get(kv.Key)).Where(d => d != null);
 
         public static int SchoolCards(IReadOnlyDictionary<string, int> picks, School s) =>
             Owned(picks).Count(d => d.HasSchool(s));
 
         public static int KingCards(IReadOnlyDictionary<string, int> picks) => Owned(picks).Count(d => d.IsKing);
 
-        /// <summary>A card whose required card is no longer owned (e.g. taken by 背叛之约) stays in the run but has no effect.</summary>
+        /// <summary>A card whose required card is no longer owned (e.g. taken by the old 背叛之约) stays in the run but has no effect.</summary>
         public static bool IsDormant(UpgradeDef def, IReadOnlyDictionary<string, int> picks) =>
             def != null && def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r <= 0);
 
@@ -46,9 +46,6 @@ namespace KingdomRogue.Data
 
             switch (def.Tier)
             {
-                case Tier.Contract:
-                case Tier.Curse:
-                    return false;
                 case Tier.Advanced:
                     return Owned(picks).Any(d => d.School == def.School && d.Tier == Tier.Basic);
                 case Tier.Fusion:

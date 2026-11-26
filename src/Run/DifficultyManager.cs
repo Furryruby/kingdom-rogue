@@ -165,19 +165,6 @@ namespace KingdomRogue.Run
             return r < top + strong ? 1 : 0;
         }
 
-        // ───────────── contracts (§5b) ─────────────
-
-        public static float ContractCostMult =>
-            (Active ? Fx.ContractTier switch { 1 => 1.25f, >= 2 => 1.5f, _ => 1f } : 1f) * (Plugin.ContractCostMult?.Value ?? 1f); // null-safe: tools/CardExport reads card text outside the game
-
-        public static float ContractGainMult =>
-            (Active && Fx.ContractTier >= 3 ? 0.8f : 1f) * (Plugin.ContractGainMult?.Value ?? 1f);
-
-        /// <summary>Dawns between two contracts: 3, or 2 from crown 15.</summary>
-        public static int ContractInterval => Active && Fx.ContractTier >= 3 ? 2 : 3;
-
-        public static bool CurseContracts => Active && Fx.ContractTier >= 2;
-
         // ───────────── start blessing / penalties ─────────────
 
         public static IEnumerable<string> ActivePenalties =>
@@ -190,16 +177,6 @@ namespace KingdomRogue.Run
         /// <summary>熟悉地形: friendly damage +20% until the first blood moon starts.</summary>
         public static float TerrainBonus =>
             HasBlessing(DifficultyRules.BTerrain) && Run.RedMoonsSurvived == 0 && !Run.RedMoonTonight ? 1.2f : 1f;
-
-        /// <summary>First dawn that brings a contract: 1 with 恶魔催债, otherwise one interval in.</summary>
-        public static int ContractAnchor => HasPenalty(DifficultyRules.PDebt) ? 1 : ContractInterval;
-
-        /// <summary>Does the contract schedule fire at this dawn count?</summary>
-        public static bool ContractDue(int dawnCount)
-        {
-            var anchor = ContractAnchor;
-            return dawnCount >= anchor && (dawnCount - anchor) % ContractInterval == 0;
-        }
 
         public static int RerollSurcharge => HasPenalty(DifficultyRules.PFate) ? 1 : 0;
 
@@ -579,9 +556,6 @@ namespace KingdomRogue.Run
                 case DifficultyRules.PSleepless:
                     lines.Add("惩罚·不眠之夜 第一晚数量 +50%");
                     break;
-                case DifficultyRules.PDebt:
-                    lines.Add("惩罚·恶魔催债 第 1 个黎明签契约");
-                    break;
             }
         }
 
@@ -632,33 +606,6 @@ namespace KingdomRogue.Run
                 }
             }
             return removed;
-        }
-
-        // ───────────── curses (§5) ─────────────
-
-        public static void OnNewIsland()
-        {
-            if (Active && Fx.Curses)
-                GrantCurse("new island");
-        }
-
-        public static void GrantCurse(string why)
-        {
-            var run = Run;
-            if (run == null)
-                return;
-            var pool = UpgradeCatalog.CurseIds.Where(id => run.Stacks(id) == 0).ToList();
-            if (pool.Count == 0)
-            {
-                RunManager.Push("诅咒已经缠满了你的王国", RunManager.SchoolColor(School.Blood), 6f);
-                return;
-            }
-            var def = UpgradeCatalog.Get(pool[Rng.Next(pool.Count)]);
-            run.Picks[def.Id] = 1;
-            RunManager.RebuildStats();
-            RunManager.Push($"诅咒降临：{def.Name}（{def.Desc(1).Replace("\n", " ")}）", new Color(0.75f, 0.3f, 0.9f), 9f);
-            RogueLog.Info($"[difficulty] curse {def.Id} granted ({why})");
-            RunManager.MarkDirty();
         }
 
         // ───────────── unlock progress (§4) ─────────────
@@ -728,9 +675,8 @@ namespace KingdomRogue.Run
         /// <summary>Cumulative numbers of one crown level, from the tier table and cfg (panel, F6, dumps).</summary>
         internal readonly struct LevelNumbers
         {
-            public readonly int Level, Penalties, Health, BloodMoonDays, ContractTier;
+            public readonly int Level, Penalties, Health, BloodMoonDays;
             public readonly float Growth, Count, Price, Speed, Economy, CaveStrong, CaveTop;
-            public readonly bool Curses;
 
             public LevelNumbers(int level)
             {
@@ -739,7 +685,6 @@ namespace KingdomRogue.Run
                 Penalties = fx.Penalties;
                 Health = Mathf.RoundToInt(DifficultyConfig.Tier(DifficultyConfig.HealthBonus, fx.HealthTier));
                 BloodMoonDays = fx.BloodMoonSteps * Math.Max(0, DifficultyConfig.BloodMoonDaysPerStep.Value);
-                ContractTier = fx.ContractTier;
                 Growth = 1f + DifficultyConfig.GrowthPerLevel.Value * fx.Level * Plugin.RampStepMult.Value;
                 Count = DifficultyConfig.Tier(DifficultyConfig.CountPct, fx.CountTier);
                 Price = DifficultyConfig.Tier(DifficultyConfig.PricePct, fx.PriceTier);
@@ -747,12 +692,11 @@ namespace KingdomRogue.Run
                 Economy = DifficultyConfig.Tier(DifficultyConfig.EconomyCut, fx.EconomyTier);
                 CaveStrong = DifficultyConfig.Tier(DifficultyConfig.CaveStrongChance, fx.CaveTier);
                 CaveTop = fx.CaveTier >= 2 ? DifficultyConfig.CaveTopChance.Value : 0f;
-                Curses = fx.Curses;
             }
 
             public string Log() =>
                 $"L{Level}: growth x{Growth:0.00} count +{Count:P0} price +{Price:P0} hp +{Health} speed +{Speed:P0} bloodMoon -{BloodMoonDays}d economy -{Economy:P0} " +
-                $"cave strong {CaveStrong:P0} top {CaveTop:P0} penalties {Penalties} curses={Curses} contractTier {ContractTier}";
+                $"cave strong {CaveStrong:P0} top {CaveTop:P0} penalties {Penalties}";
         }
 
         public static void Dump(string why)
@@ -771,7 +715,7 @@ namespace KingdomRogue.Run
                       $"night={RunManager.IsNight} red={RunManager.IsRedMoon}");
             sb.Append($"\n[difficulty]   now: growth x{RampMult:0.00} (maxDay {GrowthMaxDay}) count +{CountPct:P0} -> x{(VeryHard != null ? CountValue(0, TotalCountSteps) : 0f):0.00} price +{PriceSurcharge:P0} " +
                       $"hp +{HealthBonus} speed x{SpeedMult:0.00} bloodMoonDelta -{BloodMoonDelta}d (min {BloodMoonMinInterval}) economy -{EconomyCut:P0} " +
-                      $"cave strong {CaveStrongChance:P0} top {CaveTopChance:P0} curses={Fx.Curses}");
+                      $"cave strong {CaveStrongChance:P0} top {CaveTopChance:P0}");
             try
             {
                 var em = GameAccess.Mgr?.enemies;
@@ -784,7 +728,6 @@ namespace KingdomRogue.Run
             catch (Exception ex) { sb.Append("\n[difficulty]   (read failed: " + ex.Message + ")"); }
             sb.Append($"\n[difficulty]   legacy (cfg Legacy*): dmg x{EnemyDamageMult:0.00} (steps {LegacyDamageSteps}) hpDivisor x{EnemyHealthMult:0.00} eliteTonight={EliteTonight} rareCut={RareWeightCut} " +
                       $"kingCapCut={KingCapCut} boss+30%={BossPlus} extraWave={ExtraWaveActive} doubleKingNight={DoubleKingNightHere} redMoonCountSteps={BloodMoonCountSteps}");
-            sb.Append($"\n[difficulty]   contracts: cost x{ContractCostMult:0.##} gain x{ContractGainMult:0.##} every {ContractInterval} dawns (first at dawn {ContractAnchor}) cursePacts={CurseContracts}");
             sb.Append($"\n[difficulty]   blessing={Run.BlessingId} penalties=[{string.Join(",", ActivePenalties)}] pool=[{string.Join(",", Run.PenaltyPool)}] terrainBonus x{TerrainBonus:0.#} locked={Run.CrownLocked}");
             sb.Append("\n[difficulty]   table: " + string.Join(" | ", new[] { 0, 3, 6, 9, 12, 15 }.Select(l => new LevelNumbers(l).Log())));
             RogueLog.Info(sb.ToString());
@@ -817,8 +760,6 @@ namespace KingdomRogue.Run
             if (n.Economy > 0f) parts.Add($"收益 −{n.Economy:P0}");
             if (n.CaveStrong > 0f || n.CaveTop > 0f) parts.Add($"巢穴 强力怪 {n.CaveStrong:P0}" + (n.CaveTop > 0f ? $"/最强 {n.CaveTop:P0}" : ""));
             if (n.Penalties > 0) parts.Add($"惩罚 {n.Penalties} 项");
-            if (n.Curses) parts.Add("诅咒卡");
-            if (n.ContractTier > 0) parts.Add($"契约 {n.ContractTier} 档");
             return string.Join("　", parts);
         }
 
@@ -855,7 +796,6 @@ namespace KingdomRogue.Run
                 if (p != null)
                     lines.Add($"  <color=#FF6B6B>开局惩罚：{p.Name}（{p.Desc}）</color>");
             }
-            lines.Add($"  <color=#9E9E9E>契约：代价 ×{ContractCostMult:0.##}　好处 ×{ContractGainMult:0.##}　每 {ContractInterval} 个黎明一份（第一份在第 {ContractAnchor} 个黎明）</color>");
             if (EliteTonight)
                 lines.Add("  <color=#FF9E40>今晚是精英之夜：数量 +1 档、血量 +2 档</color>");
             return lines;

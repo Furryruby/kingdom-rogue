@@ -393,7 +393,6 @@ namespace KingdomRogue.Systems
             var run = RunManager.Run;
             var m = new HitMods { Mult = 1f };
             m.Add(s.GlobalOutgoingMult);
-            m.Add(s.ContractOutgoingMult);
             if (s.BloodPact && run != null)
                 m.Bonus += 0.08f * run.RedMoonsSurvived;
             if (RunManager.IsNight)
@@ -488,20 +487,15 @@ namespace KingdomRogue.Systems
         private static HitMods IncomingMods(GameObject victim, Wall wall)
         {
             var s = RunManager.Stats;
-            var run = RunManager.Run;
             var m = new HitMods { Mult = 1f };
-            m.Add(s.ContractIncomingMult);
             m.Add(DifficultyManager.EnemyDamageMult);
             if (RunManager.IsNight)
-            {
                 m.Add(s.NightIncomingMult);
-                if (run != null && run.GreedNightsLeft > 0)
-                    m.Bonus += 0.3f;
-            }
 
             if (wall != null)
             {
                 m.Add(s.WallDamageTakenMult);
+                m.Bonus += s.WallCorrosion;
                 m.Reduce += Mathf.Min(0.3f, s.WallDamagePerFarmland * StatApplier.FarmlandCount);
                 if (RunManager.IsNight)
                     m.Add(s.WallDamageTakenNightMult);

@@ -39,7 +39,7 @@ namespace KingdomRogue.Run
     internal static class LegacyShop
     {
         public const string Gold = "leg_gold", Draft = "leg_draft", Reroll = "leg_reroll", Heirloom = "leg_heirloom", KingCap = "leg_kingcap",
-            Pity = "leg_pity", Contract = "leg_contract", SchoolPref = "leg_school", Roster = "leg_roster", Pack = "leg_pack";
+            Pity = "leg_pity", Foresight = "leg_contract", SchoolPref = "leg_school", Roster = "leg_roster", Pack = "leg_pack";
 
         /// <summary>Consecutive picked drafts without an Epic card before 史诗保底 forces one.</summary>
         public const int PityThreshold = 5;
@@ -59,8 +59,8 @@ namespace KingdomRogue.Run
                 Desc = _ => "每局王卡上限 +1" },
             new() { Id = Pity, Name = "史诗保底", Prices = new[] { 25 },
                 Desc = _ => $"连续 {PityThreshold} 次抽卡没有史诗时，下一次必出 1 张史诗" },
-            new() { Id = Contract, Name = "恶魔行家", Prices = new[] { 20 },
-                Desc = _ => "每份契约多 1 个选项" },
+            new() { Id = Foresight, Name = "先见", Prices = new[] { 20 },
+                Desc = _ => "每次抽取负面效果（定期负面 / 血月诅咒）时，从 2 个里选 1 个" },
             new() { Id = SchoolPref, Name = "流派偏好", Prices = new[] { 20 },
                 Desc = _ => $"选 1 个流派，该流派卡权重 ×{SchoolWeight:0.#}（每个王朝开始时可换）" },
             new() { Id = Roster, Name = "老兵名册", Prices = new[] { 20, 40 },
@@ -160,7 +160,8 @@ namespace KingdomRogue.Run
         // ───────────── passive effects (read live from meta; purchases can only change in the panel) ─────────────
 
         public static int KingCapBonus => Level(KingCap);
-        public static int ContractExtraChoices => Level(Contract);
+        /// <summary>先见 (the old 恶魔行家 purchase id, so owners keep it).</summary>
+        public static bool ForesightOwned => Level(Foresight) > 0;
         public static bool PityOwned => Level(Pity) > 0;
 
         public static School? ChosenSchool

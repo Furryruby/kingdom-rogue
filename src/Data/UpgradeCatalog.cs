@@ -8,7 +8,7 @@ namespace KingdomRogue.Data
 {
     internal enum School { Treasury, Harvest, Hunt, Archery, Bulwark, Knight, Siege, Crown, Blood, Voyage }
 
-    internal enum Tier { Basic, Advanced, Fusion, King, KingAdvanced, Contract, Curse }
+    internal enum Tier { Basic, Advanced, Fusion, King, KingAdvanced }
 
     internal enum Rarity { Common, Rare, Epic }
 
@@ -40,9 +40,6 @@ namespace KingdomRogue.Data
 
         public bool IsRepeatable => MaxStacks >= 99;
         public bool IsKing => Tier == Tier.King || Tier == Tier.KingAdvanced;
-        public bool IsContract => Tier == Tier.Contract;
-        /// <summary>诅咒卡 (王冠 10 级起): forced on landing, never drafted, not counted as a school card.</summary>
-        public bool IsCurse => Tier == Tier.Curse;
         public bool HasSchool(School s) => School == s || School2 == s;
     }
 
@@ -75,8 +72,6 @@ namespace KingdomRogue.Data
             AddVoyage();
             AddFusions();
             AddKings();
-            AddContracts();
-            AddCurses();
             AddMapRules();
         }
 
@@ -621,6 +616,23 @@ namespace KingdomRogue.Data
                 "立即获得 1 面战旗放入背包（{B} 切换，{G} 放下）；战旗光环半径 ×2，对圣骑士效果翻倍",
                 s => { s.BannerRadiusMult *= 2f; s.BannerDoubleOnPaladin = true; },
                 () => StructureManager.AddToBackpack(StructureKind.Banner));
+
+            // K7: the boons of the removed demon contracts, without their costs.
+            AddFusion("fus_bloodhunt", School.Hunt, School.Blood, "猎血",
+                "全体友军 30% 概率造成双倍伤害",
+                s => s.GlobalOutgoingMult += 0.3f);
+            AddFusion("fus_sappers", School.Bulwark, School.Siege, "工兵营",
+                "工人建造速度 ×2",
+                s => s.WorkerWorkTimeMult *= 0.5f);
+            AddFusion("fus_loneking", School.Crown, School.Voyage, "孤王",
+                "每晚君主附近的友军第一次受击时，附近 8 格友军 5 秒无敌",
+                s => s.LoneKing = true);
+            AddFusion("fus_usurp", School.Blood, School.Voyage, "篡位",
+                "立即获得 1 张随机王卡（无视前置，但受王卡上限限制）",
+                _ => { }, () => Run.RunManager.UsurpKing());
+            AddFusion("fus_plenty", School.Harvest, School.Hunt, "丰年",
+                "每 4 天一次的定期抽卡变成 2 次",
+                s => s.DraftsPerDawn = 2);
         }
 
         // ───────────── 王卡 ─────────────
@@ -686,102 +698,18 @@ namespace KingdomRogue.Data
                 s => { s.NightOutgoingMult += 0.5f; s.DayOutgoingMult -= 0.2f; }, "king_bloodlord");
         }
 
-        // ───────────── 恶魔契约 ─────────────
-        public static readonly string[] ContractIds =
+        // ───────────── K7: 已取消的恶魔契约 / 诅咒卡（旧存档迁移用） ─────────────
+
+        /// <summary>Signed contracts of old saves -> the fusion card that kept their boon; null = not kept (paid out as <see cref="DroppedContractCoins"/> coins).</summary>
+        public static readonly IReadOnlyDictionary<string, string> ContractMigration = new Dictionary<string, string>
         {
-            "pact_greed", "pact_blood", "pact_labor", "pact_lone", "pact_silence", "pact_betray", "pact_tide",
+            ["pact_blood"] = "fus_bloodhunt", ["pact_labor"] = "fus_sappers", ["pact_lone"] = "fus_loneking",
+            ["pact_betray"] = "fus_usurp", ["pact_tide"] = "fus_plenty", ["pact_greed"] = null, ["pact_silence"] = null,
         };
 
-        private static void AddContracts()
-        {
-            // 契约强度（难度管理器 §5b）：代价按 Cost、好处按 Gain 缩放（王冠等级 × cfg），0–4 级两者都是 1 = 原版数值。
-            // 数值在卡面（Desc）、RebuildStats（Apply）和签订时（OnAcquire）每次现算，所以三处始终一致。
-            AddContract("pact_greed", "贪婪之约",
-                () => $"立即获得 {GoldGain(40)} 枚金币",
-                () => $"接下来 {GreedNights} 个夜晚我方 30% 概率受到双倍伤害",
-                _ => { },
-                () =>
-                {
-                    Core.GameAccess.GiveCoins(Core.GameAccess.MainPlayer(), GoldGain(40));
-                    if (Run.RunManager.Run != null)
-                        Run.RunManager.Run.GreedNightsLeft = GreedNights;
-                });
-            AddContract("pact_blood", "鲜血之约",
-                () => $"本局全体友军 {30f * Gain:0.#}% 概率造成双倍伤害",
-                () => $"本局我方 {30f * Cost:0.#}% 概率受到双倍伤害",
-                s => { s.ContractOutgoingMult += 0.3f * Gain; s.ContractIncomingMult += 0.3f * Cost; });
-            AddContract("pact_labor", "劳役之约",
-                () => $"工人建造速度 ×{1f + Gain:0.##}",
-                () => $"每天黎明支付 {LaborTax} 枚金币劳役税",
-                s => { s.WorkerWorkTimeMult *= 1f / (1f + Gain); s.DawnCoinTax += LaborTax; });
-            AddContract("pact_lone", "孤王之约",
-                () => "每晚君主附近的友军第一次受击时，附近 8 格友军 5 秒无敌",
-                () => $"所有价格 +{20f * Cost:0.#}%",
-                s => { s.LoneKing = true; s.PriceDiscount -= 0.2f * Cost; });
-            AddContract("pact_silence", "噤声之约",
-                () => $"每次抽卡选项 +{SilenceChoices}",
-                () => "再也不能重抽",
-                s => { s.ExtraDraftChoices += SilenceChoices; s.NoRerolls = true; });
-            AddContract("pact_betray", "背叛之约",
-                () => "立即获得 1 张随机王卡（无视前置，但受王卡上限限制）",
-                () => $"随机失去 {BetrayCost} 张已有的普通卡",
-                _ => { }, () => Run.RunManager.BetrayalPact(BetrayCost));
-            AddContract("pact_tide", "狂潮之约",
-                () => "每 4 天一次的定期抽卡变成 2 次",
-                () => $"敌人 {40f * Cost:0.#}% 概率对我方造成双倍伤害",
-                s => { s.DraftsPerDawn = 2; s.ContractIncomingMult += 0.4f * Cost; });
-            // 赎罪之约（王冠 10 级起可能代替一个选项）：不在 ContractIds 里，签订后自己消失，可以反复签。
-            AddContract(AtonementId, "赎罪之约",
-                () => "移除 1 张诅咒卡",
-                () => $"失去 {AtonementCost} 张王卡以外的卡",
-                _ => { }, () => Run.RunManager.AtonementPact(AtonementCost));
-        }
+        public const int DroppedContractCoins = 20;
 
-        public const string AtonementId = "pact_atone";
-
-        private static float Cost => Run.DifficultyManager.ContractCostMult;
-        private static float Gain => Run.DifficultyManager.ContractGainMult;
-        private static int GoldGain(int n) => Math.Max(1, (int)Math.Round(n * Gain, MidpointRounding.AwayFromZero));
-        private static int GreedNights => Math.Max(1, (int)Math.Ceiling(3f * Cost - 0.001f));
-        private static int LaborTax => Math.Max(1, (int)Math.Round(3f * Cost, MidpointRounding.AwayFromZero));
-        private static int SilenceChoices => Math.Max(1, (int)Math.Round(2f * Gain, MidpointRounding.AwayFromZero));
-        private static int BetrayCost => Math.Max(2, (int)Math.Round(2f * Cost, MidpointRounding.AwayFromZero));
-        private static int AtonementCost => Math.Max(1, (int)Math.Round(1f * Cost, MidpointRounding.AwayFromZero));
-
-        private static void AddContract(string id, string name, Func<string> boon, Func<string> cost, Action<RogueStats> apply, Action onAcquire = null)
-        {
-            Add(new UpgradeDef
-            {
-                Id = id, School = School.Blood, Tier = Tier.Contract, Rarity = Rarity.Epic, MaxStacks = 1, Tag = "☠契约",
-                Name = name,
-                Desc = _ => $"<color=#9CCC65>好处：{boon()}</color>\n<color=#EF5350>代价：{cost()}</color>",
-                Apply = (s, _) => apply(s),
-                OnAcquire = onAcquire == null ? null : _ => onAcquire(),
-            });
-        }
-
-        // ───────────── 诅咒卡（难度管理器 §5，王冠 10 级起） ─────────────
-        public static readonly string[] CurseIds = { "curse_leak", "curse_cowardice", "curse_rot", "curse_famine", "curse_fog" };
-
-        private static void AddCurses()
-        {
-            AddCurse("curse_leak", "漏底钱袋", "每个黎明失去钱袋里 10% 的金币", s => s.DawnPurseLossPct += 0.10f);
-            AddCurse("curse_cowardice", "怯战", "弓手射击间隔 +20%", s => s.ArcherCooldownMult *= 1.2f);
-            AddCurse("curse_rot", "朽木", "城墙 25% 概率受到双倍伤害", s => s.WallDamageTakenMult += 0.25f);
-            AddCurse("curse_famine", "饥荒", "农田每次收获 -1 金（最低 1）", s => s.FarmYieldBonus -= 1);
-            AddCurse("curse_fog", "迷雾", "抽卡选项 -1（最少 2）", s => s.ExtraDraftChoices -= 1);
-        }
-
-        private static void AddCurse(string id, string name, string text, Action<RogueStats> apply)
-        {
-            Add(new UpgradeDef
-            {
-                Id = id, School = School.Blood, Tier = Tier.Curse, Rarity = Rarity.Epic, MaxStacks = 1, Tag = "☠诅咒",
-                Name = name,
-                Desc = _ => $"<color=#C77DFF>诅咒：{text}</color>",
-                Apply = (s, _) => apply(s),
-            });
-        }
+        public static readonly string[] RemovedCurseIds = { "pact_atone", "curse_leak", "curse_cowardice", "curse_rot", "curse_famine", "curse_fog" };
 
         public static int MarksmanEvery(int stacks) => stacks switch { <= 0 => 0, 1 => 4, _ => 3 };
 
@@ -879,8 +807,6 @@ namespace KingdomRogue.Data
             Tier.Fusion => "融合",
             Tier.King => "王卡",
             Tier.KingAdvanced => "进阶王卡",
-            Tier.Contract => "契约",
-            Tier.Curse => "诅咒",
             _ => "?",
         };
 

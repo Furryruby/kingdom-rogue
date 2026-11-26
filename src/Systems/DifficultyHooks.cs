@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -30,6 +30,18 @@ namespace KingdomRogue.Systems
                 harmony.Patch(m, prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(AddEnemies_Prefix)),
                     postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(AddEnemies_Postfix)));
             });
+            Try("EnemyManager.GetEnemies", () =>
+            {
+                var m = AccessTools.Method(typeof(EnemyManager), nameof(EnemyManager.GetEnemies), new[] { typeof(Wave), typeof(int), typeof(int), typeof(int), typeof(bool) });
+                harmony.Patch(m, postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(GetEnemies_Postfix)));
+            });
+            Try("Troll.PickupLoot", () =>
+                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.PickupLoot)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(PickupLoot_Postfix))));
+            Try("Troll.Update", () =>
+                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.Update)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollUpdate_Postfix))));
+            var hunterWall = new HarmonyMethod(typeof(DifficultyHooks), nameof(HunterWall_Prefix));
+            Try("Troll.TryDamage", () => harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.TryDamage)), prefix: hunterWall));
+            Try("Troll.ApplyCollisionDamage", () => harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ApplyCollisionDamage)), prefix: hunterWall));
             Try("EnemyManager.SpawnWave", () =>
             {
                 var m = AccessTools.Method(typeof(EnemyManager), nameof(EnemyManager.SpawnWave));
@@ -81,7 +93,7 @@ namespace KingdomRogue.Systems
         public static void ResetCaveScope()
         {
             _caveDepth = 0;
-            try { _speedMult = DifficultyManager.SpeedMult; }
+            try { _speedMult = DifficultyManager.SpeedMult * NegativeEffects.EnemySpeedMult; }
             catch { _speedMult = 1f; }
         }
 
@@ -113,19 +125,33 @@ namespace KingdomRogue.Systems
             __state = -1;
             try
             {
-                if (!DifficultyManager.Active)
+                var crown = DifficultyManager.Active;
+                var swarm = DifficultyManager.CountCategory(__0) == 0 ? NegativeEffects.CountMult : 1f;
+                var growth = NegativeEffects.GrowthMult;
+                if (!crown && swarm <= 1.0001f && growth <= 1.0001f)
                     return;
                 __state = __4 != null ? __4.Count : 0;
                 _origDay = __2;
                 _origMult = __3;
 
-                // 成长速度: stretch the curve's x axis (vanilla difficulties never change it).
-                var ramp = DifficultyManager.RampMult;
+                // 成长速度 (crown) and R2 凶年: stretch the curve's x axis (vanilla difficulties never change it).
+                var ramp = DifficultyManager.RampMult * growth;
                 if (ramp > 1.0001f && __2 > 0)
                     __2 = Math.Max(__2, Math.Min(DifficultyManager.GrowthMaxDay, Mathf.RoundToInt(__2 * ramp)));
 
+                var tags = growth > 1.0001f ? $" R2x{growth:0.0#}" : "";
+                if (swarm > 1.0001f)
+                    tags += $" N1x{swarm:0.0#}";
+                if (!crown)
+                {
+                    __3 *= swarm;
+                    _newDay = __2;
+                    _newMult = __3;
+                    _tag = tags + (RunManager.IsNight ? " night" : " day");
+                    return;
+                }
+
                 var extraSteps = 0;
-                var tags = "";
                 if (DifficultyManager.EliteTonight)
                 {
                     extraSteps += 1;
@@ -137,7 +163,7 @@ namespace KingdomRogue.Systems
                     extraSteps += DifficultyManager.BloodMoonCountSteps;
                     tags += " redmoon";
                 }
-                var m = Plugin.EnemyCountMult.Value * DifficultyManager.CountRatio(__0, extraSteps);
+                var m = Plugin.EnemyCountMult.Value * DifficultyManager.CountRatio(__0, extraSteps) * swarm;
                 if (DifficultyManager.SleeplessTonight)
                 {
                     m *= 1.5f;
@@ -161,7 +187,7 @@ namespace KingdomRogue.Systems
 
         private static void AddEnemies_Postfix(EnemyType __0, Il2CppSystem.Collections.Generic.List<EnemyBlueprint> __4, int __state)
         {
-            if (__state < 0 || !Plugin.LogDifficulty.Value)
+            if (__state < 0 || (!Plugin.LogDifficulty.Value && !_tag.Contains(" N1") && !_tag.Contains(" R2")))
                 return;
             try
             {
@@ -181,7 +207,127 @@ namespace KingdomRogue.Systems
             catch { return false; }
         }
 
-        // ───────────── crown 19: extra small wave after every regular wave ─────────────
+        // ───────────── K8 N3 / K9 R7: extra stealers and crushers appended to a wave ─────────────
+
+        private static bool IsAttackWave(WaveType t) => t is WaveType.Regular or WaveType.BossWave or WaveType.Retaliation;
+
+        private static void GetEnemies_Postfix(Wave __0, Il2CppSystem.Collections.Generic.List<EnemyBlueprint> __result)
+        {
+            try
+            {
+                if (__result == null || __result.Count == 0 || __0 == null || !IsAttackWave(__0.type))
+                    return;
+                var stealers = NegativeEffects.ExtraStealers;
+                var crushers = 0;
+                if (NegativeEffects.ExtraCrushers > 0)
+                {
+                    var hasCrusher = false;
+                    for (var i = 0; i < __result.Count; i++)
+                        if (__result[i] != null && __result[i].type == EnemyType.Crusher)
+                            hasCrusher = true;
+                    if (hasCrusher || RunManager.IsRedMoon || RedMoonToday())
+                        crushers = NegativeEffects.ExtraCrushers;
+                }
+                if (stealers <= 0 && crushers <= 0)
+                    return;
+                var sample = __result[0];
+                var added = new List<string>();
+                void Append(EnemyType type, int n)
+                {
+                    if (n <= 0 || !HasPrefab(type))
+                        return;
+                    for (var i = 0; i < n; i++)
+                        __result.Add(new EnemyBlueprint(type, sample.waveID) { waveType = sample.waveType, trollRetreatAtDawn = sample.trollRetreatAtDawn });
+                    added.Add($"{type}+{n}");
+                }
+                Append(EnemyType.Stealer, stealers);
+                Append(EnemyType.Crusher, crushers);
+                if (added.Count > 0)
+                    RogueLog.Info($"[negative] wave {__0.name} ({__0.type}): {string.Join(" ", added)} -> {__result.Count} enemies");
+            }
+            catch (Exception ex) { RogueLog.Debug("GetEnemies_Postfix: " + ex.Message); }
+        }
+
+        // ───────────── K9 R3 掠夺: a stealer's pickup takes extra coins ─────────────
+
+        private static void PickupLoot_Postfix(Troll __instance, Droppable __0)
+        {
+            try
+            {
+                var n = NegativeEffects.ExtraPlunder;
+                if (n <= 0 || __instance == null || __instance.Type != EnemyType.Stealer)
+                    return;
+                var x = __instance.transform.position.x;
+                var skip = __0 != null ? __0.GetInstanceID() : 0;
+                var coins = GameAccess.FindAll<DroppableCurrency>()
+                    .Where(c => c != null && c.GetInstanceID() != skip && c.CurrencyType == CurrencyType.Coins && !c.pickedUp && c.CanBePickedUpByEnemy()
+                                && Mathf.Abs(c.transform.position.x - x) <= PlunderRange)
+                    .OrderBy(c => Mathf.Abs(c.transform.position.x - x)).Take(n).ToList();
+                foreach (var c in coins)
+                    c.Fade(0.3f);
+                var fromPurse = 0;
+                if (coins.Count < n)
+                {
+                    Player king = null;
+                    try { king = GameAccess.Kingdom?.GetNearestPlayer(x); } catch { }
+                    if (king != null && Mathf.Abs(king.transform.position.x - x) <= PlunderRange)
+                        fromPurse = GameAccess.TakeCoins(king, n - coins.Count);
+                }
+                RogueLog.Info($"[negative] R3 plunder: stealer@{x:F0} took {coins.Count} ground coins + {fromPurse} from the purse (x{n})");
+            }
+            catch (Exception ex) { RogueLog.Debug("PickupLoot_Postfix: " + ex.Message); }
+        }
+
+        private const float PlunderRange = 6f;
+
+        // ───────────── K9 R9 王冠猎手: hunters chase the monarch and leave walls alone ─────────────
+
+        private static void TagHunter(Enemy e)
+        {
+            if (e == null || !NegativeEffects.WantsHunter || IsBossOrCrusher(e.Type) || e.GetComponent<Troll>() == null)
+                return;
+            NegativeEffects.Hunters[e.gameObject.GetInstanceID()] = 0f;
+            RogueLog.Info($"[negative] R9 crown hunter tagged: {e.Type} ({NegativeEffects.Hunters.Count}/{NegativeEffects.HunterCount} tonight)");
+        }
+
+        private static void TrollUpdate_Postfix(Troll __instance)
+        {
+            if (NegativeEffects.Hunters.Count == 0 || __instance == null)
+                return;
+            try
+            {
+                var id = __instance.gameObject.GetInstanceID();
+                if (!NegativeEffects.Hunters.TryGetValue(id, out var next) || Time.time < next)
+                    return;
+                NegativeEffects.Hunters[id] = Time.time + 0.5f;
+                var d = __instance.Damageable;
+                if (d != null && d.isDead)
+                {
+                    NegativeEffects.Hunters.Remove(id);
+                    return;
+                }
+                var king = GameAccess.Kingdom?.GetNearestPlayer(__instance.transform.position.x);
+                if (king == null)
+                    return;
+                var kx = king.transform.position.x;
+                __instance.targX = kx;
+                __instance._mover?.SetGoal(kx, __instance.WalkSpeed);
+            }
+            catch (Exception ex) { RogueLog.Debug("TrollUpdate_Postfix: " + ex.Message); }
+        }
+
+        private static bool HunterWall_Prefix(Troll __instance, Damageable __0)
+        {
+            if (NegativeEffects.Hunters.Count == 0 || __instance == null || __0 == null)
+                return true;
+            try
+            {
+                return !NegativeEffects.Hunters.ContainsKey(__instance.gameObject.GetInstanceID()) || __0.GetComponent<Wall>() == null;
+            }
+            catch { return true; }
+        }
+
+        // ───────────── crown 19: extra small wave after every regular wave; K9 R10 extra waves ─────────────
 
         private sealed class PendingWave
         {
@@ -189,6 +335,8 @@ namespace KingdomRogue.Systems
             public int TargetDay, MultiplierDay, DaysOnIsland;
             public Side Side;
             public float Due;
+            /// <summary>R10 传送门增生 wave: full size, not tied to crown 19.</summary>
+            public bool Portal;
         }
 
         private static readonly List<PendingWave> Pending = new();
@@ -197,7 +345,21 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (!__result || _extraSpawning || __0 == null || !DifficultyManager.ExtraWaveActive || __0.type != WaveType.Regular)
+                if (!__result || _extraSpawning || _portalSpawning || __0 == null || __0.type != WaveType.Regular)
+                    return;
+                if (NegativeEffects.PortalWavesTonight == 0 && NegativeEffects.ExtraPortalWaves > 0)
+                {
+                    var n = NegativeEffects.ExtraPortalWaves;
+                    NegativeEffects.PortalWavesTonight = n;
+                    for (var i = 0; i < n; i++)
+                        Pending.Add(new PendingWave
+                        {
+                            Wave = __0, TargetDay = __1, MultiplierDay = __2, DaysOnIsland = __3, Side = FarSide(),
+                            Due = Time.time + 15f + 10f * i, Portal = true,
+                        });
+                    RogueLog.Info($"[negative] R10 portal waves queued: {n} x {__0.name} day {__1} side {FarSide()}");
+                }
+                if (!DifficultyManager.ExtraWaveActive)
                     return;
                 Pending.Add(new PendingWave
                 {
@@ -213,14 +375,13 @@ namespace KingdomRogue.Systems
         /// <summary>Spawns due extra waves (game time, so a paused game waits).</summary>
         public static void Tick()
         {
+            NegativeEffects.Tick();
             if (Pending.Count == 0)
                 return;
-            if (!DifficultyManager.ExtraWaveActive || !GameAccess.IsPlaying)
-            {
-                if (!DifficultyManager.ExtraWaveActive)
-                    Pending.Clear();
+            if (!DifficultyManager.ExtraWaveActive)
+                Pending.RemoveAll(p => !p.Portal);
+            if (Pending.Count == 0 || !GameAccess.IsPlaying)
                 return;
-            }
             var em = GameAccess.Mgr?.enemies;
             if (em == null)
                 return;
@@ -230,6 +391,20 @@ namespace KingdomRogue.Systems
                 if (Time.time < p.Due)
                     continue;
                 Pending.RemoveAt(i);
+                if (p.Portal)
+                {
+                    _portalSpawning = true;
+                    try
+                    {
+                        var ok = em.SpawnWave(p.Wave, p.TargetDay, p.MultiplierDay, p.DaysOnIsland, p.Side, true);
+                        RogueLog.Info($"[negative] R10 portal wave spawned: {p.Wave?.name} side {p.Side} ok={ok}");
+                        if (ok)
+                            RunManager.Push("传送门增生：远处又涌来一波敌人", new Color(0.95f, 0.3f, 0.35f), 5f);
+                    }
+                    catch (Exception ex) { RogueLog.Warn("R10 portal wave failed: " + ex.Message); }
+                    finally { _portalSpawning = false; }
+                    continue;
+                }
                 _extraSpawning = true;
                 try
                 {
@@ -241,6 +416,30 @@ namespace KingdomRogue.Systems
                 catch (Exception ex) { RogueLog.Warn("extra wave failed: " + ex.Message); }
                 finally { _extraSpawning = false; }
             }
+        }
+
+        private static bool _portalSpawning;
+
+        /// <summary>The side whose farthest live portal is farther from the castle (R10's "最远处").</summary>
+        private static Side FarSide()
+        {
+            try
+            {
+                var castleX = GameAccess.Kingdom?.castle != null ? GameAccess.Kingdom.castle.transform.position.x : 0f;
+                float left = 0f, right = 0f;
+                foreach (var p in GameAccess.FindAll<Portal>())
+                {
+                    if (p == null || p.state == Portal.State.Destroyed)
+                        continue;
+                    var dx = p.transform.position.x - castleX;
+                    if (dx < 0f)
+                        left = Math.Max(left, -dx);
+                    else
+                        right = Math.Max(right, dx);
+                }
+                return left > right ? Side.Left : Side.Right;
+            }
+            catch { return Side.Right; }
         }
 
         // ───────────── blood moon interval ─────────────
@@ -265,9 +464,10 @@ namespace KingdomRogue.Systems
             {
                 var delta = DifficultyManager.BloodMoonDelta;
                 var allRed = DifficultyManager.DoubleKingNightHere;
-                if ((delta <= 0 && !allRed) || __0 < 0 || __0 >= TableDays || __instance == null)
+                var rush = NegativeEffects.BloodMoonExtraDelta;
+                if ((delta <= 0 && !allRed && rush <= 0) || __0 < 0 || __0 >= TableDays || __instance == null)
                     return;
-                __result = Table(__instance, delta, allRed)[__0];
+                __result = (rush > 0 && !allRed ? Rushed(__instance, delta, rush, NegativeEffects.BloodRushAnchor) : Table(__instance, delta, allRed))[__0];
             }
             catch (Exception ex)
             {
@@ -352,6 +552,54 @@ namespace KingdomRogue.Systems
             return n;
         }
 
+        /// <summary>
+        /// K9 R6 血月频繁: blood moons from <paramref name="anchor"/> on (the spawn day the curse was drawn) come <paramref name="rush"/> days earlier
+        /// each, still at least <see cref="MinInterval"/> apart; everything before the anchor keeps the crown table.
+        /// </summary>
+        private static Day.DayType[] Rushed(CycleData.LandData land, int delta, int rush, int anchor)
+        {
+            var key = $"{land.Pointer}/{delta}/rush{rush}@{anchor}/{MinInterval}";
+            if (Tables.TryGetValue(key, out var cached))
+                return cached;
+
+            var old = Table(land, delta, false);
+            var n = (Day.DayType[])old.Clone();
+            var prevOldEnd = 0;
+            var runs = new List<(int start, int len)>();
+            for (var d = 0; d < TableDays; d++)
+            {
+                if (old[d] != Day.DayType.bossDay)
+                    continue;
+                var s = d;
+                while (d + 1 < TableDays && old[d + 1] == Day.DayType.bossDay)
+                    d++;
+                if (s >= anchor)
+                    runs.Add((s, d - s + 1));
+                else
+                    prevOldEnd = d;
+            }
+            foreach (var r in runs)
+                for (var i = 0; i < r.len; i++)
+                    n[r.start + i] = Day.DayType.normalDay;
+            var cur = prevOldEnd;
+            foreach (var r in runs)
+            {
+                var gap = r.start - prevOldEnd;
+                var pos = Math.Max(anchor, cur + Math.Max(MinInterval, gap - rush));
+                while (pos < TableDays && Fixed(old[pos]))
+                    pos++;
+                if (pos >= TableDays)
+                    break;
+                for (var i = 0; i < r.len && pos + i < TableDays; i++)
+                    if (!Fixed(old[pos + i]))
+                        n[pos + i] = Day.DayType.bossDay;
+                cur = pos + r.len - 1;
+                prevOldEnd = r.start + r.len - 1;
+            }
+            Tables[key] = n;
+            return n;
+        }
+
         /// <summary>[difficulty] blood-moon days 1-120: vanilla vs what the game will use now (verifies the interval change).</summary>
         public static void DumpBloodMoons()
         {
@@ -379,7 +627,7 @@ namespace KingdomRogue.Systems
                 string Gaps(List<int> l) => l.Count < 2 ? "-" : string.Join(",", l.Zip(l.Skip(1), (a, b) => b - a).Take(10));
                 var dir = GameAccess.Director;
                 RogueLog.Info($"[difficulty] bloodMoon days(1-120) vanilla=[{string.Join(",", van)}] gaps({Gaps(van)}); now=[{string.Join(",", mod)}] gaps({Gaps(mod)}) " +
-                              $"delta=-{DifficultyManager.BloodMoonDelta} doubleKingNight={DifficultyManager.DoubleKingNightHere} " +
+                              $"delta=-{DifficultyManager.BloodMoonDelta} R6=-{NegativeEffects.BloodMoonExtraDelta}@{NegativeEffects.BloodRushAnchor} doubleKingNight={DifficultyManager.DoubleKingNightHere} " +
                               $"currentSpawnDay={dir?.CurrentDayForSpawning} totalDaysInReign={dir?.TotalDaysInReign} islandDay={dir?.CurrentIslandDays}");
             }
             catch (Exception ex) { RogueLog.Warn("DumpBloodMoons: " + ex.Message); }
@@ -422,8 +670,13 @@ namespace KingdomRogue.Systems
         private static void Instantiate_Prefix(EnemyBlueprint __instance, out int __state)
         {
             __state = -1;
-            if (_caveDepth <= 0 || __instance == null)
+            if (__instance == null)
                 return;
+            if (_caveDepth <= 0)
+            {
+                EliteSwap(__instance, ref __state);
+                return;
+            }
             try
             {
                 if (!DifficultyManager.Active)
@@ -448,6 +701,29 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("Instantiate_Prefix: " + ex.Message); }
         }
 
+        /// <summary>K9 R5 精英化: outside caves, a night small-troll spawn becomes the cave "strong" type with 10% per stack.</summary>
+        private static void EliteSwap(EnemyBlueprint bp, ref int state)
+        {
+            try
+            {
+                var chance = NegativeEffects.EliteChance;
+                if (chance <= 0f || !RunManager.IsNight)
+                    return;
+                var from = bp.type;
+                if (from != EnemyType.TrollWeak && from != EnemyType.TrollMedium)
+                    return;
+                if (UnityEngine.Random.value >= chance)
+                    return;
+                var to = StrongType();
+                if (to == from || !HasPrefab(to))
+                    return;
+                state = (int)from;
+                bp.type = to;
+                RogueLog.Info($"[negative] R5 elite spawn: {from} -> {to} ({chance:P0})");
+            }
+            catch (Exception ex) { RogueLog.Debug("EliteSwap: " + ex.Message); }
+        }
+
         private static void Instantiate_Postfix(EnemyBlueprint __instance, Enemy __result, int __state)
         {
             try
@@ -456,8 +732,18 @@ namespace KingdomRogue.Systems
                     __instance.type = (EnemyType)__state;
                 if (__result == null)
                     return;
+                TagHunter(__result);
                 var bonus = DifficultyManager.HealthBonus;
-                if (bonus <= 0 || IsBossOrCrusher(__result.Type))
+                if (IsBossOrCrusher(__result.Type))
+                    return;
+                var skin = NegativeEffects.HardSkinChance;
+                if (skin > 0f && (skin >= 1f || UnityEngine.Random.value < skin))
+                {
+                    bonus++;
+                    if (Plugin.LogDamage.Value)
+                        RogueLog.Info($"[negative] N2 hard skin: {__result.Type} +1 hp");
+                }
+                if (bonus <= 0)
                     return;
                 var d = __result.Damageable ?? __result.GetComponent<Damageable>();
                 if (d == null || !d.useHitPoints || d.isDead)
@@ -538,10 +824,17 @@ namespace KingdomRogue.Systems
             __state = -1;
             try
             {
-                if (__instance == null || DifficultyManager.EconomyCut <= 0f || __instance.yieldCurrencyType != CurrencyType.Coins)
+                var shortChance = NegativeEffects.FarmShortChance;
+                if (__instance == null || (DifficultyManager.EconomyCut <= 0f && shortChance <= 0f) || __instance.yieldCurrencyType != CurrencyType.Coins)
                     return;
                 __state = __instance.coinYield;
-                __instance.coinYield = DifficultyManager.CutDrop(__state);
+                var y = DifficultyManager.EconomyCut > 0f ? DifficultyManager.CutDrop(__state) : __state;
+                if (shortChance > 0f && y > 1 && UnityEngine.Random.value < shortChance)
+                {
+                    y--;
+                    RogueLog.Info($"[negative] N8 poor harvest: farm {__state} -> {y} ({shortChance:P0})");
+                }
+                __instance.coinYield = y;
                 if (Plugin.LogDifficulty.Value)
                     RogueLog.Info($"[difficulty] economy farm {__state} -> {__instance.coinYield}");
             }

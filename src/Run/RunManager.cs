@@ -34,7 +34,6 @@ namespace KingdomRogue.Run
 
         public static bool HasRun => Run != null && !Run.Ended;
         public static bool OfferOpen => HasRun && Run.CurrentOffer.Count > 0;
-        public static bool ContractOpen => OfferOpen && Run.OfferIsContract;
         public static bool HeirloomOpen => OfferOpen && Run.OfferIsHeirloom;
 
         /// <summary>The legacy shop is on screen (new dynasty, or opened by the debug hotkey): the game is paused while it is.</summary>
@@ -50,11 +49,11 @@ namespace KingdomRogue.Run
         public static bool CrownPanelOpen => DifficultyManager.CrownPanelOpen;
 
         /// <summary>
-        /// J3: a draft / heirloom / contract choice is open or queued (the next one opens next frame). Such a choice is mandatory:
+        /// J3: a draft / heirloom choice (or the 先见 negative-effect choice) is open or queued (the next one opens next frame). Such a choice is mandatory:
         /// the game is paused, the pad is switched into mod mode, F7 / B cannot collapse the panel and the backpack is locked until all are picked.
         /// Counting the queued ones keeps the pause (and the pad mode) from flickering between two consecutive choices.
         /// </summary>
-        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || Run.PendingContracts > 0);
+        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || NegativeEffects.ChoicePending);
 
         /// <summary>Seconds (realtime) when the current offer appeared; pad confirm is ignored for <see cref="OfferLockSeconds"/> after it (anti mis-press).</summary>
         public static float OfferOpenedAt { get; private set; } = -100f;
@@ -62,16 +61,13 @@ namespace KingdomRogue.Run
         public static bool OfferLocked => Time.realtimeSinceStartup < OfferOpenedAt + OfferLockSeconds;
         private static bool _offerWasOpen;
         private static float _offerRemindAt;
-        private static string OfferKind => Run.OfferIsContract ? "contract" : Run.OfferIsHeirloom ? "heirloom" : "draft";
+        private static string OfferKind => Run.OfferIsHeirloom ? "heirloom" : "draft";
 
         /// <summary>K16: the F6 / Y details panel (MOD 菜单) is on screen; written every frame by RogueDriver.</summary>
         public static bool DetailsOpen;
 
-        /// <summary>Anything that must freeze the game: a pending draft or contract, the legacy shop, the crown panel or the details panel.</summary>
-        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen || DraftPending || (HasRun && DetailsOpen);
-
-        /// <summary>Cards offered per contract: 3, +1 with 恶魔行家.</summary>
-        public static int ContractChoiceCount => Math.Min(MaxOfferSize, 3 + LegacyShop.ContractExtraChoices);
+        /// <summary>Anything that must freeze the game: a pending draft or 先见 choice, the legacy shop, the crown panel or the details panel.</summary>
+        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || DraftPending || (HasRun && DetailsOpen);
 
         /// <summary>Refreshed every frame from the director and enemy manager.</summary>
         public static bool IsNight { get; private set; }
@@ -143,8 +139,8 @@ namespace KingdomRogue.Run
             }
             _offerWasOpen = offerOpenNow;
 
-            // No draft or contract is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
-            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen)
+            // No draft is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
+            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen && !NegativeEffects.ChoicePending)
             {
                 debugOfferOpen = false;
                 if (Run.PendingHeirloom > 0)
@@ -162,12 +158,6 @@ namespace KingdomRogue.Run
                     GenerateOffer();
                     MarkDirty();
                 }
-                else if (Run.PendingContracts > 0)
-                {
-                    Run.PendingContracts--;
-                    GenerateContractOffer();
-                    MarkDirty();
-                }
             }
 
             if (_dirtySaveAt > 0 && Time.realtimeSinceStartup >= _dirtySaveAt)
@@ -182,6 +172,7 @@ namespace KingdomRogue.Run
             Meta ??= RunStore.LoadMeta();
             RogueKeys.Resolve();
             Run = RunStore.LoadRun(key);
+            MigrateContracts(Run);
             SkipUnknownCards(Run);
             if (Run.Ended)
             {
@@ -237,6 +228,12 @@ namespace KingdomRogue.Run
             Run.Veterans ??= new Dictionary<string, int>();
             Run.LastVoyage ??= new Dictionary<string, int>();
             Run.Backpack ??= new Dictionary<string, int>();
+            Run.Negatives ??= new List<NegativeGain>();
+            Run.Negatives.RemoveAll(g => g == null || NegativeEffects.Get(g.Id) == null);
+            Run.NegativeChoice ??= new List<string>();
+            Run.NegativeChoice.RemoveAll(id => NegativeEffects.Get(id) == null);
+            Run.NegativeQueue ??= new List<string>();
+            Run.NegativeNew ??= new List<string>();
             foreach (var bad in Run.Backpack.Where(kv => kv.Value <= 0 || !Enum.TryParse<StructureKind>(kv.Key, out _)).Select(kv => kv.Key).ToList())
             {
                 RogueLog.Info($"Unknown backpack entry skipped: {bad}");
@@ -247,6 +244,74 @@ namespace KingdomRogue.Run
             RebuildStats();
             WardCharges = Stats.CrownWardPerNight;
             RogueLog.Info($"Run loaded for {key}: picks={Run.PickOrder.Count} dawns={Run.DawnCount} pending={Run.PendingDrafts}");
+            RogueLog.Info("[negative] restored " + NegativeEffects.Dump());
+        }
+
+        /// <summary>
+        /// K7: demon contracts and curse cards are gone. A signed contract becomes the fusion card that kept its boon (the two that were not kept
+        /// pay <see cref="UpgradeCatalog.DroppedContractCoins"/> coins each); curses and 赎罪之约 are dropped; open/queued contracts are discarded.
+        /// Runs once per save, before <see cref="SkipUnknownCards"/> would silently drop the old ids.
+        /// </summary>
+        private static void MigrateContracts(RunState run)
+        {
+            if (run.ContractsMigrated)
+                return;
+            run.ContractsMigrated = true;
+            var notes = new List<string>();
+            var coins = 0;
+            foreach (var kv in UpgradeCatalog.ContractMigration)
+            {
+                var at = run.PickOrder.IndexOf(kv.Key);
+                var owned = run.Picks.Remove(kv.Key) | run.PickOrder.RemoveAll(id => id == kv.Key) > 0;
+                if (!owned)
+                    continue;
+                if (kv.Value == null)
+                {
+                    coins += UpgradeCatalog.DroppedContractCoins;
+                    notes.Add($"{kv.Key} -> {UpgradeCatalog.DroppedContractCoins} coins");
+                    continue;
+                }
+                if (run.Stacks(kv.Value) > 0)
+                {
+                    notes.Add($"{kv.Key} dropped ({kv.Value} already owned)");
+                    continue;
+                }
+                run.Picks[kv.Value] = 1;
+                run.PickOrder.Insert(at >= 0 ? Math.Min(at, run.PickOrder.Count) : run.PickOrder.Count, kv.Value);
+                notes.Add($"{kv.Key} -> {kv.Value}");
+            }
+            foreach (var id in UpgradeCatalog.RemovedCurseIds)
+                if (run.Picks.Remove(id) | run.PickOrder.RemoveAll(x => x == id) > 0)
+                    notes.Add($"{id} removed");
+            if (run.OfferIsContract)
+            {
+                notes.Add($"open contract offer [{string.Join(",", run.CurrentOffer)}] discarded");
+                run.CurrentOffer = new List<string>();
+                run.OfferIsContract = false;
+            }
+            if (run.PendingContracts > 0)
+            {
+                notes.Add($"{run.PendingContracts} pending contract(s) discarded");
+                run.PendingContracts = 0;
+            }
+            if (run.GreedNightsLeft > 0)
+            {
+                notes.Add($"greed nights {run.GreedNightsLeft} cleared");
+                run.GreedNightsLeft = 0;
+            }
+            if (run.PenaltyPool != null && run.PenaltyPool.Contains("pen_debt"))
+                notes.Add("start penalty pen_debt is inert now");
+            if (coins > 0)
+            {
+                var player = GameAccess.MainPlayer();
+                GameAccess.GiveCoins(player, coins);
+                if (player == null)
+                    notes.Add("no player to receive the coins");
+            }
+            RogueLog.Info("contract migration: " + (notes.Count == 0 ? "nothing to migrate" : string.Join("; ", notes)) + (coins > 0 ? $" (+{coins} coins)" : ""));
+            if (notes.Count > 0)
+                Push("恶魔契约已取消：已签的契约换成对应的融合卡" + (coins > 0 ? $"，不保留的契约折算 {coins} 金币" : "") + "，诅咒卡已移除", SchoolColor(School.Blood), 10f);
+            RunStore.SaveRun(run);
         }
 
         /// <summary>Drops card ids that no longer exist (removed cards in old saves) instead of failing.</summary>
@@ -286,14 +351,11 @@ namespace KingdomRogue.Run
                 }
                 if (kept.Count == 0)
                 {
-                    // The whole open offer vanished: give the draft/contract back so it is not lost.
-                    if (run.OfferIsContract)
-                        run.PendingContracts++;
-                    else if (run.OfferIsHeirloom)
+                    // The whole open offer vanished: give the draft back so it is not lost.
+                    if (run.OfferIsHeirloom)
                         run.PendingHeirloom++;
                     else
                         run.PendingDrafts++;
-                    run.OfferIsContract = false;
                     run.OfferIsHeirloom = false;
                 }
                 run.CurrentOffer = kept;
@@ -322,8 +384,6 @@ namespace KingdomRogue.Run
                     Run.PendingDrafts += 1;
                     Push("登陆新岛屿：获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f));
                     GrantIslandRerolls();
-                    try { DifficultyManager.OnNewIsland(); }
-                    catch (Exception ex) { RogueLog.Error("DifficultyManager.OnNewIsland: " + ex); }
                 }
                 try { Systems.VoyageEffects.OnLanding(Run, Stats, newLand); }
                 catch (Exception ex) { RogueLog.Error("VoyageEffects.OnLanding: " + ex); }
@@ -393,6 +453,8 @@ namespace KingdomRogue.Run
             KingdomEffects.OnNightfall();
             try { Systems.SynergyEffects.OnNightfall(); }
             catch (Exception ex) { RogueLog.Error("SynergyEffects.OnNightfall: " + ex); }
+            try { NegativeEffects.OnNightfall(); }
+            catch (Exception ex) { RogueLog.Error("NegativeEffects.OnNightfall: " + ex); }
         }
 
         private static void OnDawn()
@@ -407,19 +469,13 @@ namespace KingdomRogue.Run
             var every = Math.Max(1, Plugin.DraftEveryNDawns.Value);
             if (Run.DawnCount % every == 0)
             {
-                // J7: the periodic draft (every 4th dawn); 狂潮之约 doubles exactly this one.
+                // J7: the periodic draft (every 4th dawn); 丰年 doubles exactly this one.
                 var periodic = Math.Max(1, Stats.DraftsPerDawn);
                 Run.PendingDrafts += periodic;
                 Run.PendingPeriodic += periodic;
                 Push($"第 {Run.DawnCount} 个黎明：定期抽卡 +{periodic}", new Color(1f, 0.85f, 0.4f));
                 RogueLog.Info($"Periodic draft +{periodic} at dawn {Run.DawnCount} (every {every})");
             }
-            if (DifficultyManager.ContractDue(Run.DawnCount))
-            {
-                Run.PendingContracts++;
-                Push("恶魔低语：一份契约等待你签订……", SchoolColor(School.Blood), 6f);
-            }
-
             var survivedRedMoon = Run.RedMoonTonight;
             Run.RedMoonTonight = false;
             if (survivedRedMoon)
@@ -431,9 +487,10 @@ namespace KingdomRogue.Run
                 try { Systems.SynergyEffects.OnRedMoonSurvived(Run, Stats); }
                 catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonSurvived: " + ex); }
             }
-            if (Run.GreedNightsLeft > 0)
-                Run.GreedNightsLeft--;
             Run.LandingBattleTonight = false;
+
+            try { NegativeEffects.OnDawn(Run.DawnCount, survivedRedMoon); }
+            catch (Exception ex) { RogueLog.Error("NegativeEffects.OnDawn: " + ex); }
 
             try { KingdomEffects.OnDawn(Run, Stats, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("KingdomEffects.OnDawn: " + ex); }
@@ -535,9 +592,9 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
-            if (ContractOpen || HeirloomOpen)
+            if (HeirloomOpen)
             {
-                Push("契约/传家宝待选中：调试选项被忽略", Color.cyan);
+                Push("传家宝待选中：调试选项被忽略", Color.cyan);
                 return;
             }
             Plugin.Cfg.Reload();
@@ -553,7 +610,6 @@ namespace KingdomRogue.Run
             }
             RequeueCurrentOffer();
             Run.CurrentOffer = cards.Take(MaxOfferSize).Select(u => u.Id).ToList();
-            Run.OfferIsContract = Run.CurrentOffer.All(id => UpgradeCatalog.Get(id).IsContract);
             Push($"调试：给出指定的 {Run.CurrentOffer.Count} 张卡", Color.cyan);
             MarkDirty();
         }
@@ -563,9 +619,9 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
-            if (ContractOpen || HeirloomOpen)
+            if (HeirloomOpen)
             {
-                Push("契约/传家宝待选中：调试选项被忽略", Color.cyan);
+                Push("传家宝待选中：调试选项被忽略", Color.cyan);
                 return;
             }
             var cards = UpgradeCatalog.All
@@ -580,21 +636,18 @@ namespace KingdomRogue.Run
             }
             RequeueCurrentOffer();
             Run.CurrentOffer = cards.Select(u => u.Id).ToList();
-            Run.OfferIsContract = false;
             Push($"调试：给出 {cards.Count} 张已解锁的融合/王卡", Color.cyan);
             MarkDirty();
         }
 
-        /// <summary>Debug offers replace the open one; give the replaced draft or contract back so it isn't lost.</summary>
+        /// <summary>Debug offers replace the open one; give the replaced draft back so it isn't lost.</summary>
         static bool debugOfferOpen;
 
         static void RequeueCurrentOffer()
         {
             if (Run.CurrentOffer.Count > 0 && !debugOfferOpen)
             {
-                if (Run.OfferIsContract)
-                    Run.PendingContracts++;
-                else if (Run.OfferIsHeirloom)
+                if (Run.OfferIsHeirloom)
                     Run.PendingHeirloom++;
                 else
                     Run.PendingDrafts++;
@@ -608,14 +661,15 @@ namespace KingdomRogue.Run
         {
             if (!HasRun)
                 return;
+            RogueLog.Info("[negative] " + NegativeEffects.Dump());
             var neutral = new RogueStats();
             var diffs = typeof(RogueStats).GetFields()
                 .Where(f => !f.FieldType.IsArray) // SchoolPoints: printed by SynergyEffects.Dump
                 .Select(f => (f.Name, Now: f.GetValue(Stats), Base: f.GetValue(neutral)))
                 .Where(x => !Equals(x.Now, x.Base))
                 .Select(x => $"{x.Name}={x.Now}");
-            RogueLog.Info($"[stats] dawn={Run.DawnCount} picks={Run.PickOrder.Count} drafts={Run.PendingDrafts} contracts={Run.PendingContracts} " +
-                          $"redMoons={Run.RedMoonsSurvived} loan={Run.LoanDawnsLeft} greed={Run.GreedNightsLeft} night={IsNight} redMoon={IsRedMoon} " +
+            RogueLog.Info($"[stats] dawn={Run.DawnCount} picks={Run.PickOrder.Count} drafts={Run.PendingDrafts} " +
+                          $"redMoons={Run.RedMoonsSurvived} loan={Run.LoanDawnsLeft} night={IsNight} redMoon={IsRedMoon} " +
                           $"econPoints={Stats.EconPoints} purseLevel={Stats.PurseLevel} spare={Run.SpareCoins} " +
                           $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
             RogueLog.Info("[stats] " + string.Join(" ", diffs));
@@ -646,7 +700,7 @@ namespace KingdomRogue.Run
             RogueLog.Info("[legacy] owned: " + (meta.LegacyUpgrades.Count == 0 ? "(none)" : string.Join(" ", LegacyShop.Items.Where(i => LegacyShop.Level(i.Id) > 0).Select(i => $"{i.Id}={LegacyShop.Level(i.Id)}/{i.MaxLevel}"))));
             if (Run != null)
                 RogueLog.Info($"[legacy] run: open={Run.LegacyOpen} applied={Run.LegacyApplied} pendingHeirloom={Run.PendingHeirloom} pityMisses={Run.PityMisses} " +
-                              $"preferredSchool='{Run.PreferredSchool}' kingCap={CardRules.KingCap} contractChoices={ContractChoiceCount} rerollCharges={Run.RerollCharges} rerollsThisIsland={Run.PaidRerolls} veterans={string.Join(",", Run.Veterans.Select(kv => kv.Key + "=" + kv.Value))}");
+                              $"preferredSchool='{Run.PreferredSchool}' kingCap={CardRules.KingCap} foresight={LegacyShop.ForesightOwned} rerollCharges={Run.RerollCharges} rerollsThisIsland={Run.PaidRerolls} veterans={string.Join(",", Run.Veterans.Select(kv => kv.Key + "=" + kv.Value))}");
             if (LastResult != null)
                 RogueLog.Info("[legacy] last result: " + LastResult.Describe());
         }
@@ -683,19 +737,11 @@ namespace KingdomRogue.Run
             DebugLegacyPanel = false;
         }
 
-        public static void DebugGrantContract()
-        {
-            if (!HasRun)
-                return;
-            Run.PendingContracts++;
-            MarkDirty();
-        }
-
         // ───────────── Drafting ─────────────
 
         public const int MaxOfferSize = 6;
 
-        /// <summary>3 + extra choices, at least 2 even under the 迷雾 curse.</summary>
+        /// <summary>3 + extra choices (never below 2).</summary>
         public static int ChoiceCount => Math.Max(2, Math.Min(MaxOfferSize, 3 + Stats.ExtraDraftChoices));
 
         public static bool IsAvailable(UpgradeDef def) => CardRules.IsAvailable(def, Run.Picks);
@@ -763,7 +809,6 @@ namespace KingdomRogue.Run
         private static void GenerateOffer()
         {
             Run.CurrentOffer = BuildOffer();
-            Run.OfferIsContract = false;
             Run.OfferIsHeirloom = false;
             if (PeriodicExtraChoices > 0)
                 RogueLog.Info($"[draft] periodic offer: 远洋商路 +{PeriodicExtraChoices} choices -> {Run.CurrentOffer.Count} cards");
@@ -787,7 +832,6 @@ namespace KingdomRogue.Run
             if (offer.Count == 0)
                 return;
             Run.CurrentOffer = offer;
-            Run.OfferIsContract = false;
             Run.OfferIsHeirloom = true;
             Push("传家宝：从 3 张基础卡中选 1 张", new Color(1f, 0.85f, 0.3f));
             RogueLog.Info("Heirloom offer: " + string.Join(",", offer));
@@ -835,38 +879,12 @@ namespace KingdomRogue.Run
             Push($"调试：模拟 {n} 次抽卡，结果已写入日志", Color.cyan);
         }
 
-        private static void GenerateContractOffer()
-        {
-            var pool = UpgradeCatalog.ContractIds.Where(id => Run.Stacks(id) == 0).OrderBy(_ => Rng.Next()).Take(ContractChoiceCount).ToList();
-            if (pool.Count == 0)
-                return;
-            // 王冠 10 级起: a pure-cost atonement pact (remove one curse) may take the place of one option while a curse is owned.
-            if (DifficultyManager.CurseContracts && UpgradeCatalog.CurseIds.Any(id => Run.Stacks(id) > 0) && Rng.NextDouble() < 0.5)
-            {
-                pool[Rng.Next(pool.Count)] = UpgradeCatalog.AtonementId;
-                pool = pool.Distinct().ToList();
-            }
-            Run.CurrentOffer = pool;
-            Run.OfferIsContract = true;
-            Run.OfferIsHeirloom = false;
-        }
-
-        /// <summary>背叛之约: one random king the rules would not yet allow, paid for with two random non-king cards.</summary>
-        public static void BetrayalPact(int cost = 2)
+        /// <summary>篡位 (K7, former 背叛之约 without its cost): one random king the rules would not yet allow, within the king cap.</summary>
+        public static void UsurpKing()
         {
             if (!HasRun)
                 return;
-            var victims = Run.Picks.Keys.Select(UpgradeCatalog.Get)
-                .Where(d => d != null && !d.IsKing && !d.IsContract && !d.IsCurse && d.Tier != Tier.Fusion)
-                .OrderBy(_ => Rng.Next()).Take(cost).ToList();
-            foreach (var v in victims)
-            {
-                Run.Picks.Remove(v.Id);
-                Run.PickOrder.RemoveAll(id => id == v.Id);
-            }
-
-            var kings = CardRules.KingCards(Run.Picks);
-            var king = kings >= CardRules.KingCap
+            var king = CardRules.KingCards(Run.Picks) >= CardRules.KingCap
                 ? null
                 : UpgradeCatalog.All
                     .Where(d => d.Tier == Tier.King && Run.Stacks(d.Id) == 0)
@@ -881,33 +899,8 @@ namespace KingdomRogue.Run
                 catch (Exception ex) { RogueLog.Error($"OnAcquire {king.Id}: {ex}"); }
             }
             RebuildStats();
-            Push($"背叛之约：失去 {string.Join("、", victims.Select(v => v.Name))}" + (king != null ? $"，获得王卡「{king.Name}」" : "（王卡已满，没有获得王卡）"),
-                SchoolColor(School.Blood), 8f);
-            RogueLog.Info($"Betrayal: lost [{string.Join(",", victims.Select(v => v.Id))}] gained {king?.Id ?? "none"}");
-        }
-
-        /// <summary>赎罪之约: removes one curse; the price is <paramref name="cost"/> random non-king, non-fusion cards. The pact itself is not kept (it can be signed again).</summary>
-        public static void AtonementPact(int cost)
-        {
-            if (!HasRun)
-                return;
-            Run.Picks.Remove(UpgradeCatalog.AtonementId);
-            Run.PickOrder.RemoveAll(id => id == UpgradeCatalog.AtonementId);
-            var curses = UpgradeCatalog.CurseIds.Where(id => Run.Stacks(id) > 0).ToList();
-            var cured = curses.Count > 0 ? curses[Rng.Next(curses.Count)] : null;
-            if (cured != null)
-                Run.Picks.Remove(cured);
-            var victims = Run.Picks.Keys.Select(UpgradeCatalog.Get)
-                .Where(d => d != null && !d.IsKing && !d.IsContract && !d.IsCurse && d.Tier != Tier.Fusion)
-                .OrderBy(_ => Rng.Next()).Take(cost).ToList();
-            foreach (var v in victims)
-            {
-                Run.Picks.Remove(v.Id);
-                Run.PickOrder.RemoveAll(id => id == v.Id);
-            }
-            RebuildStats();
-            Push($"赎罪之约：移除诅咒「{UpgradeCatalog.Get(cured)?.Name ?? "（无）"}」，失去 {(victims.Count > 0 ? string.Join("、", victims.Select(v => v.Name)) : "（没有可失去的卡）")}", SchoolColor(School.Blood), 8f);
-            RogueLog.Info($"Atonement: cured {cured ?? "none"} lost [{string.Join(",", victims.Select(v => v.Id))}]");
+            Push(king != null ? $"篡位：获得王卡「{king.Name}」" : "篡位：王卡已满，没有获得王卡", SchoolColor(School.Blood), 8f);
+            RogueLog.Info($"Usurp: gained {king?.Id ?? "none"} (kings {CardRules.KingCards(Run.Picks)}/{CardRules.KingCap})");
         }
 
         /// <summary>J7: an end-of-map cliff portal / cave was destroyed (see Systems/DraftTriggers): +1 draft. Ordinary portals give nothing.</summary>
@@ -956,7 +949,7 @@ namespace KingdomRogue.Run
         {
             get
             {
-                if (!HasRun || Stats.NoRerolls || Run.RerollCharges <= 0)
+                if (!HasRun || Run.RerollCharges <= 0)
                     return false;
                 var player = GameAccess.MainPlayer();
                 return player?.wallet != null && player.wallet.Coins >= RerollCost;
@@ -965,13 +958,8 @@ namespace KingdomRogue.Run
 
         public static void Reroll()
         {
-            if (!OfferOpen || Run.OfferIsContract || Run.OfferIsHeirloom)
+            if (!OfferOpen || Run.OfferIsHeirloom)
                 return;
-            if (Stats.NoRerolls)
-            {
-                Push("噤声之约：你已经不能重抽", Color.red);
-                return;
-            }
             if (Run.RerollCharges <= 0)
             {
                 Push("没有重抽次数了（登上新岛可获得）", Color.red);
@@ -996,13 +984,12 @@ namespace KingdomRogue.Run
             if (!OfferOpen || index < 0 || index >= Run.CurrentOffer.Count)
                 return;
             var def = UpgradeCatalog.Get(Run.CurrentOffer[index]);
-            if (!Run.OfferIsContract && !Run.OfferIsHeirloom)
+            if (!Run.OfferIsHeirloom)
             {
                 // 史诗保底 bookkeeping: a draft whose offer showed an Epic card resets the counter, otherwise it counts as a miss.
                 Run.PityMisses = Run.CurrentOffer.Any(id => IsEpic(UpgradeCatalog.Get(id))) ? 0 : Run.PityMisses + 1;
             }
             Run.CurrentOffer = new List<string>();
-            Run.OfferIsContract = false;
             Run.OfferIsHeirloom = false;
             Run.OfferIsPeriodic = false;
             if (def == null)
@@ -1017,7 +1004,7 @@ namespace KingdomRogue.Run
             try { def.OnAcquire?.Invoke(stacks); }
             catch (Exception ex) { RogueLog.Error($"OnAcquire {def.Id}: {ex}"); }
 
-            Push($"{(def.IsContract ? "签订契约" : "获得")}：{def.Name}{(def.MaxStacks > 1 && !def.IsRepeatable ? $" Lv{stacks}" : "")}", SchoolColor(def.School));
+            Push($"获得：{def.Name}{(def.MaxStacks > 1 && !def.IsRepeatable ? $" Lv{stacks}" : "")}", SchoolColor(def.School));
             if (unlocked.Count > 0)
                 Push($"◆ 解锁 {unlocked.Count} 张新卡：{string.Join("、", unlocked.Take(4).Select(u => u.Name))}{(unlocked.Count > 4 ? "…" : "")}",
                     new Color(1f, 0.6f, 0.2f), 8f);
@@ -1045,6 +1032,7 @@ namespace KingdomRogue.Run
                 Systems.SynergyEffects.Apply(Run, stats);
             if (Run != null)
                 Systems.VoyageEffects.ApplyVeterans(Run, stats);
+            NegativeEffects.Apply(stats);
             stats.RerollsPerIsland += LegacyShop.Level(LegacyShop.Reroll);
             stats.InterestCap = Mathf.RoundToInt(stats.InterestCap * stats.InterestCapMult);
             if (stats.SniperSquad && stats.MarksmanEvery == 0)
@@ -1063,6 +1051,14 @@ namespace KingdomRogue.Run
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
             Stats = stats;
             StatsChanged?.Invoke();
+        }
+
+        public static void SaveNow()
+        {
+            if (Run == null)
+                return;
+            _dirtySaveAt = -1f;
+            RunStore.SaveRun(Run);
         }
 
         public static void MarkDirty()
