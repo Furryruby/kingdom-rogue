@@ -469,8 +469,12 @@ namespace KingdomRogue.UI
                     StructureManager.CycleBackpack(-1);
                 if (GamepadInput.Down || GamepadInput.Next || (n == 0 && GamepadInput.Right))
                     StructureManager.CycleBackpack(1);
-                if (GamepadInput.Place || (n == 0 && GamepadInput.Confirm))
-                    StructureManager.TryPlaceFromBackpack();
+                if ((GamepadInput.Place || (n == 0 && GamepadInput.Confirm)) && StructureManager.TryPlaceFromBackpack())
+                {
+                    GamepadInput.Pulse();
+                    GamepadInput.ExitManual();
+                    return;
+                }
             }
 
             if (n == 0)
@@ -860,8 +864,8 @@ namespace KingdomRogue.UI
                     var text = $"{StructureManager.KindNameCn(kind)} ×{StructureManager.BackpackCount(kind)}";
                     bp.Append(kind == sel ? $"<color=#FFD54F>[{text}]</color>  " : $"<color=#BDBDBD>{text}</color>  ");
                 }
-                bp.Append($"<color=#9E9E9E>[{RogueKeys.Label(RogueKeys.BackpackCycle)} 切换 / {RogueKeys.Label(RogueKeys.BackpackPlace)} 放下]</color>");
-                var rect2 = new Rect(Px(12), Px(34), Px(900), Px(26));
+                bp.Append($"<color=#E0E0E0>{GamepadInput.BackpackKeys()}</color>");
+                var rect2 = new Rect(Px(12), Px(34), Px(1400), Px(26));
                 GUI.color = new Color(0, 0, 0, 0.7f);
                 GUI.Label(new Rect(rect2.x + 1, rect2.y + 1, rect2.width, rect2.height), StripColor(bp.ToString()), _hud);
                 GUI.color = Color.white;

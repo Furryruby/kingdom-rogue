@@ -425,7 +425,21 @@ namespace KingdomRogue.UI
             if (NegativeEffects.ChoiceOpen)
                 return $"←→ 选择　{a} 承受这一项　{K(PadBtn.North)} 详情　（先见：两个负面效果必须选一个）";
             var result = RunManager.LastResult != null ? $"　{K(PadBtn.West)} 关闭结算" : "";
-            return $"↑↓ ←→ 切换背包　{a} / {K(PadBtn.RT)} 放下建筑　{K(PadBtn.North)} 详情{result}　{K(PadBtn.East)} / {K(ModeButton)} 退出手柄模式";
+            if (StructureManager.BackpackTotal > 0)
+                return $"背包放置：←→ 选择建筑　{a} 放在君主脚下　{K(PadBtn.East)} 取消　{K(PadBtn.North)} 详情{result}";
+            return $"{K(PadBtn.North)} 详情{result}　{K(PadBtn.East)} / {K(ModeButton)} 退出手柄模式";
+        }
+
+        /// <summary>Key help on the HUD backpack line: keyboard keys, plus the pad route (mode button, then A / B) while a pad is connected.</summary>
+        public static string BackpackKeys()
+        {
+            var cycle = RogueKeys.Label(RogueKeys.BackpackCycle);
+            var place = RogueKeys.Label(RogueKeys.BackpackPlace);
+            if (Active)
+                return $"[手柄：←→ 切换　{K(PadBtn.South)} 放下　{K(PadBtn.East)} 取消]";
+            if (Connected)
+                return $"[键盘 {cycle} 切换 / {place} 放下　手柄：先按 {K(ModeButton)}，再按 {K(PadBtn.South)} 放下 / {K(PadBtn.East)} 取消]";
+            return $"[{cycle} 切换 / {place} 放下]";
         }
 
         /// <summary>Small hint for the HUD line while a pad is connected but mod mode is off.</summary>

@@ -218,8 +218,9 @@ namespace KingdomRogue.Systems
                         // 2026-11-24：可砍伐的树/灌木也是 Payable（价格 1），不能算「建筑/商店」，否则树林里和城里几乎无处可放
                         var nm = p.gameObject.name;
                         // v3 验收：君主自己（"Player 1"）和坐骑（"Horse Regular"）也是 Payable（买坐骑/共玩加入），站在哪里就把哪里挡死
+                        // 11-27：北欧坐骑叫 "Reindeer_norselands"，按名字过滤漏掉了，君主站哪都被自己的坐骑挡住；改按组件判断
                         if (nm.StartsWith("Player", StringComparison.OrdinalIgnoreCase) || nm.StartsWith("Horse", StringComparison.OrdinalIgnoreCase)
-                            || p.GetComponent<Player>() != null)
+                            || p.GetComponent<Player>() != null || p.TryCast<Steed>() != null || p.TryCast<BoatSailPosition>() != null)
                             continue;
                         if (nm.IndexOf("Tree", StringComparison.OrdinalIgnoreCase) >= 0 || nm.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0)
                             continue;
@@ -284,7 +285,8 @@ namespace KingdomRogue.Systems
 
         public static readonly StructureKind[] BackpackOrder = { StructureKind.Brazier, StructureKind.Barracks, StructureKind.Banner };
         private static StructureKind _selected = StructureKind.Brazier;
-        private const float BackpackGap = 2f;
+        private const float BackpackGap = 1f;
+        private const float BackpackWallGap = 1f;
 
         public static string KindNameCn(StructureKind kind) => kind switch
         {
@@ -350,33 +352,33 @@ namespace KingdomRogue.Systems
         }
 
         /// <summary>G: puts the selected building down at the monarch. Placed buildings cannot be picked up again.</summary>
-        public static void TryPlaceFromBackpack()
+        public static bool TryPlaceFromBackpack()
         {
             var run = RunManager.Run;
             var player = GameAccess.MainPlayer();
             if (run == null || player == null)
-                return;
+                return false;
             if (BackpackTotal <= 0)
             {
                 RunManager.Push("背包是空的", Color.red, 2.5f);
-                return;
+                return false;
             }
             var kind = Selected;
             var x = player.transform.position.x;
             var land = OutOfLand(x);
-            var blockers = CollectBlockers(gap: BackpackGap, dockGap: 4f, wallGap: 1.5f);
+            var blockers = CollectBlockers(gap: BackpackGap, dockGap: 4f, wallGap: BackpackWallGap);
             var blocked = BlockedBy(x, blockers);
             if (land != null)
             {
                 RunManager.Push("无法放下：不能放在水面/码头", Color.red, 3.5f);
                 RogueLog.Info($"Backpack place {kind} refused at x={x:F1}: {land}");
-                return;
+                return false;
             }
             if (blocked != null)
             {
-                RunManager.Push($"无法放下：这里离{blocked}太近（至少相距 {BackpackGap:0} 格）", Color.red, 3.5f);
+                RunManager.Push($"无法放下：这里离{blocked}太近（至少相距 {BackpackGap:0} 格），走开一点再放", Color.red, 3.5f);
                 RogueLog.Info($"Backpack place {kind} refused at x={x:F1}: too close to {blocked} [{string.Join(", ", blockers.Where(b => Mathf.Abs(b.X - x) < b.Gap).Select(b => b.Name + "@" + b.X.ToString("0.#")))}]");
-                return;
+                return false;
             }
 
             run.Backpack[kind.ToString()] = BackpackCount(kind) - 1;
@@ -386,6 +388,7 @@ namespace KingdomRogue.Systems
             RunStore.SaveRun(run);
             RogueLog.Info($"Backpack placed {kind} at x={x:F1} (left {BackpackCount(kind)})");
             RunManager.Push($"放下了{KindNameCn(kind)}（不能收回）", RunManager.SchoolColor(School.Siege));
+            return true;
         }
 
         /// <summary>铸币所: built automatically at the free spot nearest the castle, independent of the monarch.</summary>
