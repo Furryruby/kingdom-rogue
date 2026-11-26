@@ -167,6 +167,9 @@ namespace KingdomRogue.UI
             if (_releasing && !Active && (held == PadBtn.None || now > _releaseDeadline))
                 EndRelease();
 
+            if (!Active && !_releasing && (pressed & (PadBtn.South | PadBtn.East | PadBtn.DDown)) != 0)
+                TracePay(now);
+
             // ── game menu (start / pause menu): hold the mode button to flip the mod switch (the pad twin of F4) ──
             if (GameAccess.InMenu || MenuShown())
             {
@@ -303,7 +306,7 @@ namespace KingdomRogue.UI
             _repeatAt = now + 1f;       // ... and do not start auto-repeating it either
             PadDevice.SetBlocked(true);
             PadDevice.Rumble(0.3f, 0.08f);
-            RogueLog.Info($"[pad] mod mode ON ({(auto ? "panel" : "manual")}), blocking={PadDevice.IsBlocking}");
+            RogueLog.Info($"[pad] mod mode ON ({(auto ? "panel" : "manual")}), blocking={PadDevice.IsBlocking} maps=[{PadDevice.DescribeMaps()}]");
         }
 
         /// <summary>Leaves mod mode; the game's pad maps come back once every button is released (or after 1.5 s).</summary>
@@ -320,8 +323,38 @@ namespace KingdomRogue.UI
 
         private static void EndRelease()
         {
+            var was = PadDevice.IsBlocking;
             _releasing = false;
             PadDevice.SetBlocked(false);
+            if (was)
+                RogueLog.Info("[pad] game input restored: " + PadDevice.DescribeMaps());
+        }
+
+        private static float _nextPayTrace;
+
+        /// <summary>
+        /// Debug mode only: a pay button (A / B / ↓) pressed while the game owns the pad. Logs whether any Joystick map is still off
+        /// and what the monarch has selected, so "the pad cannot pay here" can be told apart from a mod block.
+        /// </summary>
+        private static void TracePay(float now)
+        {
+            if (Plugin.DebugHotkeys == null || !Plugin.DebugHotkeys.Value || now < _nextPayTrace || !GameAccess.IsPlaying)
+                return;
+            _nextPayTrace = now + 2f;
+            var sel = "none";
+            try
+            {
+                var p = GameAccess.MainPlayer()?.selectedPayable;
+                if (p != null)
+                {
+                    string can;
+                    try { can = p.CanPay(GameAccess.MainPlayer()) ? "pay" : "nopay"; }
+                    catch { can = "?"; }
+                    sel = $"{p.name}[{p.GetIl2CppType().Name}]@{p.transform.position.x:F0} price={p.Price} {can}";
+                }
+            }
+            catch (Exception ex) { sel = "? " + ex.Message; }
+            RogueLog.Info($"[pad] pay press (game mode): blocking={PadDevice.IsBlocking} maps=[{PadDevice.DescribeMaps()}] selected={sel}");
         }
 
         private static void Shutdown()
