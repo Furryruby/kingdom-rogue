@@ -37,6 +37,9 @@ namespace KingdomRogue.Systems
             if (start != null)
                 harmony.Patch(start, prefix: new HarmonyMethod(typeof(VoyageEffects), nameof(WharfStart_Prefix)),
                     postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(WharfStart_Postfix)));
+            var bagPay = AccessTools.Method(typeof(CurrencyBagPayable), nameof(CurrencyBagPayable.OnPayHandler));
+            if (bagPay != null)
+                harmony.Patch(bagPay, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(BagPay_Postfix)));
         }
 
         public static void Tick()
@@ -44,6 +47,10 @@ namespace KingdomRogue.Systems
             if (!RunManager.HasRun || Time.time < _nextTick)
                 return;
             _nextTick = Time.time + TickInterval;
+            // Between a campaign switch and RunManager reloading, Run/Stats still belong to the previous campaign; ChangeCurrencyBag would
+            // write that campaign's Hermes bag into the new campaign's save.
+            if (!GameAccess.IsPlaying || RunManager.Run.CampaignKey != GameAccess.CampaignKey)
+                return;
             var s = RunManager.Stats;
             try
             {
@@ -483,23 +490,35 @@ namespace KingdomRogue.Systems
             if (key == null || meta == null)
                 return;
             meta.HermesForcedCampaigns ??= new HashSet<string>();
+            meta.HermesBoughtCampaigns ??= new HashSet<string>();
             var forced = meta.HermesForcedCampaigns.Contains(key);
-            if (!s.HermesPurse && !forced)
+            var bought = meta.HermesBoughtCampaigns.Contains(key);
+            // K17: a Hermes bag that no purse level and no vanilla purchase explains (left in the campaign save by an older build) goes back to the
+            // plain bag. Challenge islands (not ch0_) may start with another bag type and are left alone.
+            var strayCheck = !s.HermesPurse && !forced && !bought && key.StartsWith("ch0_", StringComparison.Ordinal);
+            if (!s.HermesPurse && !forced && !strayCheck)
                 return;
             var player = GameAccess.MainPlayer();
             var wallet = player != null ? player.wallet : null;
             var handler = GameAccess.FindAll<CurrencyBagHandler>().FirstOrDefault(h => h != null);
             if (wallet == null || handler == null)
                 return;
-            var want = s.HermesPurse ? CurrencyBagType.Hermes : CurrencyBagType.Bag;
-            if (s.HermesPurse && !forced)
+            if (strayCheck)
+            {
+                var hermes = handler.GetCurrencyBagByType(CurrencyBagType.Hermes, 0);
+                if (hermes == null || wallet._currencyBag == null || wallet._currencyBag.Pointer != hermes.Pointer)
+                    return;
+                RogueLog.Info($"Purse: stray Hermes bag in {key} (purse level 0, not bought in the vanilla shop) -> plain bag");
+            }
+            var want = s.HermesPurse || bought ? CurrencyBagType.Hermes : CurrencyBagType.Bag;
+            if (s.HermesPurse && !forced && !bought)
             {
                 if (GameAccess.FindAll<CurrencyBagPayable>(includeInactive: true).Any(p => p != null))
                     return;
                 meta.HermesForcedCampaigns.Add(key);
                 RunStore.SaveMeta(meta);
             }
-            else if (!s.HermesPurse)
+            else if (!s.HermesPurse && forced)
             {
                 meta.HermesForcedCampaigns.Remove(key);
                 RunStore.SaveMeta(meta);
@@ -508,7 +527,7 @@ namespace KingdomRogue.Systems
             if (target == null || wallet._currencyBag == target)
                 return;
             handler.ChangeCurrencyBag(want, 0);
-            if (!s.HermesPurse)
+            if (want == CurrencyBagType.Bag)
             {
                 // ChangeCurrencyBag also writes the campaign save; put it back so a reload does not bring Hermes back.
                 try
@@ -521,6 +540,22 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"Purse switched to {want} ({wallet._currencyBag?.name}), saved bag={CampaignSaveData.current?.unlockedCurrencyBagType}");
             if (s.HermesPurse)
                 RunManager.Push("赫尔墨斯钱袋：钱袋扩容了", RunManager.SchoolColor(School.Treasury));
+        }
+
+        private static void BagPay_Postfix(CurrencyBagPayable __instance)
+        {
+            try
+            {
+                var key = GameAccess.CampaignKey;
+                var meta = RunManager.Meta;
+                if (__instance == null || key == null || meta == null || __instance.UnlocksCurrencyBagType != CurrencyBagType.Hermes)
+                    return;
+                meta.HermesBoughtCampaigns ??= new HashSet<string>();
+                if (meta.HermesBoughtCampaigns.Add(key))
+                    RunStore.SaveMeta(meta);
+                RogueLog.Info($"Purse: Hermes bag bought in the vanilla shop ({key})");
+            }
+            catch (Exception ex) { RogueLog.Debug("BagPay_Postfix: " + ex.Message); }
         }
 
         // ───────────── Debug ─────────────

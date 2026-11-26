@@ -147,6 +147,8 @@ namespace KingdomRogue.Run
         public int BestDawns { get; set; }
         public int BestPicks { get; set; }
         public HashSet<string> HermesForcedCampaigns { get; set; } = new();
+        /// <summary>Campaigns where the monarch bought the vanilla bag upgrade (CurrencyBagPayable): their Hermes bag is legitimate.</summary>
+        public HashSet<string> HermesBoughtCampaigns { get; set; } = new();
 
         // ───────────── Difficulty manager (§4): highest unlocked crown level and wins per level ─────────────
         /// <summary>Highest unlocked crown level (0 = only the baseline). Missing in old meta.json = 0.</summary>
