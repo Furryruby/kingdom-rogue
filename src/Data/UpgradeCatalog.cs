@@ -220,7 +220,7 @@ namespace KingdomRogue.Data
             {
                 Id = "hunt_instinct", School = School.Hunt, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 3,
                 Name = "猎人本能",
-                Desc = n => $"弓手对野生动物 {100 * n}% 概率造成双倍伤害（每满 100% 必定多 1 倍：当前必定 ×{1 + n}）",
+                Desc = n => $"弓手对野生动物的加成 +{100 * n}%：每满 100% 必定多 1 倍，即必定造成 {1 + n} 倍伤害（与其他双倍伤害概率相加）",
                 Apply = (s, n) => s.WildlifeDamageMult += 1f * n,
             });
             Add(new UpgradeDef
