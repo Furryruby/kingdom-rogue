@@ -32,7 +32,7 @@
 | 8.6 | N2 坚皮（建议用 Shift+F8 叠满 5 层）+ LogDamage | 小怪生成时 `[negative] N2 hard skin: TrollWeak +1 hp` |
 | 8.7 | N3 面具成群（11-27 起替换贪婪成群）：入夜 | `[negative] wave <名> (Regular): TrollMedium+2n -> m enemies` |
 | 8.8 | N4 断弦 / N5 怠工：Shift+F11 | `[stats]` 中 `ArcherCooldownMult` = 1+0.05n、`WorkerWorkTimeMult` = 1/(1−0.1n)（与卡牌相乘） |
-| 8.9 | N6 白日骚扰：白天过中午 | `[negative] N6 noon raid: 2n small trolls (n/side) at L@x(portal), R@x(portal)`；屏幕提示「白日骚扰」；同一天不重复。这批小怪白天不撤退：`Troll.ShouldRetreat` 白天对它们返回 false（携带战利品的除外），第一次压制时日志 `[negative] N6 raider TrollWeak @x: daytime retreat suppressed until nightfall`；入夜后清除标记，按普通夜怪处理，第二天黎明照常撤退。**需目测**：中午到傍晚之间它们一直朝城墙走 |
+| 8.9 | N6 白日骚扰：白天过中午 | `[negative] N6 noon raid: 2n small trolls (n/side, 2 as vanilla portal waves) at L(portal wave), R(portal wave)`（11-27 起走原版 `SpawnWave`；某侧刷不出时退回旧做法，显示 `L@x(edge)`）；屏幕提示「白日骚扰」；同一天不重复。这批小怪白天不撤退：`Troll.ShouldRetreat` 白天对它们返回 false（携带战利品的除外），第一次压制时日志 `[negative] N6 raider TrollWeak @x: daytime retreat suppressed until nightfall`；入夜后清除标记，按普通夜怪处理，第二天黎明照常撤退。**需目测**：中午到傍晚之间它们一直朝城墙走 |
 | 8.9b | 读档后白天不撤退（判断为原版行为，记录） | 夜里刷的怪在黎明自动存档里被保存，读档后白天仍留在城墙边。推测原因在原版存档（未在游戏内单独复现）：`EnemyData` 只存 `shouldRetreat`，不存 `retreatAtDawn`；黎明的撤退由 `Enemy.HandleOnDayStart` 在黎明那一刻触发，读档时黎明已经过去不会再触发，存档时还没被标记撤退的怪读回来就不会走。mod 没有任何代码改写 `shouldRetreat` / `retreatAtDawn` / `EnemyManager.Retreat`（R9 王冠猎手的标记在黎明清空，读档后也是空的；N6 标记只在当天中午到入夜之间存在；Ctrl+F10 用的是原版 `SpawnWaveImmediate`） |
 | 8.10 | N7 朽墙：入夜 | `[negative] N7 wall decay: k walls lost h hp (10n% of max each, min 1 left)`；城墙血量下降但不会被打到 0 |
 | 8.11 | N8 歉收：白天看农田收获 | 偶尔出现 `[negative] N8 poor harvest: farm 2 -> 1 (15%)`；产出为 1 时不再扣 |

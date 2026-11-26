@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using KingdomRogue.Core;
 using KingdomRogue.Run;
@@ -52,8 +53,12 @@ namespace KingdomRogue.Systems
             });
             Try("WorkableTree.OnJobFinish", () => harmony.Patch(AccessTools.Method(typeof(WorkableTree), nameof(WorkableTree.OnJobFinish)),
                 prefix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Prefix)), postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Postfix))));
-            Try("Farmer.ShouldFarm", () => harmony.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.ShouldFarm)),
-                postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(ShouldFarm_Postfix))));
+            Try("Farmer behaviour / Kingdom.isSafe", () =>
+            {
+                var n = PatchFarmerScope(harmony);
+                harmony.Patch(AccessTools.PropertyGetter(typeof(Kingdom), nameof(Kingdom.isSafe)), postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(IsSafe_Postfix)));
+                RogueLog.Info($"[farmer] 勤勉农夫 hooks: {n} farmer routine method(s) + Kingdom.isSafe");
+            });
             Try("Farmer.ShouldFlee", () => harmony.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.ShouldFlee)),
                 postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(ShouldFlee_Postfix))));
         }
@@ -374,21 +379,64 @@ namespace KingdomRogue.Systems
 
         private static bool Tireless => RunManager.HasRun && RunManager.Stats.TirelessFarmers;
 
-        private static void ShouldFarm_Postfix(Farmer __instance, ref bool __result)
+        /// <summary>Farmer whose behaviour routine (or its interrupt check) is running right now, when 勤勉农夫 applies to it.</summary>
+        private static Farmer _farmScope;
+        private static readonly Dictionary<Type, PropertyInfo> FarmerOf = new();
+
+        private static int _farmScopeFrame;
+
+        /// <summary>
+        /// <c>Farmer.ShouldFarm</c> is only "has a farmland". The farm routine's interrupt check (closure b__0 of
+        /// <c>Farmer.Behaviour</c>) reads <c>Kingdom.isSafe</c>, which is false while enemies threaten the kingdom; while that check or the routine
+        /// runs for a tireless farmer, isSafe reads true. Both are compiler-generated nested types, found by name.
+        /// </summary>
+        private static int PatchFarmerScope(Harmony harmony)
         {
-            if (__result || !Tireless || !RunManager.IsNight || __instance == null)
+            var count = 0;
+            foreach (var t in typeof(Farmer).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                MethodInfo m = null;
+                if (t.Name.StartsWith("_Behaviour_d__"))
+                    m = AccessTools.Method(t, "MoveNext");
+                else if (t.Name.StartsWith("__c__DisplayClass"))
+                    m = AccessTools.Method(t, "_Behaviour_b__0");
+                var owner = m != null ? AccessTools.Property(t, "__4__this") : null;
+                if (owner == null || owner.PropertyType != typeof(Farmer))
+                    continue;
+                FarmerOf[t] = owner;
+                harmony.Patch(m, prefix: new HarmonyMethod(typeof(HarvestEffects), nameof(FarmScope_Prefix)),
+                    postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(FarmScope_Postfix)));
+                count++;
+            }
+            return count;
+        }
+
+        private static void FarmScope_Prefix(object __instance, out Farmer __state)
+        {
+            __state = _farmScope;
+            if (!Tireless || __instance == null)
                 return;
             try
             {
-                if ((__instance._farmland == null && __instance.target == null) || KingdomEffects.IsWinter() || __instance.IsInert())
+                if (!FarmerOf.TryGetValue(__instance.GetType(), out var owner) || owner.GetValue(__instance) is not Farmer f)
                     return;
-                __result = true;
-                if (Time.time >= _nextFarmerLog)
-                {
-                    _nextFarmerLog = Time.time + 30f;
-                    RogueLog.Info($"[farmer] 勤勉农夫: {__instance.name} keeps farming at night (x={__instance.transform.position.x:0})");
-                }
+                _farmScope = f._farmland != null && !KingdomEffects.IsWinter() && !f.IsInert() ? f : null;
+                _farmScopeFrame = Time.frameCount;
             }
+            catch { }
+        }
+
+        private static void FarmScope_Postfix(Farmer __state) => _farmScope = __state;
+
+        private static void IsSafe_Postfix(ref bool __result)
+        {
+            if (__result || _farmScope == null || _farmScopeFrame != Time.frameCount)
+                return;
+            __result = true;
+            if (Time.time < _nextFarmerLog)
+                return;
+            _nextFarmerLog = Time.time + 30f;
+            try { RogueLog.Info($"[farmer] 勤勉农夫: {_farmScope.name} keeps farming at {(RunManager.IsNight ? "night" : "an unsafe time")} (x={_farmScope.transform.position.x:0})"); }
             catch { }
         }
 

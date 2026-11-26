@@ -251,8 +251,16 @@ namespace KingdomRogue.Run
                     .ToList();
                 var spawned = 0;
                 var where = new List<string>();
+                var waves = 0;
                 foreach (var side in new[] { -1f, 1f })
                 {
+                    if (Systems.DifficultyHooks.SpawnNoonWave(side < 0 ? Side.Left : Side.Right, perSide))
+                    {
+                        waves++;
+                        spawned += perSide;
+                        where.Add($"{(side < 0 ? "L" : "R")}(portal wave)");
+                        continue;
+                    }
                     var portal = portals.Where(p => Mathf.Sign(p.transform.position.x - castleX) == side)
                         .OrderBy(p => Mathf.Abs(p.transform.position.x - castleX)).FirstOrDefault();
                     var pos = portal != null ? portal.transform.position - new Vector3(side * 2f, 0f, 0f) : new Vector3(castleX + side * 60f, GameAccess.GroundY(), 0f);
@@ -268,9 +276,19 @@ namespace KingdomRogue.Run
                         e.shouldRetreat = false;
                         e.retreatAtDawn = true;
                         NoonRaiderIds.Add(e.gameObject.GetInstanceID());
+                        try
+                        {
+                            em.AddEnemy(e);
+                            if (e.GetComponent<Troll>() is { } t)
+                            {
+                                t.targX = castleX;
+                                t._mover?.SetGoal(castleX, t.WalkSpeed);
+                            }
+                        }
+                        catch (Exception ex) { RogueLog.Debug("N6 fallback raider: " + ex.Message); }
                     }
                 }
-                RogueLog.Info($"[negative] N6 noon raid: {spawned} small trolls ({perSide}/side) at {string.Join(", ", where)}");
+                RogueLog.Info($"[negative] N6 noon raid: {spawned} small trolls ({perSide}/side, {waves} as vanilla portal waves) at {string.Join(", ", where)}");
                 if (spawned > 0)
                     RunManager.Push($"白日骚扰：两侧各有 {perSide} 只小怪来袭", new Color(1f, 0.55f, 0.35f), 6f);
             }
@@ -282,11 +300,14 @@ namespace KingdomRogue.Run
         /// DifficultyHooks keeps them attacking until nightfall, after which they are ordinary night trolls that retreat at the next dawn.
         /// </summary>
         public static readonly HashSet<int> NoonRaiderIds = new();
+        /// <summary>Wave ids of this afternoon's N6 portal waves; their trolls join <see cref="NoonRaiderIds"/> as they spawn.</summary>
+        public static readonly HashSet<uint> NoonWaveIds = new();
 
         /// <summary>From RunManager.OnNightfall.</summary>
         public static void OnNightfall()
         {
             NoonRaiderIds.Clear();
+            NoonWaveIds.Clear();
             var n = Stacks("N7");
             if (n <= 0)
                 return;
