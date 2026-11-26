@@ -151,10 +151,17 @@ namespace KingdomRogue.Run
         // ───────────── first-trigger log ─────────────
 
         private static readonly HashSet<CrownKind> Noted = new();
+        private static string _notedRun;
 
-        /// <summary>Logs the first time a line actually changes something in this run (one line per kind; reset with the run / level).</summary>
+        /// <summary>Logs the first time a line actually changes something in this run (one line per kind per run and session; level changes do not reset it).</summary>
         public static void NoteFirst(CrownKind k, string detail)
         {
+            var runKey = Run != null ? $"{Run.CampaignKey}/{Run.RunId}" : null;
+            if (runKey != _notedRun)
+            {
+                _notedRun = runKey;
+                Noted.Clear();
+            }
             if (!Noted.Add(k))
                 return;
             RogueLog.Info($"[difficulty] first {DifficultyRules.Def(k).Id} (tier {TierNow(k)}{(IsEarly(k) && !CrownInForce ? ", start penalty" : "")}): {detail}");
@@ -262,7 +269,6 @@ namespace KingdomRogue.Run
             {
                 _forceRun = key;
                 _forceLast = now;
-                Noted.Clear();
                 return;
             }
             if (now == _forceLast)
