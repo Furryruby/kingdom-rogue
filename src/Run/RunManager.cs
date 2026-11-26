@@ -64,8 +64,11 @@ namespace KingdomRogue.Run
         private static float _offerRemindAt;
         private static string OfferKind => Run.OfferIsContract ? "contract" : Run.OfferIsHeirloom ? "heirloom" : "draft";
 
-        /// <summary>Anything that must freeze the game: a pending draft or contract, the legacy shop or the crown panel.</summary>
-        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen || DraftPending;
+        /// <summary>K16: the F6 / Y details panel (MOD 菜单) is on screen; written every frame by RogueDriver.</summary>
+        public static bool DetailsOpen;
+
+        /// <summary>Anything that must freeze the game: a pending draft or contract, the legacy shop, the crown panel or the details panel.</summary>
+        public static bool WantsPause => LegacyPanelOpen || CrownPanelOpen || ContractOpen || DraftPending || (HasRun && DetailsOpen);
 
         /// <summary>Cards offered per contract: 3, +1 with 恶魔行家.</summary>
         public static int ContractChoiceCount => Math.Min(MaxOfferSize, 3 + LegacyShop.ContractExtraChoices);

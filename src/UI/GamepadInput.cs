@@ -411,7 +411,7 @@ namespace KingdomRogue.UI
             if (RunManager.ContractOpen)
                 return $"←→ 选择契约　{a} 签订　{K(PadBtn.North)} 详情　（契约必须签订）";
             if (UiDetails)
-                return $"↑↓ 滚动　{K(PadBtn.LB)}{K(PadBtn.RB)} 切换「本局强化 / 流派羁绊」页　{K(PadBtn.North)} 关闭详情　{K(PadBtn.East)} 退出手柄模式";
+                return $"↑↓ 滚动　{K(PadBtn.LB)}{K(PadBtn.RB)} 切换「本局强化 / 流派羁绊 / 负面效果」页　{K(PadBtn.North)} / {K(PadBtn.East)} 关闭详情（游戏暂停中）";
             if (UiOfferShown)
             {
                 var run = RunManager.Run;
