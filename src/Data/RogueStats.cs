@@ -8,6 +8,8 @@ namespace KingdomRogue.Data
     {
         // Economy
         public float CoinBonusChance;
+        /// <summary>金库士气: main-purse coins and gems raise attack speed (StatApplier.MoraleBonus).</summary>
+        public bool TreasuryMorale;
         public float InterestPct;
         public int InterestCap;
         public float InterestCapMult = 1f;

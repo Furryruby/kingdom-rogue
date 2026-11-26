@@ -160,6 +160,16 @@ namespace KingdomRogue.Data
             AddCard("eco_compound", School.Treasury, Tier.Advanced, Rarity.Epic, 1, "复利契据",
                 _ => "利息比例 +5%，利息上限 ×3（需要已拥有皇家银行；皇家银行被夺走后失效）",
                 (s, _) => { s.InterestPct += 0.05f; s.InterestCapMult *= 3f; }, requires: "eco_interest");
+            AddCard("eco_morale", School.Treasury, Tier.Advanced, Rarity.Rare, 1, "金库士气",
+                _ => $"君主主钱袋里每枚金币使我方攻击速度 +1%，每颗宝石 +5%（备用钱袋不算，最多 +{StatApplier.MoraleCap * 100f:0}%）；" +
+                     $"作用于弓手、骑士、忍者、狂战士、长枪兵{MoraleNow()}",
+                (s, _) => s.TreasuryMorale = true);
+        }
+
+        private static string MoraleNow()
+        {
+            try { return Run.RunManager.HasRun && Run.RunManager.Stats.TreasuryMorale ? $"。当前 +{StatApplier.MoraleBonus * 100f:0}%" : ""; }
+            catch { return ""; }
         }
 
         // ───────────── 🟢 丰收 ─────────────

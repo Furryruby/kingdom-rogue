@@ -51,6 +51,38 @@ namespace KingdomRogue.Systems
 
         public static void ForceNextTick() => _next = 0f;
 
+        public const float MoraleCap = 0.6f;
+
+        /// <summary>金库士气: attack-speed bonus (0..<see cref="MoraleCap"/>) from the coins and gems in the main purse, refreshed every tick.</summary>
+        public static float MoraleBonus { get; private set; }
+
+        private static float _loggedMorale;
+
+        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X).</summary>
+        private static float AttackSpeedFactor => 1f / (1f + MoraleBonus);
+
+        private static void UpdateMorale(RogueStats s)
+        {
+            int coins = 0, gems = 0;
+            var bonus = 0f;
+            if (s.TreasuryMorale)
+            {
+                var w = GameAccess.MainPlayer()?.wallet;
+                if (w != null)
+                {
+                    coins = w.Coins;
+                    gems = w.Gems;
+                }
+                bonus = Mathf.Min(MoraleCap, coins * 0.01f + gems * 0.05f);
+            }
+            MoraleBonus = bonus;
+            if (Mathf.Abs(bonus - _loggedMorale) >= 0.05f || (bonus <= 0f && _loggedMorale > 0f))
+            {
+                _loggedMorale = bonus;
+                RogueLog.Info($"[morale] coins={coins} gems={gems} -> attack speed +{bonus * 100f:0}% (cooldown x{AttackSpeedFactor:0.###})");
+            }
+        }
+
         public static void Tick()
         {
             if (!GameAccess.IsPlaying || Time.time < _next)
@@ -59,8 +91,10 @@ namespace KingdomRogue.Systems
 
             var s = RunManager.Stats;
             Seen.Clear();
+            try { UpdateMorale(s); } catch (Exception ex) { RogueLog.Debug("UpdateMorale: " + ex.Message); }
             try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
             try { ApplyKnights(s); } catch (Exception ex) { RogueLog.Debug("ApplyKnights: " + ex.Message); }
+            try { ApplyFighters(); } catch (Exception ex) { RogueLog.Debug("ApplyFighters: " + ex.Message); }
             try { ApplyCivilians(s); } catch (Exception ex) { RogueLog.Debug("ApplyCivilians: " + ex.Message); }
             try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
             try { ApplySteeds(s); } catch (Exception ex) { RogueLog.Debug("ApplySteeds: " + ex.Message); }
@@ -122,6 +156,7 @@ namespace KingdomRogue.Systems
                     cd *= s.NightArcherCooldownMult;
                 if (s.WallsideCooldownMult < 1f && KingdomEffects.NearWall(a.transform.position.x, 3f))
                     cd *= s.WallsideCooldownMult;
+                cd *= AttackSpeedFactor;
                 cd = Mathf.Max(0.25f, cd);
                 var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
                 a.shootCooldownTime = b[0] * cd;
@@ -141,8 +176,30 @@ namespace KingdomRogue.Systems
                 if (k == null)
                     continue;
                 var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage });
-                k._slashCooldown = b[0] * s.KnightCooldownMult;
+                k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor;
                 k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult));
+            }
+        }
+
+        /// <summary>Attack cooldowns of the map-bound fighters (berserkers are handled with their health in <see cref="ApplyMapUnits"/>).</summary>
+        private static void ApplyFighters()
+        {
+            foreach (var n in GameAccess.FindAll<Ninja>())
+            {
+                if (n == null)
+                    continue;
+                var b = GetBase(n, () => new[] { n._strikeCooldown });
+                n._strikeCooldown = b[0] * AttackSpeedFactor;
+            }
+            foreach (var p in GameAccess.FindAll<Pikeman>())
+            {
+                if (p == null)
+                    continue;
+                var r = p._attackCooldown;
+                var b = GetBase(p, () => new[] { r.min, r.max });
+                r.min = b[0] * AttackSpeedFactor;
+                r.max = b[1] * AttackSpeedFactor;
+                p._attackCooldown = r;
             }
         }
 
@@ -242,8 +299,9 @@ namespace KingdomRogue.Systems
                 var d = b.damageable != null ? b.damageable : b.GetComponent<Damageable>();
                 if (d == null || d.isDead)
                     continue;
-                // base[0] = vanilla max HP, base[1] = max HP currently applied (so the delta can be healed in / clamped out).
-                var v = GetBase(b, () => new float[] { d.initialHitPoints, d.initialHitPoints });
+                // base[0] = vanilla max HP, base[1] = max HP currently applied (so the delta can be healed in / clamped out), base[2] = attack cooldown.
+                var v = GetBase(b, () => new float[] { d.initialHitPoints, d.initialHitPoints, b.attackCooldown });
+                b.attackCooldown = v[2] * AttackSpeedFactor;
                 var target = Mathf.Max(1, Mathf.RoundToInt(v[0] * s.BerserkerHpMult));
                 var applied = (int)v[1];
                 if (target == applied)
