@@ -25,15 +25,18 @@ namespace KingdomRogue.UI
 
         private const int MaxRuleRows = 9;
 
-        private static int Highest => Math.Max(0, RunManager.Meta?.HighestCrown ?? 0);
+        private static int Highest => DifficultyManager.SelectableHighest;
 
         private static void EnsureInit()
         {
-            if (_init)
-                return;
-            _init = true;
-            _level = Mathf.Clamp(RunManager.Meta?.SelectedCrown ?? 0, 0, Highest);
-            _blessing = 0;
+            if (!_init)
+            {
+                _init = true;
+                _level = RunManager.Meta?.SelectedCrown ?? 0;
+                _blessing = 0;
+            }
+            // Insert / cfg can switch the test unlock while the panel is open.
+            _level = Mathf.Clamp(_level, 0, Highest);
         }
 
         public static void HandleKeys()
@@ -79,7 +82,7 @@ namespace KingdomRogue.UI
                 Confirm();
         }
 
-        private static void Change(int delta) => _level = Mathf.Clamp(_level + delta, 0, Math.Min(Highest, DifficultyRules.MaxLevel));
+        private static void Change(int delta) => _level = Mathf.Clamp(_level + delta, 0, Highest);
 
         private static void Confirm()
         {
@@ -115,7 +118,7 @@ namespace KingdomRogue.UI
             var left = new Rect(x + Px(24), yy, Px(70), Px(46));
             var right = new Rect(x + Px(24) + Px(420), yy, Px(70), Px(46));
             DrawButton(left, "◀", new Color(0.4f, 0.45f, 0.6f), _level > 0);
-            DrawButton(right, "▶", new Color(0.4f, 0.45f, 0.6f), _level < Math.Min(Highest, DifficultyRules.MaxLevel));
+            DrawButton(right, "▶", new Color(0.4f, 0.45f, 0.6f), _level < Highest);
             GUI.Label(new Rect(x + Px(24) + Px(80), yy, Px(330), Px(46)), $"<color=#FFB74D>王冠 {_level}</color>" +
                 (_level == 0 ? " <color=#9E9E9E>（原版非常困难）</color>" : DifficultyRules.IsBigStep(_level) ? " <color=#FF9E40>大提升</color>" : ""), UiKit.Title);
             if (Clicked(left))
@@ -124,9 +127,15 @@ namespace KingdomRogue.UI
                 Change(1);
 
             var info = new StringBuilder();
-            info.Append($"已解锁 0–{Highest} 级");
-            if (Highest < DifficultyRules.MaxLevel)
-                info.Append($"　<color=#9E9E9E>以当前最高等级通关一个王朝后解锁 {Highest + 1} 级</color>");
+            var real = Math.Max(0, meta?.HighestCrown ?? 0);
+            if (DifficultyManager.TestUnlockAll)
+                info.Append($"<color=#FF80AB>测试：全部解锁</color>　<color=#9E9E9E>真实进度 0–{real} 级，不会改写</color>");
+            else
+            {
+                info.Append($"已解锁 0–{Highest} 级");
+                if (Highest < DifficultyRules.MaxLevel)
+                    info.Append($"　<color=#9E9E9E>以当前最高等级通关一个王朝后解锁 {Highest + 1} 级</color>");
+            }
             info.Append($"　传承点加成 <color=#FFD54F>×{(10 + _level) / 10f:0.0#}</color>");
             GUI.Label(new Rect(x + Px(530), yy + Px(2), w - Px(550), Px(44)), info.ToString(), Body);
 

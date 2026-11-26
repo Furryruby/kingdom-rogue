@@ -473,7 +473,15 @@ namespace KingdomRogue.Run
                 run.PenaltyPool = DifficultyRules.Penalties.OrderBy(_ => Rng.Next()).Select(p => p.Id).ToList();
         }
 
-        public static bool IsUnlocked(int level) => RunManager.Meta != null && level <= RunManager.Meta.HighestCrown;
+        /// <summary>K14: cfg Difficulty.UnlockAllCrowns or debug mode (Insert) make every level selectable without touching meta.HighestCrown.</summary>
+        public static bool TestUnlockAll =>
+            DifficultyConfig.UnlockAllCrowns?.Value == true || Plugin.DebugHotkeys?.Value == true;
+
+        /// <summary>Highest level the crown panel lets the player pick: the real unlock, or 15 in test mode.</summary>
+        public static int SelectableHighest =>
+            TestUnlockAll ? DifficultyRules.MaxLevel : Math.Min(DifficultyRules.MaxLevel, Math.Max(0, RunManager.Meta?.HighestCrown ?? 0));
+
+        public static bool IsUnlocked(int level) => RunManager.Meta != null && level <= SelectableHighest;
 
         public static List<StartOption> PenaltiesFor(int level)
         {
@@ -489,7 +497,7 @@ namespace KingdomRogue.Run
             var run = Run;
             if (run == null || !run.CrownOpen)
                 return;
-            level = DifficultyRules.Clamp(Math.Min(level, RunManager.Meta?.HighestCrown ?? 0));
+            level = DifficultyRules.Clamp(Math.Min(level, SelectableHighest));
             run.CrownLevel = level;
             run.CrownLocked = true;
             run.CrownOpen = false;
@@ -513,7 +521,7 @@ namespace KingdomRogue.Run
             RunManager.RebuildStats();
             StatApplier.ForceNextTick();
             RunStore.SaveRun(run);
-            RogueLog.Info($"[difficulty] crown={level} chosen; blessing={blessingId}; penalties=[{string.Join(",", PenaltiesFor(level).Select(p => p.Id))}]; start effects: {(lines.Count == 0 ? "none" : string.Join("; ", lines))}");
+            RogueLog.Info($"[difficulty] crown={level} chosen (selectable 0-{SelectableHighest}, real unlock {RunManager.Meta?.HighestCrown ?? 0}{(TestUnlockAll ? ", test unlock-all" : "")}); blessing={blessingId}; penalties=[{string.Join(",", PenaltiesFor(level).Select(p => p.Id))}]; start effects: {(lines.Count == 0 ? "none" : string.Join("; ", lines))}");
             RunManager.Push($"王冠 {level}：{(lines.Count == 0 ? "没有开局效果" : string.Join("，", lines))}", new Color(1f, 0.85f, 0.3f), 9f);
         }
 
@@ -664,6 +672,11 @@ namespace KingdomRogue.Run
             if (Practice)
                 return "练习模式：不计入王冠解锁";
             var level = DifficultyRules.Clamp(Run.CrownLevel);
+            if (level > meta.HighestCrown)
+            {
+                RogueLog.Info($"[difficulty] campaign won at crown={level} (above the real unlock {meta.HighestCrown}, picked via UnlockAllCrowns/debug): meta unchanged");
+                return $"在王冠 {level} 级通关（测试解锁的等级，不计入解锁进度）";
+            }
             var key = level.ToString();
             meta.CrownWins[key] = (meta.CrownWins.TryGetValue(key, out var n) ? n : 0) + 1;
             var text = $"在王冠 {level} 级通关（累计 {meta.CrownWins[key]} 次）";
@@ -821,7 +834,7 @@ namespace KingdomRogue.Run
                 lines.Add("<b>王冠</b>：练习模式（和平存档或 cfg Practice）——不替换难度、不应用王冠规则、不计入解锁与传承加成");
                 return lines;
             }
-            lines.Add($"<b><color=#FFB74D>王冠 {Level} 级</color></b>　已解锁到 {meta?.HighestCrown ?? 0} 级　传承点加成 ×{CrownLevel.LegacyBonusTenths / 10f:0.0#}" + (run.CrownLocked ? "" : "（尚未选择）"));
+            lines.Add($"<b><color=#FFB74D>王冠 {Level} 级</color></b>　已解锁到 {meta?.HighestCrown ?? 0} 级{(TestUnlockAll ? "<color=#FF80AB>（测试：全部解锁）</color>" : "")}　传承点加成 ×{CrownLevel.LegacyBonusTenths / 10f:0.0#}" + (run.CrownLocked ? "" : "（尚未选择）"));
             lines.Add(CrownInForce
                 ? $"      <color=#FF9E40>已生效（第 {ActivateAfterDay} 个黎明起；当前第 {run.DawnCount} 个黎明）</color>"
                 : $"      <color=#7CE08A>尚未生效：前 {ActivateAfterDay} 天按 0 级（原版非常困难），第 {ActivateAfterDay + 1} 天黎明起生效（当前第 {run.DawnCount} 个黎明）</color>");
