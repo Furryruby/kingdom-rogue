@@ -15,6 +15,8 @@ namespace KingdomRogue.Data
         public float PriceDiscount;
         public int GemEveryNDawns;
         public int BeggarsPerDawn;
+        /// <summary>流民归心: vagrants leave their camps and wait at the town gate (HarvestEffects).</summary>
+        public bool BeggarRally;
         public int ExtraDraftChoices;
         /// <summary>Extra reroll charges granted on every new island (crown bond, 命运丝线, 命运骰子); the base 3 is RunManager.BaseRerollsPerIsland.</summary>
         public int RerollsPerIsland;

@@ -193,6 +193,9 @@ namespace KingdomRogue.Data
             AddCard("harvest_granary", School.Harvest, Tier.Advanced, Rarity.Rare, 1, "冬储粮仓",
                 _ => "冬季每天黎明，每块农田仍上交 2 枚金币",
                 (s, _) => s.WinterCoinsPerFarmland += 2);
+            AddCard("harvest_rally", School.Harvest, Tier.Advanced, Rarity.Rare, 1, "流民归心",
+                _ => $"流民离开营地，跑到城门内侧等待雇佣（同时最多 {HarvestEffects.RallyCap} 名）；营地照原版继续再生流民",
+                (s, _) => s.BeggarRally = true);
         }
 
         // ───────────── 🟤 狩猎 ─────────────
