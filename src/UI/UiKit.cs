@@ -43,6 +43,48 @@ namespace KingdomRogue.UI
             return ev != null && Contains(r, ev.mousePosition);
         }
 
+        private static bool _calcHeightBroken;
+
+        /// <summary>Height a wrapped label needs at <paramref name="width"/>: GUIStyle.CalcHeight when the IL2CPP build has it, else an estimate from the glyph widths.</summary>
+        public static float TextHeight(GUIStyle style, string text, float width)
+        {
+            if (style == null || string.IsNullOrEmpty(text) || width <= 1f)
+                return 0f;
+            if (!_calcHeightBroken)
+            {
+                try
+                {
+                    var h = style.CalcHeight(new GUIContent(text), width);
+                    if (h > 0f)
+                        return h;
+                }
+                catch { _calcHeightBroken = true; }
+            }
+            return EstimateLines(text, width, style.fontSize) * LineHeight(style);
+        }
+
+        public static float LineHeight(GUIStyle style) => Mathf.Ceil((style?.fontSize ?? 14) * 1.35f);
+
+        /// <summary>Wrapped line count: CJK / full-width glyphs count one em, the rest about half; rich-text tags take no room.</summary>
+        public static int EstimateLines(string text, float width, int fontSize)
+        {
+            var em = Mathf.Max(1, fontSize);
+            var lines = 0;
+            foreach (var para in text.Split('\n'))
+            {
+                var w = 0f;
+                var inTag = false;
+                foreach (var ch in para)
+                {
+                    if (ch == '<') { inTag = true; continue; }
+                    if (inTag) { if (ch == '>') inTag = false; continue; }
+                    w += ch >= 0x2E80 ? em : ch == ' ' ? em * 0.3f : em * 0.58f;
+                }
+                lines += Mathf.Max(1, Mathf.CeilToInt(w * 1.04f / width));
+            }
+            return Mathf.Max(1, lines);
+        }
+
         public static string Hex(Color c)
         {
             static int B(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 255f), 0, 255);

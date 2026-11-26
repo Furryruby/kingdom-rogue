@@ -21,7 +21,7 @@ namespace KingdomRogue.UI
 
         private Font _font;
         private bool _fontTried;
-        private GUIStyle _title, _body, _small, _cardName, _hud, _toast, _detailsStyle;
+        private GUIStyle _title, _body, _small, _smallCenter, _cardName, _hud, _toast, _detailsStyle;
         private GUIStyle _fillPanel, _fillCard, _fillCardHover, _fillSolid;
         private Texture2D _texPanel, _texCard, _texCardHover, _texShade;
         private float _scale = 1f;
@@ -640,6 +640,7 @@ namespace KingdomRogue.UI
             _cardName = Make(21, FontStyle.Bold, TextAnchor.UpperLeft, true);
             _body = Make(16, FontStyle.Normal, TextAnchor.UpperLeft, true);
             _small = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, true);
+            _smallCenter = Make(14, FontStyle.Normal, TextAnchor.MiddleCenter, false);
             _badge = Make(14, FontStyle.Bold, TextAnchor.UpperRight, false);
             _hud = Make(15, FontStyle.Bold, TextAnchor.UpperLeft, false);
             _toast = Make(17, FontStyle.Bold, TextAnchor.MiddleRight, false);
@@ -862,17 +863,41 @@ namespace KingdomRogue.UI
         {
             var ids = RunManager.Run.NegativeChoice;
             var n = ids.Count;
-            float cardH = Px(170), gap = Px(14), cardW = Px(360);
+            float gap = Px(14), pad = Px(12);
+            var cardW = Mathf.Min(Px(440), (Screen.width - Px(80) - (n - 1) * gap) / Mathf.Max(1, n));
             var cardsW = n * cardW + (n - 1) * gap;
-            var totalW = Mathf.Max(cardsW, Px(800));
+            var totalW = Mathf.Min(Mathf.Max(cardsW, Px(960)), Screen.width - Px(40));
             var x0 = (Screen.width - totalW) / 2f;
             var cardsX0 = (Screen.width - cardsW) / 2f;
-            var y0 = Px(70);
 
-            Fill(new Rect(x0 - Px(16), y0 - Px(48), totalW + Px(32), cardH + Px(96)), _fillPanel);
+            // Card height follows the longest wrapped description, so a second line is never cut.
+            var textW = cardW - pad * 2;
+            var effH = 0f;
+            var nowH = 0f;
+            for (var i = 0; i < n; i++)
+            {
+                var def = NegativeEffects.Get(ids[i]);
+                if (def == null)
+                    continue;
+                var have = NegativeEffects.Stacks(def.Id);
+                effH = Mathf.Max(effH, UiKit.TextHeight(_body, $"选后：{def.Effect(have + 1)}", textW));
+                if (have > 0)
+                    nowH = Mathf.Max(nowH, UiKit.TextHeight(_small, $"现在：{def.Effect(have)}", textW));
+            }
+            effH += Px(4);
+            if (nowH > 0f)
+                nowH += Px(4);
+            var cardH = Px(14) + Px(56) + effH + nowH + Px(12);
+
+            var titleH = Px(34);
+            var hintH = Px(24);
+            var y0 = Px(30) + titleH + hintH + Px(8);
+            Fill(new Rect(x0 - Px(16), Px(22), totalW + Px(32), y0 - Px(22) + cardH + Px(40)), _fillPanel);
             var queued = RunManager.Run.NegativeQueue.Count;
-            GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)),
-                $"<color=#FF8A65>先见：从两个负面效果中选一个承受（游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}）</color>　｜　按 1-{n} 或点击卡片", _title);
+            GUI.Label(new Rect(x0, Px(28), totalW, titleH),
+                $"<color=#FF8A65>先见：从两个负面效果中选一个承受</color>", _title);
+            GUI.Label(new Rect(x0, Px(28) + titleH, totalW, hintH),
+                $"<color=#BDBDBD>游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}　｜　按 1-{n} 或点击卡片</color>", _smallCenter);
 
             var ev = Event.current;
             for (var i = 0; i < n; i++)
@@ -892,14 +917,13 @@ namespace KingdomRogue.UI
                 GUI.color = Color.white;
 
                 var have = NegativeEffects.Stacks(def.Id);
-                var pad = Px(12);
-                var inner = new Rect(rect.x + pad, rect.y + Px(14), rect.width - pad * 2, rect.height - Px(20));
+                var inner = new Rect(rect.x + pad, rect.y + Px(14), textW, rect.height - Px(20));
                 GUI.Label(new Rect(inner.x, inner.y, inner.width, Px(30)), $"<color=#{Hex(color)}>[{i + 1}] {def.Name}</color>", _cardName);
                 GUI.Label(new Rect(inner.x, inner.y + Px(30), inner.width, Px(22)),
                     $"{def.Id} · {(def.Kind == NegativeKind.Blood ? "血月诅咒" : "定期负面")} · {have} → {have + 1} / {def.Cap} 层", _small);
-                GUI.Label(new Rect(inner.x, inner.y + Px(56), inner.width, Px(40)), $"选后：{def.Effect(have + 1)}", _body);
+                GUI.Label(new Rect(inner.x, inner.y + Px(56), inner.width, effH), $"选后：{def.Effect(have + 1)}", _body);
                 if (have > 0)
-                    GUI.Label(new Rect(inner.x, inner.y + Px(100), inner.width, Px(22)), $"<color=#9E9E9E>现在：{def.Effect(have)}</color>", _small);
+                    GUI.Label(new Rect(inner.x, inner.y + Px(56) + effH, inner.width, nowH), $"<color=#9E9E9E>现在：{def.Effect(have)}</color>", _small);
 
                 if (hover && ev.type == EventType.MouseDown && ev.button == 0 && !ChoiceLocked)
                 {
@@ -910,7 +934,7 @@ namespace KingdomRogue.UI
             }
 
             GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
-                "<color=#9E9E9E>来自传承「先见」：必须选一个，不能跳过。F6 / Y 可先看详情。</color>", _small);
+                "<color=#9E9E9E>来自传承「先见」：必须选一个，不能跳过。F6 / Y 可先看详情。</color>", _smallCenter);
         }
 
         private void DrawDraft()
