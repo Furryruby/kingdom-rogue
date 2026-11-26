@@ -10,7 +10,8 @@ namespace KingdomRogue.UI
 {
     /// <summary>
     /// The crown level (王冠等级) selection panel: shown after the legacy shop closes and before the first draft, game paused.
-    /// ←/→ (or ↑/↓) change the level, 1-3 pick a blessing, Enter confirms; every control also works with the mouse.
+    /// ←/→ change the level, ↑/↓ (or 1-3) pick one of the vertically stacked blessings, Enter confirms; the pad uses the same
+    /// directions and every control also works with the mouse.
     /// Plain static class like <see cref="LegacyPanel"/>: <see cref="HandleKeys"/> from Update, <see cref="Draw"/> from OnGUI.
     /// </summary>
     internal static class CrownPanel
@@ -25,15 +26,18 @@ namespace KingdomRogue.UI
 
         private const int MaxRuleRows = 9;
 
-        private static int Highest => Math.Max(0, RunManager.Meta?.HighestCrown ?? 0);
+        private static int Highest => DifficultyManager.SelectableHighest;
 
         private static void EnsureInit()
         {
-            if (_init)
-                return;
-            _init = true;
-            _level = Mathf.Clamp(RunManager.Meta?.SelectedCrown ?? 0, 0, Highest);
-            _blessing = 0;
+            if (!_init)
+            {
+                _init = true;
+                _level = RunManager.Meta?.SelectedCrown ?? 0;
+                _blessing = 0;
+            }
+            // Insert / cfg can switch the test unlock while the panel is open.
+            _level = Mathf.Clamp(_level, 0, Highest);
         }
 
         public static void HandleKeys()
@@ -44,10 +48,14 @@ namespace KingdomRogue.UI
                 return;
             }
             EnsureInit();
-            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.DownArrow))
+            if (Input.GetKeyDown(KeyCode.LeftArrow))
                 Change(-1);
-            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.UpArrow))
+            if (Input.GetKeyDown(KeyCode.RightArrow))
                 Change(1);
+            if (Input.GetKeyDown(KeyCode.UpArrow))
+                MoveBlessing(-1);
+            if (Input.GetKeyDown(KeyCode.DownArrow))
+                MoveBlessing(1);
             var offer = RunManager.Run.BlessingOffer;
             for (var i = 0; i < offer.Count && i < 3; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
@@ -66,20 +74,22 @@ namespace KingdomRogue.UI
                 Change(-1);
             if (GamepadInput.Right || GamepadInput.Next)
                 Change(1);
-            var offer = RunManager.Run.BlessingOffer;
-            var n = Math.Min(3, offer.Count);
-            if (n > 0)
-            {
-                if (GamepadInput.Up)
-                    _blessing = (_blessing + n - 1) % n;
-                if (GamepadInput.Down)
-                    _blessing = (_blessing + 1) % n;
-            }
+            if (GamepadInput.Up)
+                MoveBlessing(-1);
+            if (GamepadInput.Down)
+                MoveBlessing(1);
             if (GamepadInput.Confirm)
                 Confirm();
         }
 
-        private static void Change(int delta) => _level = Mathf.Clamp(_level + delta, 0, Math.Min(Highest, DifficultyRules.MaxLevel));
+        private static void Change(int delta) => _level = Mathf.Clamp(_level + delta, 0, Highest);
+
+        private static void MoveBlessing(int delta)
+        {
+            var n = Math.Min(3, RunManager.Run.BlessingOffer.Count);
+            if (n > 0)
+                _blessing = (_blessing + delta + n) % n;
+        }
 
         private static void Confirm()
         {
@@ -105,7 +115,11 @@ namespace KingdomRogue.UI
             var y = Px(36);
             var rowH = Px(30);
             var penalties = DifficultyManager.PenaltiesFor(_level);
-            var h = Px(386) + Math.Max(1, shown.Count) * rowH + (rules.Count > shown.Count ? rowH : 0) + penalties.Count * rowH + Px(170);
+            var blessings = Math.Min(3, run.BlessingOffer.Count);
+            var blessH = Px(46);
+            var blessGap = Px(6);
+            var h = Px(310) + Math.Max(1, shown.Count) * rowH + (rules.Count > shown.Count ? rowH : 0) + penalties.Count * rowH + Px(170)
+                    + Math.Max(1, blessings) * (blessH + blessGap);
             Fill(new Rect(x, y, w, h), FillPanel);
 
             GUI.Label(new Rect(x, y + Px(8), w, Px(36)), "<color=#FFD54F>王冠 · 选择本王朝的难度（游戏已暂停）</color>", UiKit.Title);
@@ -115,7 +129,7 @@ namespace KingdomRogue.UI
             var left = new Rect(x + Px(24), yy, Px(70), Px(46));
             var right = new Rect(x + Px(24) + Px(420), yy, Px(70), Px(46));
             DrawButton(left, "◀", new Color(0.4f, 0.45f, 0.6f), _level > 0);
-            DrawButton(right, "▶", new Color(0.4f, 0.45f, 0.6f), _level < Math.Min(Highest, DifficultyRules.MaxLevel));
+            DrawButton(right, "▶", new Color(0.4f, 0.45f, 0.6f), _level < Highest);
             GUI.Label(new Rect(x + Px(24) + Px(80), yy, Px(330), Px(46)), $"<color=#FFB74D>王冠 {_level}</color>" +
                 (_level == 0 ? " <color=#9E9E9E>（原版非常困难）</color>" : DifficultyRules.IsBigStep(_level) ? " <color=#FF9E40>大提升</color>" : ""), UiKit.Title);
             if (Clicked(left))
@@ -124,9 +138,15 @@ namespace KingdomRogue.UI
                 Change(1);
 
             var info = new StringBuilder();
-            info.Append($"已解锁 0–{Highest} 级");
-            if (Highest < DifficultyRules.MaxLevel)
-                info.Append($"　<color=#9E9E9E>以当前最高等级通关一个王朝后解锁 {Highest + 1} 级</color>");
+            var real = Math.Max(0, meta?.HighestCrown ?? 0);
+            if (DifficultyManager.TestUnlockAll)
+                info.Append($"<color=#FF80AB>测试：全部解锁</color>　<color=#9E9E9E>真实进度 0–{real} 级，不会改写</color>");
+            else
+            {
+                info.Append($"已解锁 0–{Highest} 级");
+                if (Highest < DifficultyRules.MaxLevel)
+                    info.Append($"　<color=#9E9E9E>以当前最高等级通关一个王朝后解锁 {Highest + 1} 级</color>");
+            }
             info.Append($"　传承点加成 <color=#FFD54F>×{(10 + _level) / 10f:0.0#}</color>");
             GUI.Label(new Rect(x + Px(530), yy + Px(2), w - Px(550), Px(44)), info.ToString(), Body);
 
@@ -175,34 +195,33 @@ namespace KingdomRogue.UI
 
             // blessings
             ry += Px(8);
-            GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#7CE08A>选择一个开局祝福：</color>", Body);
+            GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#7CE08A>选择一个开局祝福（↑/↓）：</color>", Body);
             ry += Px(32);
             var offer = run.BlessingOffer;
-            var cardW = (w - Px(48) - Px(24)) / 3f;
-            var cardH = Px(76);
-            for (var i = 0; i < offer.Count && i < 3; i++)
+            var nameW = Px(300);
+            for (var i = 0; i < blessings; i++)
             {
                 var b = DifficultyRules.Blessing(offer[i]);
                 if (b == null)
                     continue;
-                var rect = new Rect(x + Px(24) + i * (cardW + Px(12)), ry, cardW, cardH);
+                var rect = new Rect(x + Px(24), ry + i * (blessH + blessGap), w - Px(48), blessH);
                 var sel = i == _blessing;
                 Fill(rect, sel || Hover(rect) ? FillCardHover : FillCard);
                 if (sel)
                     FillColor(new Rect(rect.x, rect.y, Px(5), rect.height), Gold);
                 if (sel && GamepadInput.Active)
                     GamepadInput.DrawFocusFrame(rect);
-                GUI.Label(new Rect(rect.x + Px(14), rect.y + Px(4), rect.width - Px(20), Px(30)), $"<color={(sel ? "#FFD54F" : "#E0E0E0")}>[{i + 1}] {b.Name}</color>", CardName);
-                GUI.Label(new Rect(rect.x + Px(14), rect.y + Px(36), rect.width - Px(20), Px(36)), $"<color=#BDBDBD>{b.Desc}</color>", Small);
+                GUI.Label(new Rect(rect.x + Px(16), rect.y + Px(8), nameW, Px(32)), $"<color={(sel ? "#FFD54F" : "#E0E0E0")}>{(sel ? "▶ " : "")}[{i + 1}] {b.Name}</color>", CardName);
+                GUI.Label(new Rect(rect.x + Px(16) + nameW, rect.y + Px(12), rect.width - nameW - Px(28), Px(30)), $"<color={(sel ? "#FFFFFF" : "#BDBDBD")}>{b.Desc}</color>", Small);
                 if (Clicked(rect))
                     _blessing = i;
             }
-            ry += cardH + Px(14);
+            ry += Math.Max(1, blessings) * (blessH + blessGap) + Px(8);
 
             var confirm = new Rect(x + w - Px(24) - Px(360), ry, Px(360), Px(44));
             DrawButton(confirm, "确认并开始  Enter", Green, true);
             GUI.Label(new Rect(x + Px(24), ry + Px(4), w - Px(430), Px(40)),
-                "<color=#9E9E9E>←/→ 选择等级　1-3 选择祝福　Enter 确认　也可以用鼠标点击　确认后本局等级不能更改</color>", Small);
+                "<color=#9E9E9E>←/→ 选择等级　↑/↓ 或 1-3 选择祝福　Enter 确认　也可以用鼠标点击　确认后本局等级不能更改</color>", Small);
             if (Clicked(confirm))
                 Confirm();
         }

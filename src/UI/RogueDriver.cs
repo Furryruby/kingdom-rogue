@@ -16,7 +16,7 @@ namespace KingdomRogue.UI
     {
         private bool _showDetails;
         private int _detailsLine;
-        private bool _bondPage; // F6 + Tab: "流派羁绊" page instead of the card list
+        private int _detailsPage; // F6 + Tab / LB·RB cycle the details pages, see PageNames
         private GUIStyle _badge;
 
         private Font _font;
@@ -69,6 +69,9 @@ namespace KingdomRogue.UI
             finally
             {
                 // Whatever happened above, the pause always follows the real contract state (or is released).
+                if (RunManager.DetailsOpen != _showDetails)
+                    RogueLog.Info($"[details] {(_showDetails ? "open" : "closed")} page={PageNames[_detailsPage]} draftPending={RunManager.DraftPending} timeScale={Time.timeScale:0.##}");
+                RunManager.DetailsOpen = _showDetails;
                 try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.WantsPause); }
                 catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
             }
@@ -93,6 +96,23 @@ namespace KingdomRogue.UI
         }
 
         private static void ToggleMod() => Plugin.SetModEnabled(!Plugin.ModEnabled.Value);
+
+        private static readonly string[] PageNames = { "本局强化", "流派羁绊", "负面效果" };
+
+        private void FlipPage(int delta)
+        {
+            _detailsPage = (_detailsPage + delta + PageNames.Length) % PageNames.Length;
+            _detailsLine = 0;
+        }
+
+        private string PageTabs()
+        {
+            var sb = new StringBuilder();
+            for (var i = 0; i < PageNames.Length; i++)
+                sb.Append(i == _detailsPage ? $"<b><color=#FFD54F>【{PageNames[i]}】</color></b> " : $"<color=#9E9E9E>{PageNames[i]}</color> ");
+            sb.Append("　<color=#9E9E9E>Tab / LB·RB 切换　游戏已暂停，F6 关闭后恢复</color>");
+            return sb.ToString();
+        }
 
         private static void ToggleDebugMode()
         {
@@ -170,10 +190,7 @@ namespace KingdomRogue.UI
             if (_showDetails)
             {
                 if (Input.GetKeyDown(KeyCode.Tab))
-                {
-                    _bondPage = !_bondPage;
-                    _detailsLine = 0;
-                }
+                    FlipPage(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? -1 : 1);
                 if (Input.GetKeyDown(KeyCode.PageDown))
                     _detailsLine += 10;
                 if (Input.GetKeyDown(KeyCode.PageUp))
@@ -350,7 +367,7 @@ namespace KingdomRogue.UI
             var n = offerShown ? Math.Min(RunManager.Run.CurrentOffer.Count, RunManager.MaxOfferSize) : 0;
             GamepadInput.UiOfferShown = offerShown;
             GamepadInput.UiDetails = _showDetails;
-            GamepadInput.UiBondPage = _bondPage;
+            GamepadInput.UiBondPage = _detailsPage == 1;
             GamepadInput.CardFocus = n > 0 ? Mathf.Clamp(GamepadInput.CardFocus, 0, n - 1) : 0;
 
             if (GamepadInput.Details)
@@ -361,12 +378,11 @@ namespace KingdomRogue.UI
             }
             if (_showDetails)
             {
-                // The details panel owns the pad: ↑/↓ scroll, LB/RB flip between "本局强化" and "流派羁绊" (the keyboard's Tab), B closes it.
-                if (GamepadInput.Prev || GamepadInput.Next)
-                {
-                    _bondPage = !_bondPage;
-                    _detailsLine = 0;
-                }
+                // The details panel owns the pad: ↑/↓ scroll, LB/RB cycle the pages (the keyboard's Tab / Shift+Tab), B closes it.
+                if (GamepadInput.Prev)
+                    FlipPage(-1);
+                if (GamepadInput.Next)
+                    FlipPage(1);
                 if (GamepadInput.Up)
                     _detailsLine = Math.Max(0, _detailsLine - 5);
                 if (GamepadInput.Down)
@@ -915,7 +931,7 @@ namespace KingdomRogue.UI
             Fill(rect, _fillPanel);
 
             var sb = new StringBuilder();
-            sb.AppendLine("<b><color=#FFD54F>本局强化</color></b>　<color=#9E9E9E>Tab 切换到「流派羁绊」页</color>");
+            sb.AppendLine(PageTabs());
             void AppendCard(UpgradeDef def, int stacks)
             {
                 var lv = def.IsRepeatable ? $"×{stacks}" : def.MaxStacks > 1 ? $"Lv{stacks}" : "";
@@ -978,15 +994,19 @@ namespace KingdomRogue.UI
                 if (!string.IsNullOrEmpty(run.PreferredSchool))
                     sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{(Enum.TryParse<School>(run.PreferredSchool, out var ps) ? UpgradeCatalog.SchoolName(ps) : run.PreferredSchool)}　王卡上限 {CardRules.KingCap}</color>");
             }
-            foreach (var line in DifficultyManager.DetailLines())
-                sb.AppendLine(line);
+            sb.AppendLine($"<b>王冠</b>：{DifficultyManager.HudText()}　<color=#9E9E9E>等级效果见「负面效果」页</color>");
             sb.AppendLine($"<b>击杀</b>：{run.Kills}");
 
             var pageText = sb.ToString();
-            if (_bondPage)
+            if (_detailsPage == 1)
             {
-                try { pageText = "<color=#9E9E9E>Tab 切换回「本局强化」页</color>\n" + SynergyEffects.PageText(run, RunManager.Stats); }
+                try { pageText = PageTabs() + "\n" + SynergyEffects.PageText(run, RunManager.Stats); }
                 catch (Exception ex) { pageText = "流派羁绊页出错：" + ex.Message; }
+            }
+            else if (_detailsPage == 2)
+            {
+                try { pageText = PageTabs() + "\n" + NegativeEffects.PageText(); }
+                catch (Exception ex) { pageText = "负面效果页出错：" + ex.Message; }
             }
             var lines = pageText.Replace("\r", "").TrimEnd().Split('\n');
             var lineH = Px(20);

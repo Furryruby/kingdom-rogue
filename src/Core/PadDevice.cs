@@ -110,7 +110,8 @@ namespace KingdomRogue.Core
 
         private static int Signature(bool allowP2)
         {
-            // joystick count + ids of every joystick; cheap enough to run each poll.
+            // joystick ids + which player owns each one: joining local co-op moves a pad from Player0 (or from nobody) to
+            // Player1 without changing the joystick list, so ownership must be part of the signature.
             var h = allowP2 ? 17 : 13;
             var list = ReInput.controllers.Joysticks;
             var n = ReInput.controllers.joystickCount;
@@ -120,11 +121,25 @@ namespace KingdomRogue.Core
                 if (j != null)
                     h = h * 31 + j.id + (j.isConnected ? 1000 : 0);
             }
+            var players = ReInput.players.AllPlayers;
+            for (var pi = 0; pi < ReInput.players.allPlayerCount; pi++)
+            {
+                var p = players[pi];
+                if (p == null || p.id >= 1000000)
+                    continue;
+                var joys = p.controllers.Joysticks;
+                for (var ji = 0; ji < p.controllers.joystickCount; ji++)
+                    if (joys[ji] != null)
+                        h = h * 31 + (p.id + 1) * 7919 + joys[ji].id;
+            }
             return h * 31 + n;
         }
 
         private static void Rebuild(bool allowP2)
         {
+            // The owners may change below: give the old owners' maps back first, the caller's watchdog re-blocks the new set.
+            if (Blocked.Count > 0)
+                Restore();
             Handles.Clear();
             Owners.Clear();
             var seen = new HashSet<int>();
@@ -147,8 +162,9 @@ namespace KingdomRogue.Core
                 for (var ji = 0; ji < p.controllers.joystickCount; ji++)
                     TryAdd(joys[ji], p, seen);
             }
-            // A pad that is connected but not assigned to any player we read yet (e.g. assignJoysticksToPlayingPlayersOnly): treat it as P1's.
-            if (Handles.Count == 0 && ReInput.controllers.joystickCount > 0)
+            // A pad that is connected but not assigned to any player we read yet (assignJoysticksToPlayingPlayersOnly: the second pad
+            // stays unassigned until P2 joins). Read it too with AllowP2, otherwise only when there is no other pad.
+            if ((allowP2 || Handles.Count == 0) && ReInput.controllers.joystickCount > 0)
             {
                 var all = ReInput.controllers.Joysticks;
                 for (var ji = 0; ji < ReInput.controllers.joystickCount; ji++)
@@ -294,20 +310,16 @@ namespace KingdomRogue.Core
 
         // ───────────── blocking the game's own gamepad input ─────────────
 
-        private sealed class MapRec
-        {
-            public ControllerMap Map;
-            public bool Was;
-        }
-
-        private static readonly Dictionary<IntPtr, MapRec> Blocked = new();
+        /// <summary>Maps the mod switched off (they were on); only these are switched back on.</summary>
+        private static readonly Dictionary<IntPtr, ControllerMap> Blocked = new();
         private static Il2CppSystem.Collections.Generic.List<ControllerMap> _tmp;
 
         public static bool IsBlocking => Blocked.Count > 0;
 
         /// <summary>
-        /// Disables (on = true) every Joystick map of the owning players, remembering each map's previous enabled flag; call it every
-        /// frame while blocking so maps the game re-enables (menus, new pads) get disabled again. on = false restores the saved flags.
+        /// Disables (on = true) every enabled Joystick map of the owning players except the game's Menu categories and remembers it;
+        /// call it every frame while blocking so maps the game re-enables (new pads) get disabled again. on = false re-enables exactly
+        /// the remembered maps — maps that were already off stay as the game left them.
         /// </summary>
         public static void SetBlocked(bool on)
         {
@@ -326,15 +338,12 @@ namespace KingdomRogue.Core
                     for (var i = 0; i < _tmp.Count; i++)
                     {
                         var m = _tmp[i];
-                        if (m == null)
+                        if (m == null || IsGameOwnedCategory(m.categoryId))
                             continue;
-                        var key = m.Pointer;
-                        if (!Blocked.TryGetValue(key, out var rec))
-                            Blocked[key] = rec = new MapRec { Map = m, Was = m.enabled };
-                        else if (m.enabled)
-                            rec.Was = true;   // the game switched it back on on purpose; remember that as the state to restore
-                        if (m.enabled)
-                            m.enabled = false;
+                        if (!m.enabled)
+                            continue;
+                        Blocked[m.Pointer] = m;
+                        m.enabled = false;
                     }
                 }
             }
@@ -348,12 +357,66 @@ namespace KingdomRogue.Core
 
         private static void Restore()
         {
-            foreach (var rec in Blocked.Values)
+            foreach (var m in Blocked.Values)
             {
-                try { rec.Map.enabled = rec.Was; }
+                try { m.enabled = true; }
                 catch (Exception ex) { RogueLog.Warn("[pad] restore map: " + ex.Message); }
             }
             Blocked.Clear();
+        }
+
+        private static readonly Dictionary<int, bool> GameOwnedCategories = new();
+
+        /// <summary>
+        /// The "Menu" / "Menu.PS4-JP" categories are switched by the game itself (Menu.SetMenuInput) and are off during play;
+        /// the mod never blocks or restores them, so a snapshot can not leave them on (LB/RB paging, A/B swapped) after mod mode.
+        /// </summary>
+        private static bool IsGameOwnedCategory(int categoryId)
+        {
+            if (GameOwnedCategories.TryGetValue(categoryId, out var owned))
+                return owned;
+            try
+            {
+                var name = ReInput.mapping.GetMapCategory(categoryId)?.name ?? "";
+                owned = name.StartsWith("Menu", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { owned = false; }
+            GameOwnedCategories[categoryId] = owned;
+            return owned;
+        }
+
+        /// <summary>"Player0: Default 1/1, Menu 0/1" — enabled Joystick maps per category of each owner (diagnostics).</summary>
+        public static string DescribeMaps()
+        {
+            try
+            {
+                _tmp ??= new Il2CppSystem.Collections.Generic.List<ControllerMap>();
+                var sb = new StringBuilder();
+                foreach (var owner in Owners)
+                {
+                    _tmp.Clear();
+                    owner.controllers.maps.GetAllMaps(ControllerType.Joystick, _tmp);
+                    var cats = new SortedDictionary<string, (int on, int all)>();
+                    for (var i = 0; i < _tmp.Count; i++)
+                    {
+                        var m = _tmp[i];
+                        if (m == null)
+                            continue;
+                        string name;
+                        try { name = ReInput.mapping.GetMapCategory(m.categoryId)?.name ?? m.categoryId.ToString(); }
+                        catch { name = m.categoryId.ToString(); }
+                        cats.TryGetValue(name, out var c);
+                        cats[name] = (c.on + (m.enabled ? 1 : 0), c.all + 1);
+                    }
+                    if (sb.Length > 0)
+                        sb.Append(" | ");
+                    sb.Append(owner.name).Append(':');
+                    foreach (var kv in cats)
+                        sb.Append($" {kv.Key} {kv.Value.on}/{kv.Value.all}");
+                }
+                return sb.Length > 0 ? sb.ToString() : "no owners";
+            }
+            catch (Exception ex) { return "maps: " + ex.Message; }
         }
 
         // ───────────── labels ─────────────

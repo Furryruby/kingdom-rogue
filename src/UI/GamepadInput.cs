@@ -13,7 +13,7 @@ namespace KingdomRogue.UI
     /// The game binds almost every pad button (A/B/D-pad-down = pay, X/Y/LB/RB/D-pad-up = ruler ability, sticks/D-pad = move, Start = pause),
     /// so the mod never competes for them: a single click of View (Back/Select) enters/leaves "mod mode", in which every Rewired
     /// Joystick map is disabled (the monarch stops, nothing pays) and the pad drives the mod's panels instead. The legacy shop, the
-    /// crown selection and the demonic contract enter mod mode automatically while they are open (the game is paused).
+    /// crown selection, pending drafts / contracts and the details panel enter mod mode automatically while they are open (the game is paused).
     /// </para>
     /// <para>
     /// Everything is read once per frame in <see cref="Tick"/> (from RogueDriver.Update, also while Time.timeScale = 0) and exposed as
@@ -158,6 +158,8 @@ namespace KingdomRogue.UI
                 Shutdown();
                 return;
             }
+            // P1 and P2 pads are merged before edge detection: a button the other pad already holds gives no new press, so two pads
+            // confirming at about the same time pick only once (the first press wins; the next offer is behind OfferLocked anyway).
             var pressed = held & ~_prev;
             _prev = held;
             var mode = ModeButton;
@@ -166,6 +168,9 @@ namespace KingdomRogue.UI
             // the monarch pay right after leaving mod mode (Rewired reports a freshly enabled held button as "just pressed").
             if (_releasing && !Active && (held == PadBtn.None || now > _releaseDeadline))
                 EndRelease();
+
+            if (!Active && !_releasing && (pressed & (PadBtn.South | PadBtn.East | PadBtn.DDown)) != 0)
+                TracePay(now);
 
             // ── game menu (start / pause menu): hold the mode button to flip the mod switch (the pad twin of F4) ──
             if (GameAccess.InMenu || MenuShown())
@@ -211,10 +216,12 @@ namespace KingdomRogue.UI
 
             // ── mode switching ──
             // J3: a pending draft / heirloom / contract also switches the pad into mod mode (the game is paused, the choice is mandatory).
-            var auto = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.ContractOpen || RunManager.DraftPending;
-            if (auto && !_prevAuto)
+            var panel = RunManager.LegacyPanelOpen || RunManager.CrownPanelOpen || RunManager.ContractOpen || RunManager.DraftPending;
+            if (panel && !_prevAuto)
                 _manual = false;   // a paused panel takes over; afterwards play continues normally
-            _prevAuto = auto;
+            _prevAuto = panel;
+            // K16: the details panel pauses too, so it also takes the pad; it keeps a manual mode that was on (Y opened it from mod mode).
+            var auto = panel || RunManager.DetailsOpen;
 
             if (!auto && (pressed & mode) != 0)
             {
@@ -225,7 +232,7 @@ namespace KingdomRogue.UI
 
             var want = auto || _manual;
             if (want && !Active)
-                Activate(now, auto);
+                Activate(now, panel, panel ? "panel" : auto ? "details" : "manual");
             else if (!want && Active)
                 Deactivate();
             else if (Active)
@@ -293,7 +300,7 @@ namespace KingdomRogue.UI
             catch { return false; }
         }
 
-        private static void Activate(float now, bool auto)
+        private static void Activate(float now, bool auto, string why)
         {
             Active = true;
             _releasing = false;
@@ -303,7 +310,7 @@ namespace KingdomRogue.UI
             _repeatAt = now + 1f;       // ... and do not start auto-repeating it either
             PadDevice.SetBlocked(true);
             PadDevice.Rumble(0.3f, 0.08f);
-            RogueLog.Info($"[pad] mod mode ON ({(auto ? "panel" : "manual")}), blocking={PadDevice.IsBlocking}");
+            RogueLog.Info($"[pad] mod mode ON ({why}), blocking={PadDevice.IsBlocking} maps=[{PadDevice.DescribeMaps()}]");
         }
 
         /// <summary>Leaves mod mode; the game's pad maps come back once every button is released (or after 1.5 s).</summary>
@@ -320,8 +327,38 @@ namespace KingdomRogue.UI
 
         private static void EndRelease()
         {
+            var was = PadDevice.IsBlocking;
             _releasing = false;
             PadDevice.SetBlocked(false);
+            if (was)
+                RogueLog.Info("[pad] game input restored: " + PadDevice.DescribeMaps());
+        }
+
+        private static float _nextPayTrace;
+
+        /// <summary>
+        /// Debug mode only: a pay button (A / B / ↓) pressed while the game owns the pad. Logs whether any Joystick map is still off
+        /// and what the monarch has selected, so "the pad cannot pay here" can be told apart from a mod block.
+        /// </summary>
+        private static void TracePay(float now)
+        {
+            if (Plugin.DebugHotkeys == null || !Plugin.DebugHotkeys.Value || now < _nextPayTrace || !GameAccess.IsPlaying)
+                return;
+            _nextPayTrace = now + 2f;
+            var sel = "none";
+            try
+            {
+                var p = GameAccess.MainPlayer()?.selectedPayable;
+                if (p != null)
+                {
+                    string can;
+                    try { can = p.CanPay(GameAccess.MainPlayer()) ? "pay" : "nopay"; }
+                    catch { can = "?"; }
+                    sel = $"{p.name}[{p.GetIl2CppType().Name}]@{p.transform.position.x:F0} price={p.Price} {can}";
+                }
+            }
+            catch (Exception ex) { sel = "? " + ex.Message; }
+            RogueLog.Info($"[pad] pay press (game mode): blocking={PadDevice.IsBlocking} maps=[{PadDevice.DescribeMaps()}] selected={sel}");
         }
 
         private static void Shutdown()
@@ -376,7 +413,7 @@ namespace KingdomRogue.UI
             if (RunManager.ContractOpen)
                 return $"←→ 选择契约　{a} 签订　{K(PadBtn.North)} 详情　（契约必须签订）";
             if (UiDetails)
-                return $"↑↓ 滚动　{K(PadBtn.LB)}{K(PadBtn.RB)} 切换「本局强化 / 流派羁绊」页　{K(PadBtn.North)} 关闭详情　{K(PadBtn.East)} 退出手柄模式";
+                return $"↑↓ 滚动　{K(PadBtn.LB)}{K(PadBtn.RB)} 切换「本局强化 / 流派羁绊 / 负面效果」页　{K(PadBtn.North)} / {K(PadBtn.East)} 关闭详情（游戏暂停中）";
             if (UiOfferShown)
             {
                 var run = RunManager.Run;

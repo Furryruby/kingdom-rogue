@@ -11,11 +11,13 @@ namespace KingdomRogue.Run
         public static ConfigEntry<int> ActivateAfterDay, GrowthMaxDay, BloodMoonDaysPerStep, BloodMoonMinInterval;
         public static ConfigEntry<float> GrowthPerLevel, CaveTopChance;
         public static ConfigEntry<string> CountPct, PricePct, EconomyCut, HealthBonus, SpeedPct, CaveStrongChance, CaveStrongType, CaveTopTypes;
+        public static ConfigEntry<bool> UnlockAllCrowns;
         public static ConfigEntry<bool> LegacyAttack, LegacyRareCut, LegacyBossPlus, LegacyKingCap, LegacyEliteNight, LegacyExtraWave, LegacyDoubleKingNight, LegacyBloodMoonCount;
 
         public static void Bind(ConfigFile c)
         {
             const string S = "Difficulty";
+            UnlockAllCrowns = c.Bind(S, "UnlockAllCrowns", false, "测试用：true 时王冠面板可直接选 0~15 任意一级（调试模式 Insert 打开时同样生效）；不改写真实解锁进度，关掉后恢复原来的解锁状态。在测试解锁的等级通关不计入解锁");
             ActivateAfterDay = c.Bind(S, "ActivateAfterDay", 5, "前 N 天不应用王冠难度（按 0 级 = 原版非常困难），第 N 个黎明之后生效；0 = 开局即生效。开局祝福不受影响");
             GrowthPerLevel = c.Bind(S, "GrowthPerLevel", 0.04f, "每级成长速度（AddEnemies 的 targetDay 放大比例），15 级 = ×1.60");
             GrowthMaxDay = c.Bind(S, "GrowthMaxDay", 250, "成长放大后 targetDay 的上限（原版曲线横轴 0–250）");
