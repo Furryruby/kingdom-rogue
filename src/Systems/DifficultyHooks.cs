@@ -35,8 +35,9 @@ namespace KingdomRogue.Systems
                 var m = AccessTools.Method(typeof(EnemyManager), nameof(EnemyManager.GetEnemies), new[] { typeof(Wave), typeof(int), typeof(int), typeof(int), typeof(bool) });
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(GetEnemies_Postfix)));
             });
-            Try("Troll.PickupLoot", () =>
-                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.PickupLoot)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(PickupLoot_Postfix))));
+            Try("Player.OnReceiveDamageHandler", () =>
+                harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.OnReceiveDamageHandler)),
+                    prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(MonarchHit_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(MonarchHit_Postfix))));
             Try("Troll.ShouldRetreat", () =>
                 harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ShouldRetreat)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(ShouldRetreat_Postfix))));
             Try("EnemyManager.SpawnWave", () =>
@@ -222,37 +223,78 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("GetEnemies_Postfix: " + ex.Message); }
         }
 
-        // ───────────── K9 R3 掠夺: a stealer's pickup takes extra coins ─────────────
+        // ───────────── K9 R3 掠夺: a hit on the monarch knocks extra coins out of the purse ─────────────
 
-        private static void PickupLoot_Postfix(Troll __instance, Droppable __0)
+        private static int _plunderFrame = -1;
+        private static IntPtr _plunderKing, _plunderDamager;
+
+        /// <summary>
+        /// Player.OnReceiveDamageHandler (vanilla): with a hermit on board it only dumps him; otherwise, unless the hit is a stealer's or the
+        /// monarch is petrified, it drops one coin per damage point while the purse has any (Wallet.DropCurrency, PickUpPolicy.Nobody, half
+        /// of them into water where coins can sink), and only with nothing droppable left does it call LoseCrown.
+        /// </summary>
+        private static void MonarchHit_Prefix(Player __instance, out int __state)
         {
+            __state = -1;
+            try
+            {
+                if (NegativeEffects.ExtraPlunder > 0 && __instance != null && __instance.wallet != null)
+                    __state = __instance.wallet.Coins;
+            }
+            catch (Exception ex) { RogueLog.Debug("MonarchHit_Prefix: " + ex.Message); }
+        }
+
+        /// <summary>R3: only after the vanilla handler really dropped coins (so the crown decision of this hit is untouched) and only from what is left.</summary>
+        private static void MonarchHit_Postfix(Player __instance, GameObject __1, int __state)
+        {
+            if (__state <= 0)
+                return;
             try
             {
                 var n = NegativeEffects.ExtraPlunder;
-                if (n <= 0 || __instance == null || __instance.Type != EnemyType.Stealer)
+                var wallet = __instance.wallet;
+                if (n <= 0 || wallet == null || !__instance.hasLocalAuthority)
                     return;
-                var x = __instance.transform.position.x;
-                var skip = __0 != null ? __0.GetInstanceID() : 0;
-                var coins = GameAccess.FindAll<DroppableCurrency>()
-                    .Where(c => c != null && c.GetInstanceID() != skip && c.CurrencyType == CurrencyType.Coins && !c.pickedUp && c.CanBePickedUpByEnemy()
-                                && Mathf.Abs(c.transform.position.x - x) <= PlunderRange)
-                    .OrderBy(c => Mathf.Abs(c.transform.position.x - x)).Take(n).ToList();
-                foreach (var c in coins)
-                    c.Fade(0.3f);
-                var fromPurse = 0;
-                if (coins.Count < n)
+                var lost = __state - wallet.Coins;
+                if (lost <= 0 || wallet.Coins <= 0)
+                    return;
+                var damager = __1 != null ? __1.Pointer : IntPtr.Zero;
+                if (Time.frameCount == _plunderFrame && __instance.Pointer == _plunderKing && damager == _plunderDamager)
+                    return;
+                _plunderFrame = Time.frameCount;
+                _plunderKing = __instance.Pointer;
+                _plunderDamager = damager;
+
+                var dir = PlunderDir(__instance, __1);
+                var water = CurrencyManagerExt.CanDropInWater(CurrencyType.Coins);
+                var extra = 0;
+                while (extra < n && wallet.Coins > 0)
                 {
-                    Player king = null;
-                    try { king = GameAccess.Kingdom?.GetNearestPlayer(x); } catch { }
-                    if (king != null && Mathf.Abs(king.transform.position.x - x) <= PlunderRange)
-                        fromPurse = GameAccess.TakeCoins(king, n - coins.Count);
+                    var sink = water && UnityEngine.Random.value < 0.5f;
+                    var force = new Vector2(UnityEngine.Random.Range(0.5f, 4f) * dir, UnityEngine.Random.Range(3f, 5f));
+                    var coin = wallet.DropCurrency(CurrencyType.Coins, force, sink ? PickUpPolicy.Blocked : PickUpPolicy.Nobody, null, false, false, false);
+                    if (coin == null)
+                        break;
+                    if (sink)
+                        coin.DropInWater();
+                    extra++;
                 }
-                RogueLog.Info($"[negative] R3 plunder: stealer@{x:F0} took {coins.Count} ground coins + {fromPurse} from the purse (x{n})");
+                if (extra > 0)
+                    RogueLog.Info($"[negative] R3 掠夺: monarch hit, extra -{extra} coin(s) (vanilla -{lost}, x{n}, purse {wallet.Coins}, by {(__1 != null ? __1.name : "?")})");
             }
-            catch (Exception ex) { RogueLog.Debug("PickupLoot_Postfix: " + ex.Message); }
+            catch (Exception ex) { RogueLog.Debug("MonarchHit_Postfix: " + ex.Message); }
         }
 
-        private const float PlunderRange = 6f;
+        /// <summary>Same horizontal push as the vanilla hit coins: along the attacker's motion, else its facing.</summary>
+        private static float PlunderDir(Player king, GameObject damager)
+        {
+            if (damager == null)
+                return king.transform.localScale.x;
+            var rb = damager.GetComponent<Rigidbody2D>();
+            if (rb != null && Mathf.Abs(rb.linearVelocity.x) > 0.2f)
+                return rb.linearVelocity.x >= 0f ? 1f : -1f;
+            return damager.transform.localScale.x;
+        }
 
         private static readonly HashSet<int> LoggedRaiderHolds = new();
 
