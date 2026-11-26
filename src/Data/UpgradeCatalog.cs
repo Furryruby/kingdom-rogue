@@ -174,9 +174,9 @@ namespace KingdomRogue.Data
             });
             Add(new UpgradeDef
             {
-                Id = "eco_refuge", School = School.Harvest, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 2,
+                Id = "eco_refuge", School = School.Harvest, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 1,
                 Name = "流民收容所",
-                Desc = n => $"每个流民营地的流民上限 +{n}；每天黎明，未满的营地额外召来最多 {n} 名流民（不超过上限）",
+                Desc = n => $"每个流民营地的流民上限 +{n}；每天黎明，未满的营地额外召来 {n} 名流民（不超过上限）",
                 Apply = (s, n) => s.BeggarsPerDawn += n,
             });
             Add(new UpgradeDef
