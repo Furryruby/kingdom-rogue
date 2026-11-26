@@ -137,9 +137,16 @@ namespace KingdomRogue
             Cfg = Config;
             ForceDifficultyOnPeaceful = Config.Bind("Debug", "ForceDifficultyOnPeaceful", false, "仅测试用：和平存档也应用难度管理器（不当作练习模式）。正式游玩请保持 false");
             GamepadEnabled = Config.Bind("Gamepad", "Enabled", true, "手柄支持总开关。false 时完全不读取手柄，也不会屏蔽游戏的手柄输入（键盘鼠标不受此项影响）。单击 View/Back 键进入或退出「mod 手柄模式」；契约、传承、王冠面板打开时自动进入。");
-            GamepadAllowP2 = Config.Bind("Gamepad", "AllowP2", false, "true 时 2P 的手柄也可以操作 mod 面板（默认只有 1P）");
+            GamepadAllowP2 = Config.Bind("Gamepad", "AllowP2", true, "true（默认）时本地双人的 2P 手柄也可以操作 mod 面板（抽卡、重抽、详情），两个手柄同时按以先按的为准；false 时只读 1P 的手柄");
             GamepadModeButton = Config.Bind("Gamepad", "ModeButton", "View", "进入/退出 mod 手柄模式的按键：View（默认，即 Back/Select/Share）、Start、L3、R3。若 Steam 控制器配置把 View 改成了别的含义，在这里换一个");
             GamepadRumble = Config.Bind("Gamepad", "Rumble", true, "进入手柄模式、选卡时的短震动反馈（手柄需支持震动）");
+            // v4 K2 changed the AllowP2 default; an existing cfg still holds the old default, so flip it once.
+            var padCfgVersion = Config.Bind("Gamepad", "ConfigVersion", 0, "内部用：手柄配置的迁移版本，请勿修改");
+            if (padCfgVersion.Value < 1)
+            {
+                GamepadAllowP2.Value = true;
+                padCfgVersion.Value = 1;
+            }
             Practice = Config.Bind("Difficulty", "Practice", false, "练习模式：不替换难度、不应用王冠规则、不计入解锁与传承加成（存档难度为「和平」时也自动视为练习）");
             CountStepMult = Config.Bind("Difficulty", "CountStepMult", 1f, "夜晚加档（旧规则精英之夜/血月夜数量）里「一档」的倍率（1 = 原版 非常困难−困难 的差值）");
             HealthStepMult = Config.Bind("Difficulty", "HealthStepMult", 1f, "旧规则精英之夜的血量「一档」倍率（1 = 每档 +15%）；王冠血量规则改为固定点数，见 HealthBonus");

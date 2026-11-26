@@ -158,6 +158,8 @@ namespace KingdomRogue.UI
                 Shutdown();
                 return;
             }
+            // P1 and P2 pads are merged before edge detection: a button the other pad already holds gives no new press, so two pads
+            // confirming at about the same time pick only once (the first press wins; the next offer is behind OfferLocked anyway).
             var pressed = held & ~_prev;
             _prev = held;
             var mode = ModeButton;
