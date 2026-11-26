@@ -47,7 +47,7 @@ namespace KingdomRogue
         /// <summary>总开关：关闭后 mod 的补丁、每帧系统、界面全部停用（只保留开始菜单上的开关本身）。</summary>
         internal static ConfigEntry<bool> ModEnabled;
         internal static ConfigEntry<bool> GamepadEnabled, GamepadAllowP2, GamepadRumble;
-        internal static ConfigEntry<string> GamepadModeButton, GamepadBackpackCycle, GamepadBackpackPlace;
+        internal static ConfigEntry<string> GamepadModeButton;
 
         private static Plugin _instance;
         private Harmony _harmony;
@@ -139,14 +139,24 @@ namespace KingdomRogue
             GamepadAllowP2 = Config.Bind("Gamepad", "AllowP2", true, "true（默认）时本地双人的 2P 手柄也可以操作 mod 面板（抽卡、重抽、详情），两个手柄同时按以先按的为准；false 时只读 1P 的手柄");
             GamepadModeButton = Config.Bind("Gamepad", "ModeButton", "View", "进入/退出 mod 手柄模式的按键：View（默认，即 Back/Select/Share）、Start、L3、R3。若 Steam 控制器配置把 View 改成了别的含义，在这里换一个");
             GamepadRumble = Config.Bind("Gamepad", "Rumble", true, "进入手柄模式、选卡时的短震动反馈（手柄需支持震动）");
-            GamepadBackpackCycle = Config.Bind("Gamepad", "BackpackCycleButton", "RB", "正常游戏中（不进 mod 手柄模式）切换背包建筑的手柄键：RB（默认）、LB、L3、R3、X、Y、Up（十字键上）。背包里有建筑时，这个键在游戏里的原有绑定（RB/LB 是统治者技能，L3/R3 是调试）会暂时解绑，背包空了自动恢复。不能与 ModeButton、Start 相同");
-            GamepadBackpackPlace = Config.Bind("Gamepad", "BackpackPlaceButton", "LB", "正常游戏中在按键玩家的君主脚下放下背包建筑的手柄键（可选值同 BackpackCycleButton，默认 LB）；不能与切换键相同");
             // v4 K2 changed the AllowP2 default; an existing cfg still holds the old default, so flip it once.
             var padCfgVersion = Config.Bind("Gamepad", "ConfigVersion", 0, "内部用：手柄配置的迁移版本，请勿修改");
             if (padCfgVersion.Value < 1)
             {
                 GamepadAllowP2.Value = true;
                 padCfgVersion.Value = 1;
+            }
+            // v4 K24: the backpack moved from RB/LB to the right stick; drop the short-lived button entries from old cfg files.
+            if (padCfgVersion.Value < 2)
+            {
+                foreach (var key in new[] { "BackpackCycleButton", "BackpackPlaceButton" })
+                {
+                    var def = new ConfigDefinition("Gamepad", key);
+                    Config.Bind(def, "", new ConfigDescription("removed"));
+                    Config.Remove(def);
+                }
+                padCfgVersion.Value = 2;
+                Config.Save();
             }
             Practice = Config.Bind("Difficulty", "Practice", false, "练习模式：不替换难度、不应用王冠规则、不计入解锁与传承加成（存档难度为「和平」时也自动视为练习）");
             RampStepMult = Config.Bind("Difficulty", "RampStepMult", 1f, "成长速度的整体倍率（1 = 每级 GrowthPerLevel；2 = 翻倍）");

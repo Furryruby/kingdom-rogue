@@ -31,6 +31,8 @@ namespace KingdomRogue.Core
         DRight = 1 << 15,
     }
 
+    internal enum StickFlick { None, Left, Right, Up, Down }
+
     /// <summary>
     /// Thin wrapper over Rewired for the mod's gamepad support (a separate class so Rewired is only touched when a pad is probed).
     /// Reads the "Gamepad" controller template (id 83b427e4-…) elements straight from the device, which works regardless of which
@@ -42,7 +44,7 @@ namespace KingdomRogue.Core
         private const string GamepadTemplateGuid = "83b427e4-086f-47f3-bb06-be266abd1ca5";
 
         // Gamepad template element ids (read from the game's HardwareJoystickTemplateMap, see docs/调研/v2技术调研_B.md 2.2).
-        private const int IdStickX = 0, IdStickY = 1, IdSouth = 4, IdEast = 5, IdWest = 7, IdNorth = 8, IdLB = 10, IdLT = 11,
+        private const int IdStickX = 0, IdStickY = 1, IdRStickX = 2, IdRStickY = 3, IdSouth = 4, IdEast = 5, IdWest = 7, IdNorth = 8, IdLB = 10, IdLT = 11,
             IdRB = 12, IdRT = 13, IdView = 14, IdMenu = 15, IdL3 = 17, IdR3 = 18, IdDUp = 19, IdDRight = 20, IdDDown = 21, IdDLeft = 22;
 
         private sealed class Handle
@@ -52,12 +54,17 @@ namespace KingdomRogue.Core
             public RwPlayer Owner;
             public IControllerTemplateButton[] Buttons;   // indexed like ButtonOrder
             public IControllerTemplateAxis[] Axes;        // LT, RT
-            public IControllerTemplateAxis StickX, StickY;
+            public IControllerTemplateAxis StickX, StickY, RStickX, RStickY;
             public string Name;
             public int OwnerIndex = -1;                  // 0 = P1, 1 = P2, -1 = not assigned to a player yet
             public PadBtn Held, Prev;
             public bool Primed;
+            public bool RArmed = true;                   // right stick returned to centre since the last flick
+            public StickFlick RFlick;                    // flick detected in the last Poll
         }
+
+        // Right-stick flicks (K24): fire past FlickOn along the dominant axis, re-arm only once the stick is back inside FlickOff.
+        private const float FlickOn = 0.6f, FlickOff = 0.3f;
 
         private static readonly PadBtn[] ButtonOrder =
         {
@@ -144,7 +151,7 @@ namespace KingdomRogue.Core
             if (Blocked.Count > 0)
                 Restore();
             RestoreReserved();
-            _reserved = PadBtn.None;
+            _reserved = false;
             Handles.Clear();
             Owners.Clear();
             var seen = new HashSet<int>();
@@ -214,6 +221,10 @@ namespace KingdomRogue.Core
                 };
                 h.StickX = tpl.GetElement(IdStickX)?.TryCast<IControllerTemplateAxis>();
                 h.StickY = tpl.GetElement(IdStickY)?.TryCast<IControllerTemplateAxis>();
+                h.RStickX = tpl.GetElement(IdRStickX)?.TryCast<IControllerTemplateAxis>();
+                h.RStickY = tpl.GetElement(IdRStickY)?.TryCast<IControllerTemplateAxis>();
+                // A stick already pushed when the pad is (re)bound must come back to centre before it can flick.
+                h.RArmed = false;
                 var missing = 0;
                 foreach (var b in h.Buttons)
                     if (b == null)
@@ -280,8 +291,28 @@ namespace KingdomRogue.Core
                     h.Held = mine;
                     h.Primed = true;
                     held |= mine;
+                    h.RFlick = StickFlick.None;
                     if (!h.Joy.isConnected)
+                    {
+                        h.RArmed = false;
                         continue;
+                    }
+                    var rx = h.RStickX != null ? h.RStickX.value : 0f;
+                    var ry = h.RStickY != null ? h.RStickY.value : 0f;
+                    if (Mathf.Abs(rx) < FlickOff && Mathf.Abs(ry) < FlickOff)
+                        h.RArmed = true;
+                    else if (h.RArmed)
+                    {
+                        // dominant axis only, so a diagonal push never counts as both "sideways" and "down"
+                        if (Mathf.Abs(rx) >= Mathf.Abs(ry))
+                            h.RFlick = rx <= -FlickOn ? StickFlick.Left : rx >= FlickOn ? StickFlick.Right : StickFlick.None;
+                        else if (ry <= -FlickOn)
+                            h.RFlick = StickFlick.Down;
+                        else if (ry >= FlickOn)
+                            h.RFlick = StickFlick.Up;
+                        if (h.RFlick != StickFlick.None)
+                            h.RArmed = false;
+                    }
                     var x = h.StickX != null ? h.StickX.value : 0f;
                     var y = h.StickY != null ? h.StickY.value : 0f;
                     if (Mathf.Abs(x) > Mathf.Abs(stick.x))
@@ -319,6 +350,23 @@ namespace KingdomRogue.Core
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// First right-stick flick seen in the last <see cref="Poll"/> and the player index of that pad (0 = P1, 1 = P2, -1 = a pad
+        /// no player owns yet). One push gives one flick; the stick must return to centre before the next.
+        /// </summary>
+        public static StickFlick RightFlick(out int playerIndex)
+        {
+            playerIndex = -1;
+            foreach (var h in Handles)
+            {
+                if (h.RFlick == StickFlick.None)
+                    continue;
+                playerIndex = h.OwnerIndex;
+                return h.RFlick;
+            }
+            return StickFlick.None;
         }
 
         /// <summary>Small rumble on the first pad that supports it (best effort).</summary>
@@ -395,27 +443,27 @@ namespace KingdomRogue.Core
             Blocked.Clear();
         }
 
-        // ───────────── reserving single buttons (K23: backpack keys while the game keeps the pad) ─────────────
+        // ───────────── reserving the right stick (K24: backpack while the game keeps the pad) ─────────────
 
-        /// <summary>Button bindings the mod switched off (they were on); only these are switched back on.</summary>
+        /// <summary>Right-stick bindings the mod switched off (they were on); only these are switched back on.</summary>
         private static readonly Dictionary<IntPtr, ActionElementMap> Unbound = new();
-        private static PadBtn _reserved;
+        private static bool _reserved;
 
-        public static PadBtn Reserved => _reserved;
+        public static bool RightStickReserved => _reserved;
 
         /// <summary>
-        /// Takes <paramref name="buttons"/> away from the game without touching anything else: every enabled binding of those physical
-        /// buttons in the owners' Joystick maps (except the game's Menu categories) is switched off, so the monarch keeps moving and
-        /// paying while those buttons only reach the mod. None gives them back. No-op unless the set changed or <paramref name="refresh"/>
+        /// Takes the right stick away from the game without touching anything else: every enabled binding of its two physical axes in the
+        /// owners' Joystick maps (except the game's Menu categories) is switched off, so the left stick / D-pad keep moving the monarch
+        /// and every button keeps working. false gives it back. No-op unless the state changed or <paramref name="refresh"/>
         /// (watchdog for maps the game reloaded or pads that got assigned meanwhile).
         /// </summary>
-        public static void SetReserved(PadBtn buttons, bool refresh = false)
+        public static void SetRightStickReserved(bool on, bool refresh = false)
         {
-            if (buttons == _reserved && !refresh)
+            if (on == _reserved && !refresh)
                 return;
             RestoreReserved();
-            _reserved = buttons;
-            if (buttons == PadBtn.None)
+            _reserved = on;
+            if (!on)
                 return;
             try
             {
@@ -425,14 +473,8 @@ namespace KingdomRogue.Core
                     if (h.Owner == null || !h.Joy.isConnected)
                         continue;
                     var ids = new HashSet<int>();
-                    for (var i = 0; i < ButtonOrder.Length; i++)
-                    {
-                        if ((buttons & ButtonOrder[i]) == 0)
-                            continue;
-                        var id = HardwareId(h.Buttons[i]);
-                        if (id >= 0)
-                            ids.Add(id);
-                    }
+                    AddHardwareIds(h.RStickX, ids);
+                    AddHardwareIds(h.RStickY, ids);
                     if (ids.Count == 0)
                         continue;
                     _tmp.Clear();
@@ -442,11 +484,11 @@ namespace KingdomRogue.Core
                         var m = _tmp[mi];
                         if (m == null || m.controllerId != h.JoyId || IsGameOwnedCategory(m.categoryId))
                             continue;
-                        var aems = m.GetButtonMaps(false);
+                        var aems = m.GetElementMaps(false);
                         for (var ai = 0; aems != null && ai < aems.Length; ai++)
                         {
                             var a = aems[ai];
-                            if (a == null || !a.enabled || a.elementType != ControllerElementType.Button || !ids.Contains(a.elementIdentifierId))
+                            if (a == null || !a.enabled || !ids.Contains(a.elementIdentifierId))
                                 continue;
                             Unbound[a.Pointer] = a;
                             a.enabled = false;
@@ -454,11 +496,11 @@ namespace KingdomRogue.Core
                     }
                 }
                 if (!refresh)
-                    RogueLog.Info($"[pad] reserved {buttons} for the mod: {Unbound.Count} game binding(s) switched off");
+                    RogueLog.Info($"[pad] right stick reserved for the backpack: {Unbound.Count} game binding(s) switched off");
             }
             catch (Exception ex)
             {
-                RogueLog.Warn("[pad] SetReserved(" + buttons + "): " + ex.Message);
+                RogueLog.Warn("[pad] SetRightStickReserved: " + ex.Message);
                 RestoreReserved();
             }
         }
@@ -473,15 +515,19 @@ namespace KingdomRogue.Core
             Unbound.Clear();
         }
 
-        /// <summary>Element identifier id of the physical button behind a template button (-1 if unknown).</summary>
-        private static int HardwareId(IControllerTemplateButton b)
+        /// <summary>Element identifier ids of the physical axis (or split half-axes) behind a template axis.</summary>
+        private static void AddHardwareIds(IControllerTemplateAxis axis, HashSet<int> ids)
         {
             try
             {
-                var t = b?.source?.target;
-                return t != null && t.hasTarget ? t.elementIdentifierId : -1;
+                var s = axis?.source;
+                if (s == null)
+                    return;
+                foreach (var t in new[] { s.fullTarget, s.positiveTarget, s.negativeTarget })
+                    if (t != null && t.hasTarget)
+                        ids.Add(t.elementIdentifierId);
             }
-            catch { return -1; }
+            catch { }
         }
 
         /// <summary>

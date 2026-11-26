@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using KingdomRogue.Core;
 using KingdomRogue.Run;
 using KingdomRogue.Systems;
@@ -16,8 +16,9 @@ namespace KingdomRogue.UI
     /// crown selection, pending drafts / contracts and the details panel enter mod mode automatically while they are open (the game is paused).
     /// </para>
     /// <para>
-    /// K23 exception: while the backpack holds buildings, two buttons (cfg, default RB = next building, LB = put down) work in normal play.
-    /// Only those two buttons' own game bindings are switched off (<see cref="PadDevice.SetReserved"/>); the monarch keeps moving and paying.
+    /// K24 exception: while the backpack holds buildings, the right stick works in normal play (←/→ = next building, ↓ = put down).
+    /// Only the right stick's own game bindings are switched off (<see cref="PadDevice.SetRightStickReserved"/>); the left stick / D-pad
+    /// keep moving the monarch and every button keeps its game action.
     /// </para>
     /// <para>
     /// Everything is read once per frame in <see cref="Tick"/> (from RogueDriver.Update, also while Time.timeScale = 0) and exposed as
@@ -92,58 +93,6 @@ namespace KingdomRogue.UI
 
         /// <summary>Label of the mode button on the connected pad (View / Share / − …).</summary>
         public static string ModeLabel => PadDevice.Label(ModeButton);
-
-        // ───────────── K23: backpack buttons outside mod mode ─────────────
-
-        private static string _packCycleCfg, _packPlaceCfg;
-        private static PadBtn _packMode;
-        private static PadBtn _packCycle = PadBtn.RB, _packPlace = PadBtn.LB;
-
-        /// <summary>Backpack "next building" button in normal play (cfg Gamepad.BackpackCycleButton, default RB).</summary>
-        public static PadBtn PackCycleButton { get { ResolvePackButtons(); return _packCycle; } }
-
-        /// <summary>Backpack "put down" button in normal play (cfg Gamepad.BackpackPlaceButton, default LB).</summary>
-        public static PadBtn PackPlaceButton { get { ResolvePackButtons(); return _packPlace; } }
-
-        private static void ResolvePackButtons()
-        {
-            var cycleCfg = Plugin.GamepadBackpackCycle?.Value ?? "RB";
-            var placeCfg = Plugin.GamepadBackpackPlace?.Value ?? "LB";
-            var mode = ModeButton;
-            if (cycleCfg == _packCycleCfg && placeCfg == _packPlaceCfg && mode == _packMode)
-                return;
-            _packCycleCfg = cycleCfg;
-            _packPlaceCfg = placeCfg;
-            _packMode = mode;
-            var cycle = ParsePackButton(cycleCfg, mode);
-            var place = ParsePackButton(placeCfg, mode);
-            if (cycle == PadBtn.None || place == PadBtn.None || cycle == place)
-            {
-                RogueLog.Warn($"[pad] backpack buttons \"{cycleCfg}\" / \"{placeCfg}\" unusable (unknown, equal, or clash with the mode button / Start / move / pay); using RB / LB");
-                cycle = PadBtn.RB;
-                place = PadBtn.LB;
-            }
-            _packCycle = cycle;
-            _packPlace = place;
-            RogueLog.Info($"[pad] backpack buttons: cycle={cycle} place={place}");
-        }
-
-        /// <summary>Only buttons that neither move, pay nor pause, and are not the mode button.</summary>
-        private static PadBtn ParsePackButton(string s, PadBtn mode)
-        {
-            var b = (s ?? "").Trim().ToLowerInvariant() switch
-            {
-                "rb" or "r1" or "r" => PadBtn.RB,
-                "lb" or "l1" or "l" => PadBtn.LB,
-                "l3" or "ls" => PadBtn.L3,
-                "r3" or "rs" => PadBtn.R3,
-                "x" or "square" or "□" => PadBtn.West,
-                "y" or "triangle" or "△" => PadBtn.North,
-                "up" or "dup" or "dpadup" => PadBtn.DUp,
-                _ => PadBtn.None,
-            };
-            return b == mode ? PadBtn.None : b;
-        }
 
         // ───────────── per-frame update ─────────────
 
@@ -224,7 +173,7 @@ namespace KingdomRogue.UI
             _prev = held;
             var mode = ModeButton;
             if (pressed != PadBtn.None && Plugin.DebugHotkeys != null && Plugin.DebugHotkeys.Value)
-                RogueLog.Info($"[pad] raw press: {pressed} ({DescribePress(pressed)}) active={Active} reserved={PadDevice.Reserved}");
+                RogueLog.Info($"[pad] raw press: {pressed} ({DescribePress(pressed)}) active={Active} rstick={PadDevice.RightStickReserved}");
 
             // Block release is delayed until every button is up, otherwise re-enabling the maps while B/A is still held would make
             // the monarch pay right after leaving mod mode (Rewired reports a freshly enabled held button as "just pressed").
@@ -237,7 +186,7 @@ namespace KingdomRogue.UI
             // ── game menu (start / pause menu): hold the mode button to flip the mod switch (the pad twin of F4) ──
             if (GameAccess.InMenu || MenuShown())
             {
-                PadDevice.SetReserved(PadBtn.None);
+                PadDevice.SetRightStickReserved(false);
                 if (Active || _releasing)
                 {
                     _manual = false;
@@ -270,7 +219,7 @@ namespace KingdomRogue.UI
 
             if (!Plugin.ModEnabled.Value || !GameAccess.IsPlaying || !RunManager.HasRun)
             {
-                PadDevice.SetReserved(PadBtn.None);
+                PadDevice.SetRightStickReserved(false);
                 _manual = false;
                 _prevAuto = false;
                 if (Active)
@@ -302,15 +251,15 @@ namespace KingdomRogue.UI
             else if (Active)
                 PadDevice.SetBlocked(true);   // watchdog: the game may have re-enabled maps
 
-            // K23: with buildings in the backpack, the two backpack buttons belong to the mod even in normal play (only their own game
-            // bindings are switched off; the rest of the pad keeps driving the monarch).
-            var packButtons = StructureManager.BackpackTotal > 0 ? PackCycleButton | PackPlaceButton : PadBtn.None;
-            PadDevice.SetReserved(packButtons, watchdog);
+            // K24: with buildings in the backpack, the right stick belongs to the mod even in normal play (only its own game bindings
+            // are switched off; the left stick / D-pad and every button keep driving the monarch).
+            var pack = StructureManager.BackpackTotal > 0;
+            PadDevice.SetRightStickReserved(pack, watchdog);
 
             if (!Active)
             {
-                if (packButtons != PadBtn.None && !RunManager.DraftPending)
-                    TickBackpack(pressed);
+                if (pack && !RunManager.DraftPending)
+                    TickBackpack();
                 return;
             }
 
@@ -367,19 +316,25 @@ namespace KingdomRogue.UI
             Start = (pressed & PadBtn.Menu) != 0 && mode != PadBtn.Menu;
         }
 
-        /// <summary>K23: backpack buttons while the game owns the pad. The pack is shared; the pressing player's monarch is the spot.</summary>
-        private static void TickBackpack(PadBtn pressed)
+        /// <summary>K24: right stick while the game owns the pad. The pack is shared; the pushing player's monarch is the spot.</summary>
+        private static void TickBackpack()
         {
-            if ((pressed & _packCycle) != 0)
+            var flick = PadDevice.RightFlick(out var index);
+            if (flick == StickFlick.None)
+                return;
+            if (Plugin.DebugHotkeys != null && Plugin.DebugHotkeys.Value)
+                RogueLog.Info($"[pad] right stick flick: {flick} (P{(index >= 0 ? (index + 1).ToString() : "?")})");
+            switch (flick)
             {
-                StructureManager.CycleBackpack();
-                PadDevice.Rumble(0.2f, 0.05f);
-            }
-            if ((pressed & _packPlace) != 0)
-            {
-                PadDevice.PressedOn(_packPlace, out var index);
-                if (StructureManager.TryPlaceFromBackpack(PlayerFor(index)))
-                    Pulse();
+                case StickFlick.Left:
+                case StickFlick.Right:
+                    StructureManager.CycleBackpack(flick == StickFlick.Left ? -1 : 1);
+                    PadDevice.Rumble(0.2f, 0.05f);
+                    break;
+                case StickFlick.Down:
+                    if (StructureManager.TryPlaceFromBackpack(PlayerFor(index)))
+                        Pulse();
+                    break;
             }
         }
 
@@ -484,7 +439,7 @@ namespace KingdomRogue.UI
             _prev = PadBtn.None;
             ClearFrame();
             PadDevice.SetBlocked(false);
-            PadDevice.SetReserved(PadBtn.None);
+            PadDevice.SetRightStickReserved(false);
         }
 
         /// <summary>Immediately gives the pad back to the game (driver destroy, game quit, errors).</summary>
@@ -497,7 +452,7 @@ namespace KingdomRogue.UI
             try
             {
                 PadDevice.SetBlocked(false);
-                PadDevice.SetReserved(PadBtn.None);
+                PadDevice.SetRightStickReserved(false);
             }
             catch { }
         }
@@ -544,11 +499,11 @@ namespace KingdomRogue.UI
                 return $"←→ 选择　{a} 承受这一项　{K(PadBtn.North)} 详情　（先见：两个负面效果必须选一个）";
             var result = RunManager.LastResult != null ? $"　{K(PadBtn.West)} 关闭结算" : "";
             if (StructureManager.BackpackTotal > 0)
-                return $"背包放置：←→ 选择建筑　{a} 放在君主脚下　{K(PadBtn.East)} 退出　{K(PadBtn.North)} 详情{result}　<color=#9E9E9E>（不进手柄模式也可直接按 [{PadDevice.Label(PackCycleButton)}] 切换 / [{PadDevice.Label(PackPlaceButton)}] 放下）</color>";
+                return $"背包放置：←→ 选择建筑　{a} 放在君主脚下　{K(PadBtn.East)} 退出　{K(PadBtn.North)} 详情{result}　<color=#9E9E9E>（不进手柄模式也可直接用右摇杆：←→ 切换　↓ 放下）</color>";
             return $"{K(PadBtn.North)} 详情{result}　{K(PadBtn.East)} / {K(ModeButton)} 退出手柄模式";
         }
 
-        /// <summary>Key help on the HUD backpack line: keyboard keys, plus the pad's backpack buttons (cfg) while a pad is connected.</summary>
+        /// <summary>Key help on the HUD backpack line: keyboard keys, plus the right-stick route while a pad is connected.</summary>
         public static string BackpackKeys()
         {
             var cycle = RogueKeys.Label(RogueKeys.BackpackCycle);
@@ -556,15 +511,15 @@ namespace KingdomRogue.UI
             if (Active)
                 return $"[手柄：←→ 切换　{K(PadBtn.South)} 放下　{K(PadBtn.East)} 退出手柄模式]";
             if (Connected)
-                return $"[键盘 {cycle} 切换 / {place} 放下　手柄：{K(PackCycleButton)} 切换　{K(PackPlaceButton)} 放下]";
+                return $"[键盘 {cycle} 切换 / {place} 放下　手柄：<color=#FFD54F>右摇杆</color> ←→ 切换　↓ 放下]";
             return $"[{cycle} 切换 / {place} 放下]";
         }
 
-        /// <summary>Plain key text for messages: "B 切换 / G 放下", plus the pad buttons while a pad is connected.</summary>
+        /// <summary>Plain key text for messages: "B 切换 / G 放下", plus the right stick while a pad is connected.</summary>
         public static string BackpackKeysPlain()
         {
             var keys = $"{RogueKeys.Label(RogueKeys.BackpackCycle)} 切换 / {RogueKeys.Label(RogueKeys.BackpackPlace)} 放下";
-            return Connected ? $"{keys}；手柄 {PadDevice.Label(PackCycleButton)} 切换 / {PadDevice.Label(PackPlaceButton)} 放下" : keys;
+            return Connected ? $"{keys}；手柄右摇杆 ←→ 切换 / ↓ 放下" : keys;
         }
 
         /// <summary>Small hint for the HUD line while a pad is connected but mod mode is off.</summary>
