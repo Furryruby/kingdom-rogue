@@ -72,6 +72,8 @@ namespace KingdomRogue.UI
                 // Whatever happened above, the pause always follows the real contract state (or is released).
                 if (RunManager.DetailsOpen != _showDetails)
                     RogueLog.Info($"[details] {(_showDetails ? "open" : "closed")} page={PageNames[_detailsPage]} draftPending={RunManager.DraftPending} timeScale={Time.timeScale:0.##}");
+                if (RunManager.DetailsOpen && !_showDetails)
+                    NegativeEffects.ClearNew();
                 RunManager.DetailsOpen = _showDetails;
                 try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.WantsPause); }
                 catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
@@ -200,6 +202,15 @@ namespace KingdomRogue.UI
             if (!RunManager.HasRun)
                 return;
 
+            var choiceOpen = NegativeEffects.ChoiceOpen;
+            if (choiceOpen && !_choiceWasOpen)
+            {
+                _choiceOpenedAt = Time.realtimeSinceStartup;
+                GamepadInput.ResetFocus();
+                RogueLog.Info($"[negative] 先见 panel OPEN options={string.Join(",", RunManager.Run.NegativeChoice)} (game paused until picked: keys 1-2)");
+            }
+            _choiceWasOpen = choiceOpen;
+
             if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F5))
             {
                 // Shift+F5 opens/closes the legacy shop mid-run, Ctrl+F5 gives 100 legacy points (plain F5 stays "unlocked fusion/king cards").
@@ -273,6 +284,17 @@ namespace KingdomRogue.UI
                 if (!RunManager.HeirloomOpen && Input.GetKeyDown(KeyCode.R))
                     RunManager.Reroll();
             }
+            else if (NegativeEffects.ChoiceOpen && !ChoiceLocked)
+            {
+                for (var i = 0; i < RunManager.Run.NegativeChoice.Count; i++)
+                {
+                    if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                    {
+                        NegativeEffects.Choose(i);
+                        return;
+                    }
+                }
+            }
 
             if (Plugin.DebugHotkeys.Value)
             {
@@ -280,6 +302,7 @@ namespace KingdomRogue.UI
                 if (Input.GetKeyDown(KeyCode.F8))
                 {
                     var ctrlDown = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                    var altDown = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
                     if (ctrlDown && shiftDown)
                     {
                         var p = GameAccess.MainPlayer();
@@ -289,6 +312,10 @@ namespace KingdomRogue.UI
                     }
                     else if (ctrlDown)
                         DebugTeleport();
+                    else if (shiftDown)
+                        NegativeEffects.DebugDraw(NegativeKind.Periodic);
+                    else if (altDown)
+                        NegativeEffects.DebugDraw(NegativeKind.Blood);
                     else
                         RunManager.DebugGrantDraft();
                 }
@@ -384,6 +411,23 @@ namespace KingdomRogue.UI
                     _detailsLine += 5;
                 if (GamepadInput.Back)
                     _showDetails = false;
+                return;
+            }
+
+            if (NegativeEffects.ChoiceOpen)
+            {
+                var count = RunManager.Run.NegativeChoice.Count;
+                if (GamepadInput.Left)
+                    GamepadInput.CardFocus = Math.Max(0, GamepadInput.CardFocus - 1);
+                if (GamepadInput.Right)
+                    GamepadInput.CardFocus = Math.Min(count - 1, GamepadInput.CardFocus + 1);
+                if (GamepadInput.Confirm && !ChoiceLocked)
+                {
+                    var index = Mathf.Clamp(GamepadInput.CardFocus, 0, count - 1);
+                    GamepadInput.ResetFocus();
+                    GamepadInput.Pulse();
+                    NegativeEffects.Choose(index);
+                }
                 return;
             }
 
@@ -678,13 +722,15 @@ namespace KingdomRogue.UI
                     CrownPanel.Draw();
                     return;
                 }
-                // The details panel never covers a mandatory contract.
-                // J3: every offer is mandatory; the details panel (Y / F6) never covers it.
-                if (_showDetails && RunManager.OfferOpen)
+                // J3: every offer (and the 先见 choice) is mandatory; the details panel (Y / F6) never covers it.
+                var modal = RunManager.OfferOpen || NegativeEffects.ChoiceOpen;
+                if (_showDetails && modal)
                     DrawDetails();
                 if (RunManager.OfferOpen)
                     DrawDraft();
-                if (_showDetails && !RunManager.OfferOpen)
+                else if (NegativeEffects.ChoiceOpen)
+                    DrawForesight();
+                if (_showDetails && !modal)
                     DrawDetails();
             }
             catch (Exception ex)
@@ -748,6 +794,10 @@ namespace KingdomRogue.UI
                 if (waiting > 0)
                     sb.Append($"  <color=#FF9E40>待选 {waiting}</color>");
             }
+            if (run.Negatives.Count > 0)
+                sb.Append($"  <color=#FF8A65>负面 {run.Negatives.Count}{(run.NegativeNew.Count > 0 ? "（新）" : "")}</color>");
+            if (NegativeEffects.ChoicePending)
+                sb.Append("  <color=#FFEB3B>先见待选</color>");
             var crownText = DifficultyManager.HudText();
             if (crownText.Length > 0)
                 sb.Append("  " + crownText);
@@ -803,6 +853,66 @@ namespace KingdomRogue.UI
                 y += Px(30);
             }
             GUI.color = Color.white;
+        }
+
+        private static bool _choiceWasOpen;
+        private static float _choiceOpenedAt = -100f;
+        private static bool ChoiceLocked => Time.realtimeSinceStartup < _choiceOpenedAt + RunManager.OfferLockSeconds;
+
+        /// <summary>先见: two negative effects, the player must take one (keys 1/2, click, pad ←→ + confirm).</summary>
+        private void DrawForesight()
+        {
+            var ids = RunManager.Run.NegativeChoice;
+            var n = ids.Count;
+            float cardH = Px(170), gap = Px(14), cardW = Px(360);
+            var cardsW = n * cardW + (n - 1) * gap;
+            var totalW = Mathf.Max(cardsW, Px(800));
+            var x0 = (Screen.width - totalW) / 2f;
+            var cardsX0 = (Screen.width - cardsW) / 2f;
+            var y0 = Px(70);
+
+            Fill(new Rect(x0 - Px(16), y0 - Px(48), totalW + Px(32), cardH + Px(96)), _fillPanel);
+            var queued = RunManager.Run.NegativeQueue.Count;
+            GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)),
+                $"<color=#FF8A65>先见：从两个负面效果中选一个承受（游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}）</color>　｜　按 1-{n} 或点击卡片", _title);
+
+            var ev = Event.current;
+            for (var i = 0; i < n; i++)
+            {
+                var def = NegativeEffects.Get(ids[i]);
+                if (def == null)
+                    continue;
+                var rect = new Rect(cardsX0 + i * (cardW + gap), y0, cardW, cardH);
+                var hover = ev != null && Contains(rect, ev.mousePosition);
+                var padFocus = GamepadInput.Active && i == GamepadInput.CardFocus;
+                Fill(rect, hover || padFocus ? _fillCardHover : _fillCard);
+                if (padFocus)
+                    GamepadInput.DrawFocusFrame(rect);
+                var color = def.Kind == NegativeKind.Blood ? new Color(0.95f, 0.3f, 0.35f) : new Color(1f, 0.55f, 0.35f);
+                GUI.color = color;
+                Fill(new Rect(rect.x, rect.y, rect.width, Px(6)), _fillSolid);
+                GUI.color = Color.white;
+
+                var have = NegativeEffects.Stacks(def.Id);
+                var pad = Px(12);
+                var inner = new Rect(rect.x + pad, rect.y + Px(14), rect.width - pad * 2, rect.height - Px(20));
+                GUI.Label(new Rect(inner.x, inner.y, inner.width, Px(30)), $"<color=#{Hex(color)}>[{i + 1}] {def.Name}</color>", _cardName);
+                GUI.Label(new Rect(inner.x, inner.y + Px(30), inner.width, Px(22)),
+                    $"{def.Id} · {(def.Kind == NegativeKind.Blood ? "血月诅咒" : "定期负面")} · {have} → {have + 1} / {def.Cap} 层", _small);
+                GUI.Label(new Rect(inner.x, inner.y + Px(56), inner.width, Px(40)), $"选后：{def.Effect(have + 1)}", _body);
+                if (have > 0)
+                    GUI.Label(new Rect(inner.x, inner.y + Px(100), inner.width, Px(22)), $"<color=#9E9E9E>现在：{def.Effect(have)}</color>", _small);
+
+                if (hover && ev.type == EventType.MouseDown && ev.button == 0 && !ChoiceLocked)
+                {
+                    ev.Use();
+                    NegativeEffects.Choose(i);
+                    return;
+                }
+            }
+
+            GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
+                "<color=#9E9E9E>来自传承「先见」：必须选一个，不能跳过。F6 / Y 可先看详情。</color>", _small);
         }
 
         private void DrawDraft()

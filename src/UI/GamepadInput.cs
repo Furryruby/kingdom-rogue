@@ -422,6 +422,8 @@ namespace KingdomRogue.UI
                     : "";
                 return $"←→ 选卡　{a} 选择{reroll}　{K(PadBtn.North)} 详情　（抽卡必须选择，选完后游戏自动恢复）";
             }
+            if (NegativeEffects.ChoiceOpen)
+                return $"←→ 选择　{a} 承受这一项　{K(PadBtn.North)} 详情　（先见：两个负面效果必须选一个）";
             var result = RunManager.LastResult != null ? $"　{K(PadBtn.West)} 关闭结算" : "";
             return $"↑↓ ←→ 切换背包　{a} / {K(PadBtn.RT)} 放下建筑　{K(PadBtn.North)} 详情{result}　{K(PadBtn.East)} / {K(ModeButton)} 退出手柄模式";
         }
