@@ -30,8 +30,8 @@ namespace KingdomRogue.Systems
             public bool Eligible;
             public bool Shop;
             public bool Shield;
-            /// <summary>Castle shield shop or the Norse NPC shield shop (sided): on Norse Lands no price increase applies (K29).</summary>
-            public bool AnyShield;
+            /// <summary>NPC shield shop (shields picked up by archers and workers): kept at its original price on Norse Lands (K29). Not the castle knight shield shop.</summary>
+            public bool NpcShield;
             /// <summary>Buys a siege unit (catapult workshop, oil barrel, pike shop, ballista tower upgrade): 守城工事 applies.</summary>
             public bool Siege;
             public int Original;
@@ -475,7 +475,7 @@ namespace KingdomRogue.Systems
                 {
                     Shop = shop,
                     Shield = shield,
-                    AnyShield = shield || IsSidedShieldShop(p),
+                    NpcShield = IsNpcShieldShop(p),
                     Siege = IsSiegePayable(p),
                     Eligible = shop
                                || p.TryCast<PayableUpgrade>() != null
@@ -492,7 +492,7 @@ namespace KingdomRogue.Systems
                 entry.Original = current;
             if (entry.Original <= 0)
                 return;
-            if (entry.AnyShield && MapUnits.Biome == MapUnits.Norselands)
+            if (entry.NpcShield && MapUnits.Biome == MapUnits.Norselands)
             {
                 if (current != entry.Original)
                 {
@@ -541,13 +541,13 @@ namespace KingdomRogue.Systems
                 var p = all[i];
                 if (p == null || !Prices.TryGetValue(p.Pointer, out var e) || !e.Eligible)
                     continue;
-                var tag = (e.Siege ? "攻" : "") + (e.AnyShield ? "盾" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "");
+                var tag = (e.Siege ? "攻" : "") + (e.NpcShield ? "盾" : e.Shield ? "骑" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "");
                 parts.Add($"{p.name}{tag}@{p.transform.position.x:0} {e.Original}->{p.Price}");
             }
             RogueLog.Info("[prices] " + string.Join("; ", parts));
         }
 
-        private static bool IsSidedShieldShop(Payable p)
+        private static bool IsNpcShieldShop(Payable p)
         {
             var sided = p.TryCast<PayableSidedShop>();
             if (sided == null)
