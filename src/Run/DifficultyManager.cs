@@ -662,8 +662,8 @@ namespace KingdomRogue.Run
                 CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
                 CrownKind.WallHp => $"城墙与骑士血量 −{Pct(v)}（四舍五入，最低 1）",
                 _ => tier >= 2
-                    ? $"炸山洞时小怪 {Pct(v)} 换成强力怪、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
-                    : $"炸山洞时小怪 {Pct(v)} 换成强力怪",
+                    ? $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
+                    : $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）",
             };
         }
 

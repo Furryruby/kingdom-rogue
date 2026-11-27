@@ -33,7 +33,8 @@ namespace KingdomRogue.Run
             WallHpCut = c.Bind(S, "WallHpCut", "0.15,0.30", "城墙与骑士最大血量削减（11/15 级两档），四舍五入、最低 1");
             CaveStrongChance = c.Bind(S, "CaveStrongChance", "0.25,0.40", "炸山洞时小怪换成强力怪的概率（9/15 级两档）");
             CaveTopChance = c.Bind(S, "CaveTopChance", 0.10f, "15 级：炸山洞时小怪换成最强一档的概率（先于强力怪判定）");
-            CaveStrongType = c.Bind(S, "CaveStrongType", "ToughTroll", "强力怪的 EnemyType");
+            CaveStrongType = c.Bind(S, "CaveStrongType", "ToughTroll,Squid,TrollMedium",
+                "强力怪的 EnemyType 候选（逗号分隔；炸山洞时在本图有预制体的候选里随机，第一个也是 R5 精英化用的类型）");
             CaveTopTypes = c.Bind(S, "CaveTopTypes", "Crusher,Squid", "最强一档的 EnemyType 候选（取第一个本图有预制体的，都没有时用强力怪）");
 
             // A cfg written before a default changed still holds the old default: move such untouched values once.
@@ -50,6 +51,12 @@ namespace KingdomRogue.Run
                 if (Math.Abs(GrowthPerLevel.Value - 0.04f) < 0.0001f)
                     GrowthPerLevel.Value = (float)GrowthPerLevel.DefaultValue;
                 version.Value = 2;
+                c.Save();
+            }
+            if (version.Value < 3)
+            {
+                Migrate(CaveStrongType, "ToughTroll");
+                version.Value = 3;
                 c.Save();
             }
         }

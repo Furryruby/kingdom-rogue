@@ -619,8 +619,26 @@ namespace KingdomRogue.Systems
             catch { return false; }
         }
 
-        private static EnemyType StrongType() =>
-            Enum.TryParse<EnemyType>(DifficultyConfig.CaveStrongType.Value?.Trim(), true, out var t) ? t : EnemyType.ToughTroll;
+        private static List<EnemyType> StrongTypes()
+        {
+            var list = new List<EnemyType>();
+            foreach (var name in (DifficultyConfig.CaveStrongType.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (Enum.TryParse<EnemyType>(name, true, out var t) && !list.Contains(t))
+                    list.Add(t);
+            if (list.Count == 0)
+                list.Add(EnemyType.ToughTroll);
+            return list;
+        }
+
+        /// <summary>The first strong candidate: R5 精英化 and the fallback of the top tier.</summary>
+        private static EnemyType StrongType() => StrongTypes()[0];
+
+        /// <summary>K34: the cave strong tier picks at random among the candidates this map has (a masked troll can't "upgrade" into itself).</summary>
+        private static EnemyType RandomStrongType(EnemyType from)
+        {
+            var pool = StrongTypes().Where(t => t != from && HasPrefab(t)).ToList();
+            return pool.Count > 0 ? pool[UnityEngine.Random.Range(0, pool.Count)] : from;
+        }
 
         private static EnemyType TopType()
         {
@@ -655,7 +673,7 @@ namespace KingdomRogue.Systems
                 var roll = DifficultyManager.RollCaveUpgrade();
                 if (roll == 0)
                     return;
-                var to = roll == 2 ? TopType() : StrongType();
+                var to = roll == 2 ? TopType() : RandomStrongType(from);
                 if (to == from || !HasPrefab(to))
                     return;
                 __state = (int)from;
