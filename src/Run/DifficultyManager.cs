@@ -102,7 +102,7 @@ namespace KingdomRogue.Run
         public static float FarmSpeedCut => Now(CrownKind.FarmSpeed, 0.9f);
         /// <summary>Walking speed factor of the friendly fighters (7 级 ×0.9, 15 级 ×0.8).</summary>
         public static float UnitSpeedMult => 1f - Now(CrownKind.UnitSpeed, 0.9f);
-        /// <summary>Max hit points factor of walls and knights (11 级 ×0.85, 15 级 ×0.7).</summary>
+        /// <summary>Max hit points factor of walls and purse capacity factor of knights / squires (11 级 ×0.85, 15 级 ×0.7).</summary>
         public static float WallHpMult => 1f - Now(CrownKind.WallHp, 0.9f);
 
         /// <summary>Enemy damage-taken divisor (cfg global only).</summary>
@@ -606,7 +606,7 @@ namespace KingdomRogue.Run
                 CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（仅普通小怪和弓手；偷王冠怪、强力怪、Boss、碾压者、传送门不加）",
                 CrownKind.FarmSpeed => $"农田产出速度 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
-                CrownKind.WallHp => $"城墙与骑士血量 −{Pct(v)}（四舍五入，最低 1）",
+                CrownKind.WallHp => $"城墙血量与骑士/侍从钱袋上限 −{Pct(v)}（四舍五入，城墙最低 1、钱袋最低 {StatApplier.MinKnightPurse}）",
                 _ => tier >= 2
                     ? $"炸山洞时小怪 {Pct(v)} 换成强力怪、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
                     : $"炸山洞时小怪 {Pct(v)} 换成强力怪",
@@ -628,7 +628,7 @@ namespace KingdomRogue.Run
                 CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}",
                 CrownKind.FarmSpeed => $"农田产出 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"单位移速 −{Pct(v)}",
-                CrownKind.WallHp => $"城墙/骑士血量 −{Pct(v)}",
+                CrownKind.WallHp => $"城墙血量/骑士钱袋 −{Pct(v)}",
                 _ => $"巢穴 强力怪 {Pct(v)}" + (tier >= 2 ? $"/最强 {Pct(DifficultyConfig.CaveTopChance.Value)}" : ""),
             };
         }

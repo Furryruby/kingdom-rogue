@@ -29,7 +29,7 @@ namespace KingdomRogue.Run
             HealthBonus = c.Bind(S, "HealthBonus", "1,2", "小怪血量加成（5/10 级两档，点数；仅普通小怪和弓手，偷王冠怪/强力怪/Boss/碾压者/传送门不加）");
             FarmSpeedCut = c.Bind(S, "FarmSpeedCut", "0.15,0.30", "农田产出速度削减（6/13 级两档）：农民每次耕作按此概率不推进农田进度");
             UnitSpeedCut = c.Bind(S, "UnitSpeedCut", "0.10,0.20", "战斗单位移动速度削减（7/15 级两档）：弓手、骑士、长枪兵、忍者、狂战士；君主/坐骑/工人/农民/流民/平民不受影响");
-            WallHpCut = c.Bind(S, "WallHpCut", "0.15,0.30", "城墙与骑士最大血量削减（11/15 级两档），四舍五入、最低 1");
+            WallHpCut = c.Bind(S, "WallHpCut", "0.15,0.30", "城墙最大血量与骑士/侍从钱袋上限削减（11/15 级两档），四舍五入，城墙最低 1、钱袋最低 2");
             CaveStrongChance = c.Bind(S, "CaveStrongChance", "0.25,0.40", "炸山洞时小怪换成强力怪的概率（9/15 级两档）");
             CaveTopChance = c.Bind(S, "CaveTopChance", 0.10f, "15 级：炸山洞时小怪换成最强一档的概率（先于强力怪判定）");
             CaveStrongType = c.Bind(S, "CaveStrongType", "ToughTroll", "强力怪的 EnemyType");
