@@ -144,7 +144,7 @@ namespace KingdomRogue.Data
             {
                 Id = "eco_interest", School = School.Treasury, Tier = Tier.Advanced, Rarity = Rarity.Rare, MaxStacks = 3,
                 Name = "皇家银行",
-                Desc = n => $"每天黎明获得钱袋金币 {8 * n}% 的利息（每次最多 {4 * n} 枚）",
+                Desc = n => $"每天黎明按钱袋金币的 {8 * n}% 计息（每次最多 {4 * n} 枚；双人时两位君主的钱袋合计算一次），利息不进钱袋，存进国库（城堡的银行家，按原版方式找他取回；还没有银行家时先记账，银行家出现后自动转入）",
                 Apply = (s, n) => { s.InterestPct += 0.08f * n; s.InterestCap += 4 * n; },
             });
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",

@@ -72,14 +72,15 @@ namespace KingdomRogue.Systems
         {
             if (stats.InterestPct > 0f)
             {
+                // K26: both monarchs' purses (main + spare purse at level III+) earn one interest together, capped once, paid into the treasury.
+                var coins = 0;
                 foreach (var player in GameAccess.ActivePlayers())
+                    coins += SynergyEffects.InterestBase(player);
+                var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
+                if (interest > 0)
                 {
-                    var coins = SynergyEffects.InterestBase(player); // main purse (+ spare purse at level III+)
-                    var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
-                    if (interest <= 0)
-                        continue;
-                    GameAccess.GiveCoins(player, interest);
-                    RunManager.Push($"皇家银行：+{interest} 利息", RunManager.SchoolColor(School.Treasury));
+                    TreasuryBank.AddInterest(interest);
+                    RunManager.Push($"皇家银行：+{interest} 利息存进国库（国库 {TreasuryBank.Balance}）", RunManager.SchoolColor(School.Treasury));
                 }
             }
 

@@ -134,6 +134,12 @@ namespace KingdomRogue.Run
         public int BloodRushAnchor { get; set; }
         public int BloodRushLand { get; set; } = -1;
 
+        // ───────────── v5 economy ─────────────
+        /// <summary>K26: royal-bank interest waiting for a banker on this island (moved into Banker._stashedCoins as soon as one exists).</summary>
+        public int TreasuryPending { get; set; }
+        /// <summary>K28: accumulated equivalent monster-growth days; -1 = not started (initialised from the current reign day).</summary>
+        public float EquivDays { get; set; } = -1f;
+
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }
 

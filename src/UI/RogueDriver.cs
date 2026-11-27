@@ -60,6 +60,7 @@ namespace KingdomRogue.UI
                 HuntEffects.Tick();
                 HarvestEffects.Tick();
                 SynergyEffects.Tick();
+                TreasuryBank.Tick();
                 DifficultyManager.Tick();
                 DifficultyHooks.Tick();
                 HandleInput();
@@ -829,6 +830,9 @@ namespace KingdomRogue.UI
             var purseHud = SynergyEffects.PurseHud();
             if (!string.IsNullOrEmpty(purseHud))
                 sb.Append($"  <color=#FFE082>{purseHud}</color>");
+            var bankHud = TreasuryBank.HudText();
+            if (bankHud != null)
+                sb.Append($"  <color=#FFE082>{bankHud}</color>");
             if (run.PendingDrafts > 0 || RunManager.OfferOpen)
             {
                 var waiting = run.PendingDrafts + (RunManager.OfferOpen ? 1 : 0);
@@ -1150,6 +1154,7 @@ namespace KingdomRogue.UI
                 if (!string.IsNullOrEmpty(run.PreferredSchool))
                     sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{(Enum.TryParse<School>(run.PreferredSchool, out var ps) ? UpgradeCatalog.SchoolName(ps) : run.PreferredSchool)}　王卡上限 {CardRules.KingCap}</color>");
             }
+            sb.AppendLine(TreasuryBank.DetailLine());
             sb.AppendLine($"<b>王冠</b>：{DifficultyManager.HudText()}　<color=#9E9E9E>等级效果见「负面效果」页</color>");
             sb.AppendLine($"<b>击杀</b>：{run.Kills}");
 

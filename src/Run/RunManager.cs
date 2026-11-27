@@ -663,6 +663,7 @@ namespace KingdomRogue.Run
             if (!HasRun)
                 return;
             RogueLog.Info("[negative] " + NegativeEffects.Dump());
+            RogueLog.Info(Systems.TreasuryBank.Dump() + $"; [difficulty] equivDays={Run.EquivDays:0.##}");
             var neutral = new RogueStats();
             var diffs = typeof(RogueStats).GetFields()
                 .Where(f => !f.FieldType.IsArray) // SchoolPoints: printed by SynergyEffects.Dump
