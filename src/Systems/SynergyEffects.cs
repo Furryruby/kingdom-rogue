@@ -14,6 +14,8 @@ namespace KingdomRogue.Systems
     {
         public School School;
         public string Name1, Desc1, Name2, Desc2;
+        /// <summary>Listed on the F6 page as 即将推出; never reaches a tier.</summary>
+        public bool Placeholder;
     }
 
     /// <summary>
@@ -41,20 +43,23 @@ namespace KingdomRogue.Systems
         {
             new() { School = School.Knight, Name1 = "携剑扈从", Desc1 = "每支战争小队额外携带 1 名特殊单位（Norse 地图：狂战士）；没有可随队的特殊单位的地图（含 Shogun）改为每队 +2 名弓手",
                     Name2 = "百战之师", Desc2 = "每队携带 2 名特殊单位（无特殊单位的地图：每队 +4 名弓手）；这些额外单位享受骑士减伤与反伤的一半" },
-            new() { School = School.Hunt, Name1 = "鹿群迁徙", Desc1 = "每天黎明森林里多 1 头鹿，鹿多掉 1 金（全图鹿上限 24）",
-                    Name2 = "鹿王", Desc2 = "每天黎明多 3 头鹿，鹿多掉 3 金（全图鹿上限 24）" },
+            new() { School = School.Hunt, Name1 = "猎获", Desc1 = $"达到 3 点后，每猎杀 1 只兔子（含北欧松鸡、松鼠）全局攻速 +0.1%，每头鹿 +0.3%（本局累计，最多 +{BondEffects.HuntCap * 100f:0}%）",
+                    Name2 = "猎手本色", Desc2 = "猎获累计的数值同样加到全体友军的双倍伤害概率上" },
             new() { School = School.Archery, Name1 = "火箭 Ⅰ", Desc1 = "弓手每次射击 10% 概率射出火箭（原版火箭：命中后灼烧）",
                     Name2 = "火箭 Ⅱ", Desc2 = "火箭概率提高到 25%（与「火焰箭雨」概率相加）" },
             new() { School = School.Bulwark, Name1 = "石匠号子", Desc1 = "城墙、箭塔的建造与升级工时 -30%",
                     Name2 = "夜幕加固", Desc2 = "每晚开始时所有城墙回满生命" },
             new() { School = School.Siege, Name1 = "熟练工兵", Desc1 = "当前地图有的工程兵种（投石机、弩炮、长矛兵，以及忍者、狂战士、战魂）双倍伤害概率 +20%",
                     Name2 = "烈焰弹", Desc2 = "工程兵种双倍伤害概率合计 +50%；本图有投石机时，投石机命中处的敌人被点燃（3 秒，每秒 1 点灼烧，吃火油桶、焦土加成）" },
-            new() { School = School.Crown, Name1 = "王室恩赏", Desc1 = "每登上一个新岛，重抽次数 +1",
-                    Name2 = "王冠威仪", Desc2 = "本局王卡上限 +1（与传承「王冠扩容」叠加）" },
-            new() { School = School.Blood, Name1 = "猩红预兆", Desc1 = "血月当晚获得 1 次王冠护符（不叠加到下一晚）",
-                    Name2 = "血之馈赠", Desc2 = "存活血月后的黎明，额外抽卡 1 次" },
-            new() { School = School.Voyage, Name1 = "整装登岛", Desc1 = "登陆新岛时随船单位全部回满生命，并获得当岛已有神像的祝福",
-                    Name2 = "老兵名录", Desc2 = "老兵每种上限 15 → 25" },
+            new() { School = School.Crown, Name1 = "王旗", Desc1 = $"任一君主 {BondEffects.RoyalRange:0} 格内的战斗单位移速 +15%、双倍伤害概率 +25%",
+                    Name2 = "御驾亲征", Desc2 = $"移速改为 +25%；君主 {BondEffects.RoyalHealRange:0} 格内的部队每次打出双倍伤害，25% 概率回复 1 点生命（骑士为钱袋 1 枚金币，不超过上限）" },
+            new() { School = School.Blood, Name1 = "嗜血", Desc1 = "血月夜（含拆传送门后的复仇血月）全体友军攻速 +50%",
+                    Name2 = "血祭", Desc2 = "血月夜全体友军双倍伤害概率 +50%；每击杀 1 只怪，离它最近的受损城墙回复 1% 最大生命（至少 1 点）" },
+            new() { School = School.Voyage, Name1 = "远航补给", Desc1 = "登陆新岛后的前 3 天，所有建筑、升级与招募价格 -1（最低 1），登岛时立即获得 10 枚金币；此后每登陆一个新岛，全局攻速永久 +4%",
+                    Name2 = "老兵名录", Desc2 = "老兵每种上限 15 → 25；此后每登陆一个新岛，全体友军双倍伤害概率永久 +4%" },
+            new() { School = School.Treasury, Name1 = "军饷", Desc1 = $"每天黎明优先从国库扣 {BondEffects.PayCoins} 枚金币（国库不足时从君主钱袋扣，都不足则当天不生效）；付清的这一天全体战斗单位攻速 +30%",
+                    Name2 = "王室卫队", Desc2 = $"城堡左右两侧各常驻 1 支骑士小队（骑士 + 随从弓手）；骑士阵亡后 {BondEffects.GuardRespawnDays} 天补齐" },
+            new() { School = School.Harvest, Placeholder = true, Name1 = "即将推出", Desc1 = "（丰收流派的战斗羁绊开发中）", Name2 = "即将推出", Desc2 = "（丰收流派的战斗羁绊开发中）" },
         };
 
         // ───────────── points (pure functions of the picks) ─────────────
@@ -95,8 +100,11 @@ namespace KingdomRogue.Systems
             return Math.Min(4, EconLevel(EconOf(Points(picks))) + bonus);
         }
 
-        /// <summary>Crown bond tier 2: one more king card allowed (used by <see cref="CardRules.KingCap"/>).</summary>
-        public static int KingCapBonus(IReadOnlyDictionary<string, int> picks) => Tier(Points(picks)[(int)School.Crown]) >= 2 ? 1 : 0;
+        public const string MajestyCardId = "crown_majesty";
+
+        /// <summary>王冠威仪 card: one more king card allowed (used by <see cref="CardRules.KingCap"/>).</summary>
+        public static int KingCapBonus(IReadOnlyDictionary<string, int> picks) =>
+            picks != null && picks.TryGetValue(MajestyCardId, out var n) && n > 0 ? 1 : 0;
 
         /// <summary>Card face of 赫尔墨斯钱袋: shows the live "当前 Ⅰ → Ⅱ" change (generic text when there is no run, e.g. in the card export).</summary>
         public static string HermesDesc()
@@ -144,10 +152,10 @@ namespace KingdomRogue.Systems
             _downFrom = 0;
             _pendingRestore = false;
             _refilling = false;
-            _landPass1 = _landPass2 = -1f;
             Squads.Clear();
             BuildBase.Clear();
             BurnUntil.Clear();
+            BondEffects.Reset();
         }
 
         /// <summary>Called by <c>RunManager.RebuildStats</c> after the cards: points → tiers → passive stat values (+ announcements).</summary>
@@ -162,19 +170,13 @@ namespace KingdomRogue.Systems
                 s.HermesPurse = true;
 
             int T(School sc) => Tier(pts[(int)sc]);
-            var tiers = Bonds.Select(b => T(b.School)).ToArray();
+            var tiers = Bonds.Select(b => b.Placeholder ? 0 : T(b.School)).ToArray();
+            for (var i = 0; i < Bonds.Length; i++)
+                s.BondTiers[(int)Bonds[i].School] = tiers[i];
 
             var knight = T(School.Knight);
             s.SquadSpecials = knight;
             s.SquadShare = knight >= 2;
-
-            var hunt = T(School.Hunt);
-            if (hunt >= 1)
-            {
-                var n = hunt >= 2 ? 3 : 1;
-                s.DeerPerDawn += n;
-                s.DeerCoinBonus += n;
-            }
 
             var archery = T(School.Archery);
             s.FireArrowChance += archery >= 2 ? 0.25f : archery >= 1 ? 0.10f : 0f;
@@ -187,19 +189,9 @@ namespace KingdomRogue.Systems
             s.EngineerBonus = siege >= 2 ? 0.5f : siege >= 1 ? 0.2f : 0f;
             s.FlameShot = siege >= 2;
 
-            var crown = T(School.Crown);
-            if (crown >= 1)
-                s.RerollsPerIsland += 1;
-            s.CrownKingCapBonus = crown >= 2 ? 1 : 0;
-
-            var blood = T(School.Blood);
-            s.CrimsonOmen = blood >= 1;
-            s.BloodGift = blood >= 2;
-
-            var voyage = T(School.Voyage);
-            s.LandingBless = voyage >= 1;
-            s.VeteranCap = voyage >= 2 ? 25 : 15;
+            s.VeteranCap = T(School.Voyage) >= 2 ? 25 : 15;
             _veteranCap = s.VeteranCap;
+            BondEffects.Apply(s);
 
             Announce(run, s, tiers);
         }
@@ -309,6 +301,7 @@ namespace KingdomRogue.Systems
             P(harmony, typeof(Knight), nameof(Knight.DisbandAdditionalFollowers), postfix: nameof(Disband_Postfix));
             P(harmony, typeof(Archer), nameof(Archer.FireArrow), prefix: nameof(FireArrow_Prefix), postfix: nameof(FireArrow_Postfix), args: new[] { typeof(int), typeof(bool) });
             P(harmony, typeof(Arrow), "OnEnable", postfix: nameof(Arrow_OnEnable_Postfix));
+            BondEffects.Patch(harmony);
         }
 
         private static void P(Harmony harmony, Type type, string name, string prefix = null, string postfix = null, Type[] args = null)
@@ -344,16 +337,6 @@ namespace KingdomRogue.Systems
             {
                 if (_pendingRestore)
                     RestoreSpare();
-                if (_landPass1 > 0f && now >= _landPass1)
-                {
-                    _landPass1 = -1f;
-                    LandingPass(1);
-                }
-                if (_landPass2 > 0f && now >= _landPass2)
-                {
-                    _landPass2 = -1f;
-                    LandingPass(2);
-                }
             }
             catch (Exception ex) { RogueLog.Debug("SynergyEffects.Tick: " + ex.Message); }
 
@@ -366,6 +349,8 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("DropCheck: " + ex.Message); }
             try { MasonTick(); }
             catch (Exception ex) { RogueLog.Debug("MasonTick: " + ex.Message); }
+            try { BondEffects.Tick(); }
+            catch (Exception ex) { RogueLog.Debug("BondEffects.Tick: " + ex.Message); }
         }
 
         // ───────────── H2: purse ─────────────
@@ -561,6 +546,7 @@ namespace KingdomRogue.Systems
 
         public static void OnDawn(RunState run, RogueStats s)
         {
+            BondEffects.OnDawn(run, s);
             if (s.PurseLevel >= 4 && run.SpareCoins >= 20)
             {
                 var w = GameAccess.MainPlayer()?.wallet;
@@ -614,62 +600,9 @@ namespace KingdomRogue.Systems
             RogueLog.Info("Blood gift: +1 draft after surviving the red moon");
         }
 
-        // ───────────── H3: voyage landing ─────────────
+        // ───────────── K30 voyage landing ─────────────
 
-        private static float _landPass1 = -1f, _landPass2 = -1f;
-
-        public static void OnLanding(RunState run, RogueStats s, bool newLand)
-        {
-            if (!newLand || !s.LandingBless)
-                return;
-            // The units may not have been placed on the new island yet: do the work twice, 4s and 14s after arrival.
-            _landPass1 = Time.time + 4f;
-            _landPass2 = Time.time + 14f;
-            RogueLog.Info("Landing bond armed: passengers heal + statue blessings at +4s/+14s");
-        }
-
-        private static void LandingPass(int pass)
-        {
-            if (!RunManager.HasRun || !RunManager.Stats.LandingBless || GameAccess.Kingdom == null)
-                return;
-            var healed = 0;
-            void Heal<T>() where T : Component
-            {
-                foreach (var u in GameAccess.FindAll<T>())
-                {
-                    var d = u != null ? u.GetComponent<Damageable>() : null;
-                    if (d == null || d.isDead || d.hitPoints >= d.initialHitPoints)
-                        continue;
-                    d.hitPoints = d.initialHitPoints;
-                    healed++;
-                }
-            }
-            Heal<Archer>();
-            Heal<Knight>();
-            Heal<Worker>();
-            Heal<Farmer>();
-            Heal<Pikeman>();
-
-            var blessed = new List<string>();
-            foreach (var st in GameAccess.FindAll<Statue>())
-            {
-                if (st == null || st.deityStatus != Statue.DeityStatus.Activated)
-                    continue;
-                var deity = st.deity;
-                if (deity == Statue.Deity.Time || deity == Statue.Deity.Total || blessed.Contains(deity.ToString()))
-                    continue;
-                try
-                {
-                    GameAccess.Kingdom.ActivateStatueBuffForCollection(deity);
-                    blessed.Add(deity.ToString());
-                }
-                catch (Exception ex) { RogueLog.Warn($"Landing blessing {deity} failed: {ex.Message}"); }
-            }
-            RogueLog.Info($"Landing bond pass {pass}: healed {healed} units, blessings [{string.Join(",", blessed)}]");
-            if (pass == 1 || healed > 0 || blessed.Count > 0)
-                RunManager.Push($"整装登岛：{healed} 名随船单位回满生命" + (blessed.Count > 0 ? $"，获得 {string.Join("、", blessed)} 神像祝福" : "，本岛没有已激活的神像"),
-                    RunManager.SchoolColor(School.Voyage), 7f);
-        }
+        public static void OnLanding(RunState run, RogueStats s, bool newLand) => BondEffects.OnLanding(run, s, newLand);
 
         // ───────────── H3: bulwark construction time ─────────────
 
@@ -1163,8 +1096,9 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"[synergy] squadSpecials={s.SquadSpecials} squadShare={s.SquadShare} deerPerDawn={s.DeerPerDawn} deerCoinBonus={s.DeerCoinBonus} " +
                           $"fireArrowChance={s.FireArrowChance:P0} (fire shots {_fireShots}/{_shots}) masonSong={s.MasonSong} nightFortify={s.NightFortify} " +
                           $"engineerBonus={s.EngineerBonus:P0} flameShot={s.FlameShot} rerollsPerIsland={s.RerollsPerIsland} crownKingCapBonus={s.CrownKingCapBonus} kingCap={CardRules.KingCap} " +
-                          $"crimsonOmen={s.CrimsonOmen} bloodGift={s.BloodGift} landingBless={s.LandingBless} veteranCap={s.VeteranCap} " +
+                          $"crimsonOmen={s.CrimsonOmen} bloodGift={s.BloodGift} veteranCap={s.VeteranCap} " +
                           $"squads={string.Join(",", Squads.Values.Select(q => $"#{q.Id}:{q.Specials.Count(IsAlive)}"))}");
+            RogueLog.Info("[bond] " + BondEffects.Describe(run));
         }
 
         /// <summary>The F6 "流派羁绊" page (rich-text lines).</summary>
@@ -1204,6 +1138,11 @@ namespace KingdomRogue.Systems
             foreach (var b in Bonds)
             {
                 var p = pts[(int)b.School];
+                if (b.Placeholder)
+                {
+                    sb.AppendLine($"<color=#{ColorHex(b.School)}><b>{UpgradeCatalog.SchoolName(b.School)} {p} 点</b></color>　<color=#757575>羁绊即将推出（点数仍计入钱袋）</color>");
+                    continue;
+                }
                 var tier = Tier(p);
                 var next = tier >= 2 ? "已满级" : $"下一档 {(tier == 0 ? Tier1Points : Tier2Points)} 点（{(tier == 0 ? b.Name1 : b.Name2)}）";
                 sb.AppendLine($"<color=#{ColorHex(b.School)}><b>{UpgradeCatalog.SchoolName(b.School)} {p} 点</b></color>　{next}");
@@ -1211,6 +1150,9 @@ namespace KingdomRogue.Systems
                 var l2 = $"   {(tier >= 2 ? "✔" : "·")} Ⅱ {b.Name2}（{Tier2Points} 点）：{b.Desc2}";
                 sb.AppendLine(tier >= 1 ? l1 : $"<color=#757575>{l1}</color>");
                 sb.AppendLine(tier >= 2 ? l2 : $"<color=#757575>{l2}</color>");
+                var live = BondEffects.LiveText(b.School, run, tier);
+                if (!string.IsNullOrEmpty(live))
+                    sb.AppendLine($"   <color=#BDBDBD>{live}</color>");
             }
             return sb.ToString();
         }

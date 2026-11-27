@@ -58,8 +58,8 @@ namespace KingdomRogue.Systems
 
         private static float _loggedMorale;
 
-        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气 and the crown's 迟钝 cut are summed.</summary>
-        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, 1f + MoraleBonus - DifficultyManager.AttackSpeedCut);
+        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气, the bonds and the crown's 迟钝 cut are summed.</summary>
+        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, 1f + MoraleBonus + BondEffects.AttackSpeedBonus - DifficultyManager.AttackSpeedCut);
 
         private static void UpdateMorale(RogueStats s)
         {
@@ -453,7 +453,7 @@ namespace KingdomRogue.Systems
             if (entry.Siege && !s.NoDiscounts)
                 discount += s.SiegePriceCut;
             discount = Mathf.Clamp(discount, -0.5f, 0.75f);
-            var cut = entry.Shield ? s.ShieldPriceCut : 0;
+            var cut = (entry.Shield ? s.ShieldPriceCut : 0) + BondEffects.SupplyCut(s);
             var target = Mathf.Abs(discount) > 0.001f || cut > 0 || add > 0
                 ? Mathf.Max(1, Mathf.FloorToInt((entry.Original + add) * (1f - discount) + 0.5001f) - cut)
                 : entry.Original;

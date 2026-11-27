@@ -235,9 +235,13 @@ namespace KingdomRogue.Data
             AddCard("hunt_training", School.Hunt, Tier.Basic, Rarity.Common, 2, "猎手训练",
                 n => $"弓手每天猎杀的前 {HuntEffects.TrainingKills} 只野生动物，每只使这名弓手当晚射击间隔 -{5 * n}%（次日黎明清零）",
                 (s, n) => s.HunterTrainingPct += 0.05f * n);
+            // K33: the former hunt bond 鹿群迁徙 (+1 deer, +1 coin per deer) is merged into 鹿群; 鹿王 is its own card.
             AddCard("hunt_herd", School.Hunt, Tier.Advanced, Rarity.Rare, 2, "鹿群",
-                n => $"每天黎明多出现 {n} 只鹿（复制森林里的活鹿；由此多出的鹿最多同时存活 {HuntEffects.MaxHerdDeer} 只）",
-                (s, n) => s.DeerHerdPerDawn += n);
+                n => $"每天黎明多出现 {n} 只鹿（复制森林里的活鹿；由此多出的鹿最多同时存活 {HuntEffects.MaxHerdDeer} 只），鹿被猎杀时多掉 {n} 枚金币",
+                (s, n) => { s.DeerHerdPerDawn += n; s.DeerCoinBonus += n; });
+            AddCard("hunt_stag", School.Hunt, Tier.Advanced, Rarity.Epic, 1, "鹿王",
+                _ => $"每天黎明森林里再多 3 头鹿（全图鹿最多 {HuntEffects.MaxDeer} 头），鹿被猎杀时再多掉 3 枚金币（需要已拥有鹿群）",
+                (s, _) => { s.DeerPerDawn += 3; s.DeerCoinBonus += 3; }, requires: "hunt_herd");
             AddCard("hunt_snare", School.Hunt, Tier.Advanced, Rarity.Rare, 1, "猎兔陷阱",
                 _ => "弓手射向兔子的箭必定命中（原版兔子本来就不会被吓跑，所以只强化命中）",
                 (s, _) => s.RabbitSnare = true);
@@ -412,7 +416,8 @@ namespace KingdomRogue.Data
             });
             Add(new UpgradeDef
             {
-                Id = "eco_dice", School = School.Crown, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 2,
+                // K33: the former crown bond 王室恩赏 (+1 reroll per new island) is the same effect, merged in as a third level.
+                Id = "eco_dice", School = School.Crown, Tier = Tier.Basic, Rarity = Rarity.Rare, MaxStacks = 3,
                 Name = "命运骰子",
                 Desc = n => $"每登上一个新岛，重抽次数 +{n}",
                 Apply = (s, n) => s.RerollsPerIsland += n,
@@ -438,6 +443,9 @@ namespace KingdomRogue.Data
                 Desc = _ => "每次抽卡多 1 个选项",
                 Apply = (s, _) => s.ExtraDraftChoices += 1,
             });
+            AddCard(SynergyEffects.MajestyCardId, School.Crown, Tier.Advanced, Rarity.Epic, 1, "王冠威仪",
+                _ => "本局王卡上限 +1（与传承「王冠扩容」叠加）",
+                (s, _) => s.CrownKingCapBonus += 1);
         }
 
         // ───────────── ⚫ 血月 ─────────────
@@ -452,6 +460,12 @@ namespace KingdomRogue.Data
             AddCard("blood_laststand", School.Blood, Tier.Basic, Rarity.Rare, 1, "背水一战",
                 _ => "君主钱袋里没有金币时，君主附近 8 格内友军 50% 概率造成双倍伤害",
                 (s, _) => s.LastStand = true);
+            AddCard("blood_omen", School.Blood, Tier.Basic, Rarity.Rare, 1, "猩红预兆",
+                _ => "血月当晚获得 1 次王冠护符（抵挡 1 次对君主的攻击，不留到下一晚）",
+                (s, _) => s.CrimsonOmen = true);
+            AddCard("blood_gift", School.Blood, Tier.Advanced, Rarity.Epic, 1, "血之馈赠",
+                _ => "每熬过一个血月，黎明时额外抽卡 1 次",
+                (s, _) => s.BloodGift = true);
             AddCard("blood_sacrifice", School.Blood, Tier.Advanced, Rarity.Epic, 1, "献祭之火",
                 _ => "每天黎明自动献出 3 枚金币；献祭成功后，到下个黎明前弓箭 60% 概率造成双倍伤害",
                 (s, _) => s.SacrificeFire = true);

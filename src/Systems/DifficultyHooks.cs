@@ -749,6 +749,8 @@ namespace KingdomRogue.Systems
             return kind;
         }
 
+        public static bool IsFighter(Mover m) => KindOf(m) == MoverKind.Fighter;
+
         private static int _speedLogs;
 
         /// <summary>Diagnostics (LogDamage): the first 40 speed rewrites, so the multipliers can be verified in the log.</summary>
