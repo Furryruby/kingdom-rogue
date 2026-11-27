@@ -8,7 +8,7 @@ namespace KingdomRogue.Data
     /// a king needs two cards of its school, and a run holds at most <see cref="UpgradeCatalog.MaxKingCards"/> kings.</summary>
     internal static class CardRules
     {
-        /// <summary>Kings a run may hold: the base cap plus 王冠扩容 (legacy) and 王冠威仪 (crown bond, 6 points).</summary>
+        /// <summary>Kings a run may hold: the base cap plus 王冠扩容 (legacy) and 王冠威仪 (crown card).</summary>
         public static int KingCap => Math.Max(1, UpgradeCatalog.MaxKingCards + Run.LegacyShop.KingCapBonus
                                                  + Systems.SynergyEffects.KingCapBonus(Run.RunManager.Run?.Picks));
 

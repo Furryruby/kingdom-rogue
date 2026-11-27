@@ -77,7 +77,8 @@ namespace KingdomRogue.Systems
                             mods.Add(s.WildlifeDamageMult);
                             mods.Mult *= s.WildlifeDamageX;
                         }
-                        __0 = ResolveOutgoing(__0, mods, out roll);
+                        __0 = ResolveOutgoing(__0, mods, out roll, out var multiple);
+                        BondEffects.OnOutgoingHit(ResolveAttacker(__1), multiple);
                         // 难度管理器: enemies have no editable health, so "more health" = the damage they take is divided (portals use DifficultyData instead).
                         if (victim.GetComponent<Enemy>() != null && !IsPortal(victim) && !HuntEffects.IsWildlife(victim))
                         {
@@ -218,9 +219,12 @@ namespace KingdomRogue.Systems
                     if (Plugin.LogDamage.Value)
                         RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0})");
                 }
+                if (!wildlife)
+                    BondEffects.OnEnemyKilled(go);
                 if (run != null && wildlife)
                 {
                     HuntEffects.OnWildlifeKilled(__instance, run, s);
+                    BondEffects.OnWildlifeKilled(go, run);
                     if ((__2 & DamageSource.Arrow) != 0)
                         HuntEffects.OnArcherHunt(ResolveAttacker(__1), s);
                 }
@@ -481,6 +485,7 @@ namespace KingdomRogue.Systems
 
             if (origin != null && StructureManager.InBannerAura(origin.transform.position.x))
                 m.Bonus += elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.8f : 0.4f;
+            m.Bonus += BondEffects.CritBonus(origin);
             return m;
         }
 
@@ -529,11 +534,12 @@ namespace KingdomRogue.Systems
         }
 
         /// <summary>K6 outgoing roll: ×N cards (rounded), then the bonus multiple, then the halving chance. Never below 1.</summary>
-        private static int ResolveOutgoing(int damage, HitMods m, out string roll)
+        private static int ResolveOutgoing(int damage, HitMods m, out string roll, out int multiple)
         {
             var log = Plugin.LogDamage.Value;
             var d = RoundMult(damage, m.Mult);
             var k = RollMultiple(m.Bonus, out var r1);
+            multiple = k;
             d *= k;
             roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}" : "";
             if (m.Reduce > 0f)

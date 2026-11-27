@@ -60,8 +60,8 @@ namespace KingdomRogue.Systems
 
         private static float _loggedMorale;
 
-        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气 and the crown's 迟钝 cut are summed.</summary>
-        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, 1f + MoraleBonus - DifficultyManager.AttackSpeedCut);
+        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气, the bonds and the crown's 迟钝 cut are summed.</summary>
+        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, 1f + MoraleBonus + BondEffects.AttackSpeedBonus - DifficultyManager.AttackSpeedCut);
 
         private static void UpdateMorale(RogueStats s)
         {
@@ -132,6 +132,8 @@ namespace KingdomRogue.Systems
                 foreach (var key in stale)
                     Base.Remove(key);
             }
+            if (LoggedPurse.Count > 512)
+                LoggedPurse.Clear();
         }
 
         private static void ApplyArchers(RogueStats s)
@@ -180,19 +182,70 @@ namespace KingdomRogue.Systems
         {
             var knights = GameAccess.FindAll<Knight>();
             EliteUnits.Balance(knights, EliteKind.Paladin, s.Paladins ? knights.Length : 0);
-            var hp = DifficultyManager.WallHpMult;
+            var clamp = !HarvestBond.RestorePending;
             foreach (var k in knights)
+                if (k != null)
+                    ApplyKnight(k, s, clamp);
+        }
+
+        /// <summary>
+        /// Cooldown, attack / portal damage (+ the 特殊金币 bonus) and the purse capacity of one knight or squire.
+        /// Also called right after the game rewrites those fields (OnEnable, statue buff, promotion, demotion).
+        /// </summary>
+        public static void ApplyKnight(Knight k, RogueStats s, bool clampCoins)
+        {
+            var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage, k._attackDamage });
+            var extra = HarvestBond.AttackBonus(k);
+            k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor;
+            k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult)) + extra;
+            k._attackDamage = (int)b[2] + extra;
+            ApplyPurse(k, clampCoins);
+        }
+
+        public const int MinKnightPurse = 2;
+        /// <summary>Every vanilla knight / squire prefab has <c>_statueBuffMaxCoins</c> = purse capacity + 3 (调研 1.1).</summary>
+        private const int StatueBuffCoins = 3;
+        private static readonly Dictionary<IntPtr, int> LoggedPurse = new();
+
+        /// <summary>
+        /// A knight's health is its purse (调研 1.2): capacity = vanilla (statue buff included) × 脆墙 (rounded, at least 2) + 特殊金币 bonus;
+        /// <c>payTaxesAbove</c> follows, otherwise the extra coins would be paid to the monarch as taxes.
+        /// </summary>
+        private static void ApplyPurse(Knight k, bool clampCoins)
+        {
+            var w = k.Wallet;
+            if (w == null)
+                return;
+            var vanilla = k.statueBuffActive ? k._statueBuffMaxCoins : k._statueBuffMaxCoins - StatueBuffCoins;
+            if (vanilla <= 0)
+                return;
+            var mult = DifficultyManager.WallHpMult;
+            var scaled = mult < 0.999f ? Mathf.Max(MinKnightPurse, Mathf.RoundToInt(vanilla * mult)) : vanilla;
+            var cap = scaled + HarvestBond.CapBonus(k);
+            if (w.TotalCapacity != cap || w.payTaxesAbove != cap)
             {
-                if (k == null)
-                    continue;
-                var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage });
-                k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor;
-                k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult));
-                ScaleMaxHp(k.GetComponent<Damageable>(), hp, "Knight");
+                var before = w.TotalCapacity;
+                w.TotalCapacity = cap;
+                w.payTaxesAbove = cap;
+                if (w.Coins < cap)
+                    w.CanGrabCoins = true;
+                if (scaled < vanilla)
+                    DifficultyManager.NoteFirst(CrownKind.WallHp, $"{k.name} purse {vanilla} -> {scaled} (x{mult:0.##})");
+                if (!LoggedPurse.TryGetValue(k.Pointer, out var logged) || logged != cap)
+                {
+                    LoggedPurse[k.Pointer] = cap;
+                    if (Plugin.LogDifficulty.Value || cap != vanilla)
+                        RogueLog.Info($"[knight] {k.name} purse cap {before} -> {cap} (vanilla {vanilla}{(k.statueBuffActive ? " statue" : "")}, x{mult:0.##}, special +{cap - scaled})");
+                }
+            }
+            if (clampCoins && w.Coins > cap)
+            {
+                RogueLog.Info($"[knight] {k.name} coins {w.Coins} -> {cap} (over the purse cap)");
+                w.SetCurrency(CurrencyType.Coins, cap);
             }
         }
 
-        /// <summary>脆墙 (crown 11/15): wall max HP × <see cref="DifficultyManager.WallHpMult"/> (knights: <see cref="ApplyKnights"/>).</summary>
+        /// <summary>脆墙 (crown 11/15): wall max HP × <see cref="DifficultyManager.WallHpMult"/> (knights: <see cref="ApplyPurse"/>).</summary>
         private static void ApplyWalls()
         {
             var hp = DifficultyManager.WallHpMult;
@@ -457,7 +510,7 @@ namespace KingdomRogue.Systems
             if (entry.Siege && !s.NoDiscounts)
                 discount += s.SiegePriceCut;
             discount = noRaise ? Mathf.Clamp(discount, 0f, 0.75f) : Mathf.Clamp(discount - s.PriceSurcharge, -0.5f, 0.75f);
-            var cut = entry.Shield ? s.ShieldPriceCut : 0;
+            var cut = (entry.Shield ? s.ShieldPriceCut : 0) + BondEffects.SupplyCut(s);
             var target = Mathf.Abs(discount) > 0.001f || cut > 0 || add > 0
                 ? Mathf.Max(1, Mathf.FloorToInt((entry.Original + add) * (1f - discount) + 0.5001f) - cut)
                 : entry.Original;

@@ -158,10 +158,26 @@ namespace KingdomRogue.Systems
             return true;
         }
 
-        /// <summary>王者之剑: a knight about to fall is restored to full health once per night (per knight).</summary>
+        /// <summary>
+        /// 王者之剑: a knight about to fall is restored to full health once per night (per knight). Knights and squires have no hit points
+        /// (<c>useHitPoints = 0</c>): they are demoted once a hit leaves at most 1 coin in the purse, and full health is a full purse.
+        /// </summary>
         public static bool TryUndyingKnight(Damageable d, int incoming)
         {
-            if (d == null || d.hitPoints - incoming > 0 || !KnightUndyingUsed.Add(d.Pointer))
+            if (d == null)
+                return false;
+            if (!d.useHitPoints)
+            {
+                var w = d.GetComponent<Knight>()?.Wallet;
+                if (w == null || w.Coins - incoming > 1 || !KnightUndyingUsed.Add(d.Pointer))
+                    return false;
+                var before = w.Coins;
+                w.AddCurrency(CurrencyType.Coins, Math.Max(0, w.TotalCapacity - before));
+                RunManager.Push("王者之剑：骑士重新站了起来！", RunManager.SchoolColor(School.Knight));
+                RogueLog.Info($"Undying knight {d.name} purse {before} -> {w.Coins}/{w.TotalCapacity}");
+                return true;
+            }
+            if (d.hitPoints - incoming > 0 || !KnightUndyingUsed.Add(d.Pointer))
                 return false;
             var full = Math.Max(1, d.initialHitPoints);
             d.hitPoints = full;
