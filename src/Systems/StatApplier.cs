@@ -490,10 +490,19 @@ namespace KingdomRogue.Systems
             var current = p.Price;
             if (current != entry.LastSet)
                 entry.Original = current;
-            var noRaise = entry.AnyShield && MapUnits.Biome == MapUnits.Norselands;
-            var add = noRaise ? 0 : DifficultyManager.PriceAdd;
             if (entry.Original <= 0)
                 return;
+            if (entry.AnyShield && MapUnits.Biome == MapUnits.Norselands)
+            {
+                if (current != entry.Original)
+                {
+                    p.Price = entry.Original;
+                    RogueLog.Info($"[prices] norse shield {p.name} kept at {entry.Original} (was {current})");
+                }
+                entry.LastSet = entry.Original;
+                return;
+            }
+            var add = DifficultyManager.PriceAdd;
             if (entry.Original <= 1 && add <= 0)
             {
                 if (current != entry.Original)
@@ -509,7 +518,7 @@ namespace KingdomRogue.Systems
                 discount += s.CastleDiscount;
             if (entry.Siege && !s.NoDiscounts)
                 discount += s.SiegePriceCut;
-            discount = noRaise ? Mathf.Clamp(discount, 0f, 0.75f) : Mathf.Clamp(discount - s.PriceSurcharge, -0.5f, 0.75f);
+            discount = Mathf.Clamp(discount - s.PriceSurcharge, -0.5f, 0.75f);
             var cut = (entry.Shield ? s.ShieldPriceCut : 0) + BondEffects.SupplyCut(s);
             var target = Mathf.Abs(discount) > 0.001f || cut > 0 || add > 0
                 ? Mathf.Max(1, Mathf.FloorToInt((entry.Original + add) * (1f - discount) + 0.5001f) - cut)
@@ -517,11 +526,7 @@ namespace KingdomRogue.Systems
             if (add > 0)
                 DifficultyManager.NoteFirst(CrownKind.Price, $"{p.name} {entry.Original} -> {target} (+{add}, discount {discount:0.##})");
             if (target != current)
-            {
                 p.Price = target;
-                if (noRaise && (DifficultyManager.PriceAdd > 0 || s.PriceSurcharge > 0))
-                    RogueLog.Info($"[prices] norse shield {p.name} {entry.Original} -> {target} (raises skipped: +{DifficultyManager.PriceAdd}, surcharge {s.PriceSurcharge:0.##})");
-            }
             entry.LastSet = target;
         }
 
@@ -544,7 +549,12 @@ namespace KingdomRogue.Systems
 
         private static bool IsSidedShieldShop(Payable p)
         {
-            var type = p.TryCast<PayableSidedShop>()?.SidedShopType;
+            var sided = p.TryCast<PayableSidedShop>();
+            if (sided == null)
+                return false;
+            if (sided.shopType == PayableShop.UnsidedShopType.ShieldShop)
+                return true;
+            var type = sided.SidedShopType;
             return type == PayableShop.ShopType.ShieldShopLeft || type == PayableShop.ShopType.ShieldShopRight;
         }
 
