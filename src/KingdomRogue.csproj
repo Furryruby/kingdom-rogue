@@ -15,6 +15,14 @@
     <CopyToPlugins Condition="'$(CopyToPlugins)' == ''">true</CopyToPlugins>
   </PropertyGroup>
 
+  <!-- 发布构建（tools\MakeRelease.ps1）：-p:RogueRelease=true 时定义 ROGUE_RELEASE（去掉调试模式/调试热键/调试 cfg），
+       输出到 bin\RogueRelease\，且从不复制到游戏 plugins 目录 -->
+  <PropertyGroup Condition="'$(RogueRelease)' == 'true'">
+    <DefineConstants>$(DefineConstants);ROGUE_RELEASE</DefineConstants>
+    <OutputPath>bin\RogueRelease\</OutputPath>
+    <IntermediateOutputPath>obj\RogueRelease\</IntermediateOutputPath>
+  </PropertyGroup>
+
   <ItemGroup>
     <Reference Include="0Harmony"><HintPath>$(BepInExDir)\core\0Harmony.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="BepInEx.Core"><HintPath>$(BepInExDir)\core\BepInEx.Core.dll</HintPath><Private>False</Private></Reference>
@@ -37,7 +45,7 @@
     <Reference Include="UnityEngine.Physics2DModule"><HintPath>$(BepInExDir)\interop\UnityEngine.Physics2DModule.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
 
-  <Target Name="CopyToBepInExPlugins" AfterTargets="Build" Condition="'$(CopyToPlugins)' == 'true'">
+  <Target Name="CopyToBepInExPlugins" AfterTargets="Build" Condition="'$(CopyToPlugins)' == 'true' And '$(RogueRelease)' != 'true'">
     <MakeDir Directories="$(BepInExDir)\plugins\KingdomRogue" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BepInExDir)\plugins\KingdomRogue" />
     <Message Importance="high" Text="KingdomRogue -> $(BepInExDir)\plugins\KingdomRogue" />
