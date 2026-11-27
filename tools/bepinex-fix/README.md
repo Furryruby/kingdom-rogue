@@ -17,6 +17,7 @@ be.752 和 be.793 都有这个问题（实测 2026-11-24，游戏 buildid 257741
 
 - 补丁：`cpp2il-null-property.patch`（基于 Cpp2IL 提交 `558ddd9`，即 BepInEx be.793 捆绑的版本）。属性类型找不到时回退为 `object`，并给自定义特性复制加空值保护。
 - 预编译产物：本目录的 `Cpp2IL.Core.dll`、`LibCpp2IL.dll`（netstandard2.0，**只适用于 be.793**）。
+- 许可证（`tools\MakeRelease.ps1` 打进发布包）：`BepInEx-LICENSE.txt`（BepInEx 仓库的 LGPL-2.1 文本，be.793 发行包里不带 LICENSE）、`Cpp2IL-LICENSE.txt`（MIT）。
 
 ## 步骤
 1. 安装 BepInEx **be.793** IL2CPP win-x64（[下载](https://builds.bepinex.dev/projects/bepinex_be/793/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793%2Bdbc82f0.zip)）到游戏根目录。
