@@ -32,7 +32,7 @@
 | 7 / 15 | 战斗单位移速 −10% / −20% | LogDamage 开着，F10 生成弓手、看骑士巡逻 | `first unit_speed: Archer(Clone) speed a -> b (x0.8)`；`[difficulty] speed ...` 只出现弓手/骑士/长枪兵/忍者/狂战士和敌人；**君主、坐骑、工人、农民、流民、平民速度不变**（骑马跑一段对比 0 级） |
 | 9 / 15 | 炸山洞强力怪 25% / 40% + 10% 最强 | 炸一个山洞 | `cave spawn upgraded: TrollWeak -> ToughTroll`（15 级偶尔 `-> Crusher (top)`）；`first cave: ...` |
 | 11 / 15 | 城墙与骑士血量 −15% / −30% | 建墙、雇骑士后等 1.5 秒；Shift+F10 设 1 血后看修复 | `first wall_hp: Wall <name> max HP a -> b (x0.7)`；LogDifficulty 时每座墙/每名骑士 `max HP a -> b (base a)`；修墙只修到新上限；回到 0 级时上限恢复并补回差值 |
-| 每级 | 怪物成长 +4% | LogDifficulty 开着，看 `AddEnemies ... day a->b` | 15 级 targetDay ×1.60（上限 250） |
+| 每级 | 怪物成长 +4%（K31 起 +2%，K28 起逐天累计，见 `验收_v5_econ.md`） | LogDifficulty 开着，看 `AddEnemies ... day a->b` | 15 级每天累计 ×1.30（上限 250） |
 
 ## 2. J8 与开局惩罚
 

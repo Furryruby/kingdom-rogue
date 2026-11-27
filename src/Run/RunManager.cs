@@ -490,6 +490,8 @@ namespace KingdomRogue.Run
             }
             Run.LandingBattleTonight = false;
 
+            try { DifficultyManager.OnDawn(); }
+            catch (Exception ex) { RogueLog.Error("DifficultyManager.OnDawn: " + ex); }
             try { NegativeEffects.OnDawn(Run.DawnCount, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("NegativeEffects.OnDawn: " + ex); }
 
@@ -663,6 +665,7 @@ namespace KingdomRogue.Run
             if (!HasRun)
                 return;
             RogueLog.Info("[negative] " + NegativeEffects.Dump());
+            RogueLog.Info(Systems.TreasuryBank.Dump() + $"; [difficulty] equivDays={Run.EquivDays:0.##}");
             var neutral = new RogueStats();
             var diffs = typeof(RogueStats).GetFields()
                 .Where(f => !f.FieldType.IsArray) // SchoolPoints: printed by SynergyEffects.Dump
@@ -1043,6 +1046,7 @@ namespace KingdomRogue.Run
                 stats.ShieldPriceCut = 0;
             }
             stats.PriceDiscount = Mathf.Clamp(stats.PriceDiscount, -0.5f, 0.6f);
+            stats.PriceSurcharge = Mathf.Clamp(stats.PriceSurcharge, 0f, 0.5f);
             stats.ArcherCooldownMult = Mathf.Max(0.35f, stats.ArcherCooldownMult);
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
             Stats = stats;

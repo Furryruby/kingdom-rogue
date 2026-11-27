@@ -35,9 +35,13 @@ namespace KingdomRogue.Systems
                 var m = AccessTools.Method(typeof(EnemyManager), nameof(EnemyManager.GetEnemies), new[] { typeof(Wave), typeof(int), typeof(int), typeof(int), typeof(bool) });
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(GetEnemies_Postfix)));
             });
-            Try("Player.OnReceiveDamageHandler", () =>
-                harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.OnReceiveDamageHandler)),
-                    prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(MonarchHit_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(MonarchHit_Postfix))));
+            Try("Troll.PickupLoot", () =>
+                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.PickupLoot)), prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(PickupLoot_Prefix))));
+            Try("Troll.ApplyData", () =>
+                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ApplyData)),
+                    prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollApplyData_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollApplyData_Postfix))));
+            Try("Troll.HandleOnDeath", () =>
+                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.HandleOnDeath)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollDeath_Postfix))));
             Try("Troll.ShouldRetreat", () =>
                 harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ShouldRetreat)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(ShouldRetreat_Postfix))));
             Try("EnemyManager.SpawnWave", () =>
@@ -124,19 +128,19 @@ namespace KingdomRogue.Systems
             {
                 var crown = DifficultyManager.Active;
                 var swarm = IsSmallMinion(__0) ? NegativeEffects.CountMult : 1f;
-                var growth = NegativeEffects.GrowthMult;
-                if (!crown && swarm <= 1.0001f && growth <= 1.0001f)
+                var ratio = DifficultyManager.EquivRatio;
+                if (!crown && swarm <= 1.0001f && ratio <= 1.0001f)
                     return;
                 __state = __4 != null ? __4.Count : 0;
                 _origDay = __2;
                 _origMult = __3;
 
-                // 成长速度 (crown) and R2 凶年: stretch the curve's x axis (vanilla difficulties never change it).
-                var ramp = DifficultyManager.RampMult * growth;
-                if (ramp > 1.0001f && __2 > 0)
-                    __2 = Math.Max(__2, Math.Min(DifficultyManager.GrowthMaxDay, Mathf.RoundToInt(__2 * ramp)));
+                // K28: the curve is read at the accumulated equivalent days (crown growth, R2 凶年 and coop were
+                // folded in dawn by dawn), as a ratio because some waves ask for days other than today.
+                if (ratio > 1.0001f && __2 > 0)
+                    __2 = Math.Max(__2, Math.Min(DifficultyManager.GrowthMaxDay, Mathf.RoundToInt(__2 * ratio)));
 
-                var tags = growth > 1.0001f ? $" R2x{growth:0.0#}" : "";
+                var tags = ratio > 1.0001f ? $" equiv{DifficultyManager.EquivDays:0.#}" : "";
                 if (swarm > 1.0001f)
                     tags += $" N1x{swarm:0.0#}";
                 __3 *= crown ? Plugin.EnemyCountMult.Value * swarm : swarm;
@@ -152,7 +156,7 @@ namespace KingdomRogue.Systems
 
         private static void AddEnemies_Postfix(EnemyType __0, Il2CppSystem.Collections.Generic.List<EnemyBlueprint> __4, int __state)
         {
-            if (__state < 0 || (!Plugin.LogDifficulty.Value && !_tag.Contains(" N1") && !_tag.Contains(" R2")))
+            if (__state < 0 || (!Plugin.LogDifficulty.Value && !_tag.Contains(" N1") && !_tag.Contains(" equiv")))
                 return;
             try
             {
@@ -223,77 +227,76 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("GetEnemies_Postfix: " + ex.Message); }
         }
 
-        // ───────────── K9 R3 掠夺: a hit on the monarch knocks extra coins out of the purse ─────────────
+        // ───────────── K35 R3 掠夺: a small troll has to grab n more coins before it turns back ─────────────
 
-        private static int _plunderFrame = -1;
-        private static IntPtr _plunderKing, _plunderDamager;
+        /// <summary>Troll instance id -> coins it swallowed (dropped again on death). Not saved: a reload forgets them.</summary>
+        private static readonly Dictionary<int, int> Swallowed = new();
+        private static bool _trollRestoring;
+
+        private static void TrollApplyData_Prefix() => _trollRestoring = true;
+        private static void TrollApplyData_Postfix() => _trollRestoring = false;
 
         /// <summary>
-        /// Player.OnReceiveDamageHandler (vanilla): with a hermit on board it only dumps him; otherwise, unless the hit is a stealer's or the
-        /// monarch is petrified, it drops one coin per damage point while the purse has any (Wallet.DropCurrency, PickUpPolicy.Nobody, half
-        /// of them into water where coins can sink), and only with nothing droppable left does it call LoseCrown.
+        /// Troll.PickupLoot (vanilla): with no loot yet and a droppable an enemy may take, it parents the coin to the troll as its loot, and
+        /// ShouldRetreat (loot != null) sends it home. R3 makes the first n coin grabs of a TrollWeak / TrollMedium vanish instead, so the troll
+        /// keeps attacking; a save restore (ApplyData) gives the troll back what it carried and is left alone.
         /// </summary>
-        private static void MonarchHit_Prefix(Player __instance, out int __state)
+        private static bool PickupLoot_Prefix(Troll __instance, Droppable __0)
         {
-            __state = -1;
-            try
-            {
-                if (NegativeEffects.ExtraPlunder > 0 && __instance != null && __instance.wallet != null)
-                    __state = __instance.wallet.Coins;
-            }
-            catch (Exception ex) { RogueLog.Debug("MonarchHit_Prefix: " + ex.Message); }
-        }
-
-        /// <summary>R3: only after the vanilla handler really dropped coins (so the crown decision of this hit is untouched) and only from what is left.</summary>
-        private static void MonarchHit_Postfix(Player __instance, GameObject __1, int __state)
-        {
-            if (__state <= 0)
-                return;
             try
             {
                 var n = NegativeEffects.ExtraPlunder;
-                var wallet = __instance.wallet;
-                if (n <= 0 || wallet == null || !__instance.hasLocalAuthority)
-                    return;
-                var lost = __state - wallet.Coins;
-                if (lost <= 0 || wallet.Coins <= 0)
-                    return;
-                var damager = __1 != null ? __1.Pointer : IntPtr.Zero;
-                if (Time.frameCount == _plunderFrame && __instance.Pointer == _plunderKing && damager == _plunderDamager)
-                    return;
-                _plunderFrame = Time.frameCount;
-                _plunderKing = __instance.Pointer;
-                _plunderDamager = damager;
-
-                var dir = PlunderDir(__instance, __1);
-                var water = CurrencyManagerExt.CanDropInWater(CurrencyType.Coins);
-                var extra = 0;
-                while (extra < n && wallet.Coins > 0)
-                {
-                    var sink = water && UnityEngine.Random.value < 0.5f;
-                    var force = new Vector2(UnityEngine.Random.Range(0.5f, 4f) * dir, UnityEngine.Random.Range(3f, 5f));
-                    var coin = wallet.DropCurrency(CurrencyType.Coins, force, sink ? PickUpPolicy.Blocked : PickUpPolicy.Nobody, null, false, false, false);
-                    if (coin == null)
-                        break;
-                    if (sink)
-                        coin.DropInWater();
-                    extra++;
-                }
-                if (extra > 0)
-                    RogueLog.Info($"[negative] R3 掠夺: monarch hit, extra -{extra} coin(s) (vanilla -{lost}, x{n}, purse {wallet.Coins}, by {(__1 != null ? __1.name : "?")})");
+                if (n <= 0 || _trollRestoring || __instance == null || __0 == null || __instance.loot != null || !GameAccess.HasAuthority)
+                    return true;
+                if (__instance.Type != EnemyType.TrollWeak && __instance.Type != EnemyType.TrollMedium)
+                    return true;
+                var coin = __0.TryCast<DroppableCurrency>();
+                if (coin == null || coin.CurrencyType != CurrencyType.Coins || !__0.CanBePickedUpByEnemy())
+                    return true;
+                var id = __instance.gameObject.GetInstanceID();
+                Swallowed.TryGetValue(id, out var k);
+                if (k >= n)
+                    return true;
+                Swallowed[id] = ++k;
+                __instance.StopTrackingLoot();
+                Pool.DespawnOrDestroy(coin.gameObject, 0f);
+                RogueLog.Info($"[negative] R3 掠夺: troll swallowed coin {k}/{n} ({__instance.Type} @{__instance.transform.position.x:F0}, drops {k} on death)");
+                return false;
             }
-            catch (Exception ex) { RogueLog.Debug("MonarchHit_Postfix: " + ex.Message); }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("PickupLoot_Prefix: " + ex.Message);
+                return true;
+            }
         }
 
-        /// <summary>Same horizontal push as the vanilla hit coins: along the attacker's motion, else its facing.</summary>
-        private static float PlunderDir(Player king, GameObject damager)
+        /// <summary>The swallowed coins come back out where the troll dies (vanilla DropLoot drops what it carries).</summary>
+        private static void TrollDeath_Postfix(Troll __instance)
         {
-            if (damager == null)
-                return king.transform.localScale.x;
-            var rb = damager.GetComponent<Rigidbody2D>();
-            if (rb != null && Mathf.Abs(rb.linearVelocity.x) > 0.2f)
-                return rb.linearVelocity.x >= 0f ? 1f : -1f;
-            return damager.transform.localScale.x;
+            try
+            {
+                if (__instance == null || Swallowed.Count == 0)
+                    return;
+                var id = __instance.gameObject.GetInstanceID();
+                if (!Swallowed.TryGetValue(id, out var k))
+                    return;
+                Swallowed.Remove(id);
+                if (k <= 0 || !GameAccess.HasAuthority)
+                    return;
+                GameAccess.DropCoin(__instance.transform.position, k, selfDropped: true);
+                RogueLog.Info($"[negative] R3 掠夺: troll died, dropped {k} swallowed coin(s) @{__instance.transform.position.x:F0}");
+            }
+            catch (Exception ex) { RogueLog.Debug("TrollDeath_Postfix: " + ex.Message); }
+        }
+
+        /// <summary>Pooled trolls are reused: a fresh spawn starts with an empty belly.</summary>
+        private static void ForgetSwallowed(Enemy e)
+        {
+            if (Swallowed.Count == 0)
+                return;
+            Swallowed.Remove(e.gameObject.GetInstanceID());
+            if (Swallowed.Count > 256)
+                Swallowed.Clear();
         }
 
         private static readonly HashSet<int> LoggedRaiderHolds = new();
@@ -619,8 +622,26 @@ namespace KingdomRogue.Systems
             catch { return false; }
         }
 
-        private static EnemyType StrongType() =>
-            Enum.TryParse<EnemyType>(DifficultyConfig.CaveStrongType.Value?.Trim(), true, out var t) ? t : EnemyType.ToughTroll;
+        private static List<EnemyType> StrongTypes()
+        {
+            var list = new List<EnemyType>();
+            foreach (var name in (DifficultyConfig.CaveStrongType.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (Enum.TryParse<EnemyType>(name, true, out var t) && !list.Contains(t))
+                    list.Add(t);
+            if (list.Count == 0)
+                list.Add(EnemyType.ToughTroll);
+            return list;
+        }
+
+        /// <summary>The first strong candidate: R5 精英化 and the fallback of the top tier.</summary>
+        private static EnemyType StrongType() => StrongTypes()[0];
+
+        /// <summary>K34: the cave strong tier picks at random among the candidates this map has (a masked troll can't "upgrade" into itself).</summary>
+        private static EnemyType RandomStrongType(EnemyType from)
+        {
+            var pool = StrongTypes().Where(t => t != from && HasPrefab(t)).ToList();
+            return pool.Count > 0 ? pool[UnityEngine.Random.Range(0, pool.Count)] : from;
+        }
 
         private static EnemyType TopType()
         {
@@ -655,7 +676,7 @@ namespace KingdomRogue.Systems
                 var roll = DifficultyManager.RollCaveUpgrade();
                 if (roll == 0)
                     return;
-                var to = roll == 2 ? TopType() : StrongType();
+                var to = roll == 2 ? TopType() : RandomStrongType(from);
                 if (to == from || !HasPrefab(to))
                     return;
                 __state = (int)from;
@@ -697,6 +718,7 @@ namespace KingdomRogue.Systems
                     __instance.type = (EnemyType)__state;
                 if (__result == null)
                     return;
+                ForgetSwallowed(__result);
                 if (NegativeEffects.NoonWaveIds.Count > 0 && __instance != null && NegativeEffects.NoonWaveIds.Contains(__instance.waveID))
                     NegativeEffects.NoonRaiderIds.Add(__result.gameObject.GetInstanceID());
                 if (!IsSmallMinion(__result.Type))

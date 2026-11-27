@@ -10,7 +10,7 @@ namespace KingdomRogue.Run
 {
     /// <summary>
     /// 难度管理器 v4 (docs/需求_v4_游戏性改动.md K10/K11): crown level 0 = vanilla「非常困难」, levels 1-15 weaken our economy, units and walls
-    /// (enemy count / speed / blood moons are left to the negative effects, K8/K9), plus monster growth +4% per level.
+    /// (enemy count / speed / blood moons are left to the negative effects, K8/K9), plus monster growth +2% per level (K31).
     /// Rules only apply from the dawn count cfg Difficulty.ActivateAfterDay on (J8) — before that the run plays at level 0 (<see cref="EffectiveLevel"/>),
     /// except the lines picked as start penalties, which apply from day 1 (<see cref="TierNow"/>).
     /// Runtime application: <see cref="Tick"/> keeps the current campaign's DifficultyData entry and the EnemyManager fields at the VeryHard baseline
@@ -110,10 +110,62 @@ namespace KingdomRogue.Run
 
         public static float EnemyDamageMult => Active ? Plugin.EnemyDamageMult.Value : 1f;
 
-        /// <summary>成长速度: targetDay × this (1 + 4% per level).</summary>
+        /// <summary>成长速度 (1 + GrowthPerLevel per level, 2% since K31): a factor of the equivalent days added each dawn.</summary>
         public static float RampMult => Active ? 1f + DifficultyConfig.GrowthPerLevel.Value * EffectiveLevel * Plugin.RampStepMult.Value : 1f;
 
         public static int GrowthMaxDay => Math.Max(1, DifficultyConfig.GrowthMaxDay.Value);
+
+        // ───────────── K28: equivalent days, accumulated dawn by dawn ─────────────
+
+        public static float CoopGrowthMult => Math.Max(1f, DifficultyConfig.CoopGrowthMult.Value);
+
+        public static bool CoopNow => GameAccess.ActivePlayers().Count() >= 2;
+
+        private static int ReignDay()
+        {
+            try { return GameAccess.Director?.CurrentDayForSpawning ?? 0; }
+            catch { return 0; }
+        }
+
+        /// <summary>Equivalent days the spawn curves are read at; the reign day while the count has not started.</summary>
+        public static float EquivDays => Run != null && Run.EquivDays >= 0f ? Run.EquivDays : ReignDay();
+
+        /// <summary>Spawn-curve stretch: equivalent days / reign day (the vanilla targetDay of a night wave is the reign day).</summary>
+        public static float EquivRatio
+        {
+            get
+            {
+                var reign = ReignDay();
+                return reign > 0 ? Mathf.Max(1f, EquivDays / reign) : 1f;
+            }
+        }
+
+        /// <summary>Equivalent days one day adds right now: crown growth × R2 凶年 × the coop factor.</summary>
+        public static float DayGrowth(bool coop) => RampMult * NegativeEffects.GrowthMult * (coop ? CoopGrowthMult : 1f);
+
+        /// <summary>Old runs and new ones start counting at the current reign day (no conversion, K28 11-27 补充).</summary>
+        private static void StartEquiv(int offset)
+        {
+            if (Run == null || Run.EquivDays >= 0f || GameAccess.Director == null)
+                return;
+            Run.EquivDays = Math.Max(0, ReignDay() + offset);
+            RunManager.MarkDirty();
+            RogueLog.Info($"[difficulty] equiv days start at {Run.EquivDays:0.##} (reign day {ReignDay()})");
+        }
+
+        /// <summary>From RunManager.OnDawn after the dawn count went up: today's growth, coop judged at this moment.</summary>
+        public static void OnDawn()
+        {
+            if (Run == null)
+                return;
+            StartEquiv(-1);
+            if (Run.EquivDays < 0f)
+                return;
+            var coop = CoopNow;
+            var add = DayGrowth(coop);
+            Run.EquivDays += add;
+            RogueLog.Info($"[difficulty] equiv day +{add:0.###} ({(coop ? $"coop ×{CoopGrowthMult:0.##}" : "solo")}, crown ×{RampMult:0.00}, R2 ×{NegativeEffects.GrowthMult:0.0#}) -> {Run.EquivDays:0.##} (reign day {ReignDay()})");
+        }
 
         public static int BloodMoonMinInterval => Math.Max(1, DifficultyConfig.BloodMoonMinInterval.Value);
 
@@ -287,6 +339,8 @@ namespace KingdomRogue.Run
         public static void Tick()
         {
             DifficultyHooks.ResetCaveScope();
+            if (RunManager.HasRun && GameAccess.IsPlaying && GameAccess.HasAuthority)
+                StartEquiv(0);
             var want = Plugin.ModEnabled != null && Plugin.ModEnabled.Value && RunManager.HasRun && !Practice && (GameAccess.IsPlaying || GameAccess.InMenu);
             if (!want)
             {
@@ -602,14 +656,14 @@ namespace KingdomRogue.Run
                 CrownKind.FarmGold => $"农田金币 −{Pct(v)}（每次收获每枚金币 {Pct(v)} 概率被扣，至少留 1 枚）",
                 CrownKind.CoinVanish => $"拾取金币时 {Pct(v)} 概率消失（只对新产生的世界金币；自己丢下/钱袋溢出的不算）",
                 CrownKind.AttackSpeed => $"我方攻击速度 −{Pct(v)}（与金库士气相加）",
-                CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1）",
+                CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1；北欧之地的盾牌不涨）",
                 CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（仅普通小怪和弓手；偷王冠怪、强力怪、Boss、碾压者、传送门不加）",
                 CrownKind.FarmSpeed => $"农田产出速度 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
                 CrownKind.WallHp => $"城墙与骑士血量 −{Pct(v)}（四舍五入，最低 1）",
                 _ => tier >= 2
-                    ? $"炸山洞时小怪 {Pct(v)} 换成强力怪、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
-                    : $"炸山洞时小怪 {Pct(v)} 换成强力怪",
+                    ? $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
+                    : $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）",
             };
         }
 

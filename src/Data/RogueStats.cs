@@ -15,6 +15,8 @@ namespace KingdomRogue.Data
         public float InterestCapMult = 1f;
         public int FarmYieldBonus;
         public float PriceDiscount;
+        /// <summary>Percentage price increases (R4 苛税), kept apart from discounts because Norse Lands shields skip them (K29).</summary>
+        public float PriceSurcharge;
         public int GemEveryNDawns;
         public int BeggarsPerDawn;
         /// <summary>流民归心: vagrants called to the castle per day (one per stack), where they wait to be hired (HarvestEffects).</summary>

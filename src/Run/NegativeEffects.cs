@@ -42,9 +42,9 @@ namespace KingdomRogue.Run
             P("N7", "朽墙", 3, n => $"每晚入夜时城墙失去 {10 * n}% 生命"),
             P("N8", "歉收", 3, n => $"农田每次收获 {15 * n}% 概率少 1 枚（最低 1）"),
             B("R1", "血潮加速", 2, n => $"所有怪物移动速度 +{10 * n}%"),
-            B("R2", "凶年", 3, n => $"怪物成长 +{10 * n}%（出怪按更晚的天数算）"),
-            B("R3", "掠夺", 3, n => $"怪物打中君主时，钱袋额外多掉 {n} 枚金币（钱袋空了不额外掉）"),
-            B("R4", "苛税", 3, n => $"所有价格 +{10 * n}%"),
+            B("R2", "凶年", 3, n => $"怪物成长 +{10 * n}%（之后每过一天，等效难度天数多涨 {10 * n}%）"),
+            B("R3", "掠夺", 3, n => $"普通小怪（含面具小怪）要抢到 {n + 1} 枚金币才往回跑：前 {n} 枚被它吞掉，打死它时吐出来"),
+            B("R4", "苛税", 3, n => $"所有价格 +{10 * n}%（北欧之地的盾牌不涨）"),
             B("R5", "精英化", 3, n => $"夜里刷出的小怪 {10 * n}% 换成强力怪"),
             B("R6", "血月频繁", 2, n => $"之后的血月间隔 -{2 * n} 天（最短 {DifficultyManager.BloodMoonMinInterval} 天）"),
             B("R7", "攻城锤", 2, n => $"有碾压者的波次及血月夜的波次碾压者 +{n}"),
@@ -89,7 +89,7 @@ namespace KingdomRogue.Run
                 return;
             s.ArcherCooldownMult *= 1f + 0.05f * Stacks("N4");
             s.WorkerWorkTimeMult /= Mathf.Max(0.1f, 1f - 0.1f * Stacks("N5"));
-            s.PriceDiscount -= 0.1f * Stacks("R4");
+            s.PriceSurcharge += 0.1f * Stacks("R4");
             s.WallCorrosion += 0.1f * Stacks("R8");
         }
 
@@ -390,6 +390,11 @@ namespace KingdomRogue.Run
             });
             if (ChoicePending)
                 lines.Add("  <color=#FFEB3B>先见：有一个负面效果等待二选一</color>");
+            var coop = DifficultyManager.CoopNow;
+            lines.Add("<b><color=#FFB74D>怪物成长</color></b>");
+            lines.Add($"  等效难度天数 <b>{DifficultyManager.EquivDays:0.#}</b>（实际第 {GameAccess.Director?.CurrentDayForSpawning ?? 0} 天，按 {DifficultyManager.EquivRatio:0.00} 倍读刷怪曲线）");
+            lines.Add($"  <color=#9E9E9E>每过一天 +{DifficultyManager.DayGrowth(coop):0.00} = 王冠 ×{DifficultyManager.RampMult:0.00} × 凶年 ×{GrowthMult:0.0#}" +
+                      (coop ? $" × 双人 ×{DifficultyManager.CoopGrowthMult:0.0#}" : "") + "（已累计的不会回退）</color>");
             return lines;
         }
 
