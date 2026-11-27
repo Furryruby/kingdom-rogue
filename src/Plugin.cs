@@ -18,6 +18,17 @@ namespace KingdomRogue
         public const string Guid = "com.mod.kingdomrogue";
         public const string Version = "0.1.0";
 
+        /// <summary>
+        /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
+        /// 调试 cfg 不写入玩家的 cfg 文件、固定为默认值（DebugHotkeys/LogDamage 等恒为关），所有以 DebugHotkeys 为条件的热键都不会生效。
+        /// </summary>
+#if ROGUE_RELEASE
+        internal const bool DebugAllowed = false;
+        private static ConfigFile _debugStub;
+#else
+        internal const bool DebugAllowed = true;
+#endif
+
         internal static ConfigEntry<int> StartingDrafts;
         internal static ConfigEntry<int> DraftEveryNDawns;
         internal static ConfigEntry<float> StructureScale;
@@ -124,17 +135,17 @@ namespace KingdomRogue
             StructureYOffset = Config.Bind("Visual", "StructureYOffset", 0f, "特殊建筑的高度偏移（浮空调负，陷地调正）");
             StructureSortingOffset = Config.Bind("Visual", "StructureSortingOffset", 0, "特殊建筑的渲染层级偏移（被场景挡住调大，挡住单位调小）");
             UiScale = Config.Bind("Visual", "UiScale", 1f, "界面缩放（在 1080p 基础上）");
-            DebugHotkeys = Config.Bind("Debug", "DebugHotkeys", false, "启用调试热键（游戏中按 Insert 可随时开关，同时开关 LogDamage）：F8 额外抽卡，Shift+F8 立即抽一个定期负面（K8），Alt+F8 立即抽一个血月诅咒（K9），F10 在君主身旁生成弓箭手，F11 在君主脚下放烽火台，F5 只给已解锁的融合/王卡，Shift+F5 打开/关闭传承面板，Ctrl+F5 +100 传承点，F9 给出 OfferCards 里的卡，Shift+F9 立即触发兔群繁衍，Alt+F9 立即触发鹿群迁徙（需有鹿数量加成），Ctrl+Shift+F6 模拟 200 次抽卡（含各地图的兵种卡过滤统计），Ctrl+F9 重置本局，Alt+F7 备用钱袋 +50 金币（钱袋 Ⅱ 级起），Alt+F10 立刻给最近的骑士补发流派羁绊小队特殊单位（北欧狂战士 / 其他地图每队 2 或 4 名弓手），Alt+F5 / Alt+Shift+F5 王冠等级 +1 / -1（即时生效），Alt+Ctrl+F5 把生效的难度参数与血月表写入日志，Alt+Ctrl+Shift+F5 解锁全部王冠等级");
-            TestArcherDamageMult = Config.Bind("Test", "ArcherDamageMultiplier", 1f, "弓箭伤害的固定倍率，独立于抽卡（3 = +200%）");
-            LogDamage = Config.Bind("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");
-            OfferCards = Config.Bind("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");
-            TeleportX = Config.Bind("Debug", "TeleportX", 0f, "按 Ctrl+F8 时重新读取本项，并把君主传送到该 x 坐标（Shift+F11 的价格日志里有各建筑的 x）");
+            DebugHotkeys = BindDebug("Debug", "DebugHotkeys", false, "启用调试热键（游戏中按 Insert 可随时开关，同时开关 LogDamage）：F8 额外抽卡，Shift+F8 立即抽一个定期负面（K8），Alt+F8 立即抽一个血月诅咒（K9），F10 在君主身旁生成弓箭手，F11 在君主脚下放烽火台，F5 只给已解锁的融合/王卡，Shift+F5 打开/关闭传承面板，Ctrl+F5 +100 传承点，F9 给出 OfferCards 里的卡，Shift+F9 立即触发兔群繁衍，Alt+F9 立即触发鹿群迁徙（需有鹿数量加成），Ctrl+Shift+F6 模拟 200 次抽卡（含各地图的兵种卡过滤统计），Ctrl+F9 重置本局，Alt+F7 备用钱袋 +50 金币（钱袋 Ⅱ 级起），Alt+F10 立刻给最近的骑士补发流派羁绊小队特殊单位（北欧狂战士 / 其他地图每队 2 或 4 名弓手），Alt+F5 / Alt+Shift+F5 王冠等级 +1 / -1（即时生效），Alt+Ctrl+F5 把生效的难度参数与血月表写入日志，Alt+Ctrl+Shift+F5 解锁全部王冠等级");
+            TestArcherDamageMult = BindDebug("Test", "ArcherDamageMultiplier", 1f, "弓箭伤害的固定倍率，独立于抽卡（3 = +200%）");
+            LogDamage = BindDebug("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");
+            OfferCards = BindDebug("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");
+            TeleportX = BindDebug("Debug", "TeleportX", 0f, "按 Ctrl+F8 时重新读取本项，并把君主传送到该 x 坐标（Shift+F11 的价格日志里有各建筑的 x）");
             PurseCapBag = Config.Bind("Purse", "MainCapacityBag", 40, "【待实测】普通钱袋的物理容量（金币数，超过会从袋口掉出）。没有字段可读，这是估计值；实测值见日志 [purse] overflow，游戏内第一次溢出后会自动校准");
             PurseCapHermes = Config.Bind("Purse", "MainCapacityHermes", 60, "【待实测】赫尔墨斯钱袋的物理容量估计值（同上）");
             PurseRefillTarget = Config.Bind("Purse", "PurseRefillTarget", 0, "白天从备用钱袋补到主钱袋的目标金币数；0 = 自动（约为主钱袋容量的 90%）。补得太满会被物理挤出袋口");
             PurseRefillBelow = Config.Bind("Purse", "PurseRefillBelow", 0, "主钱袋金币少于此值时开始补袋；0 = 自动（主钱袋容量的一半）");
             Cfg = Config;
-            ForceDifficultyOnPeaceful = Config.Bind("Debug", "ForceDifficultyOnPeaceful", false, "仅测试用：和平存档也应用难度管理器（不当作练习模式）。正式游玩请保持 false");
+            ForceDifficultyOnPeaceful = BindDebug("Debug", "ForceDifficultyOnPeaceful", false, "仅测试用：和平存档也应用难度管理器（不当作练习模式）。正式游玩请保持 false");
             GamepadEnabled = Config.Bind("Gamepad", "Enabled", true, "手柄支持总开关。false 时完全不读取手柄，也不会屏蔽游戏的手柄输入（键盘鼠标不受此项影响）。单击 View/Back 键进入或退出「mod 手柄模式」；抽卡、先见二选一、传承、王冠面板打开时自动进入。");
             GamepadAllowP2 = Config.Bind("Gamepad", "AllowP2", true, "true（默认）时本地双人的 2P 手柄也可以操作 mod 面板（抽卡、重抽、详情），两个手柄同时按以先按的为准；false 时只读 1P 的手柄");
             GamepadModeButton = Config.Bind("Gamepad", "ModeButton", "View", "进入/退出 mod 手柄模式的按键：View（默认，即 Back/Select/Share）、Start、L3、R3。若 Steam 控制器配置把 View 改成了别的含义，在这里换一个");
@@ -165,8 +176,11 @@ namespace KingdomRogue
             EnemyDamageMult = Config.Bind("Difficulty", "EnemyDamageMult", 1f, "全局：敌人对城墙/单位的伤害倍率（叠加在王冠等级之上）");
             WinOnAnyGreedDefeat = Config.Bind("Difficulty", "WinOnAnyGreedDefeat", false, "通关判定：false = 只有在最后一座岛击败贪婪（Game.DefeatGreed）才算通关并解锁下一级；true = 任何一座岛击败贪婪都算（最后一座岛的判定不准时用）");
             DifficultyConfig.Bind(Config);
-            LogDifficulty = Config.Bind("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收");
-            RogueLog.Verbose = Config.Bind("Debug", "VerboseLogging", false, "输出详细日志").Value;
+            LogDifficulty = BindDebug("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收", releaseValue: false);
+            RogueLog.Verbose = BindDebug("Debug", "VerboseLogging", false, "输出详细日志").Value;
+#if ROGUE_RELEASE
+            Config.Save();
+#endif
 
             RegisterTypeInIl2Cpp.RegisterAssembly(Assembly.GetExecutingAssembly());
 
@@ -181,6 +195,34 @@ namespace KingdomRogue
             go.AddComponent<RogueDriver>();
 
             Log.LogInfo($"=== KingdomRogue v{Version} loaded ===");
+        }
+
+        /// <summary>
+        /// 调试 cfg 项。普通构建等同 Config.Bind；发布构建绑到一个从不保存的内存 ConfigFile（值固定为 releaseValue ?? 默认值），
+        /// 并把旧开发版留在玩家 cfg 里的同名项删掉，所以 cfg 文件里不出现这些项。
+        /// </summary>
+        private ConfigEntry<T> BindDebug<T>(string section, string key, T def, string desc, T? releaseValue = null) where T : struct
+            => BindDebugCore(section, key, def, desc, releaseValue.HasValue ? releaseValue.Value : def);
+
+        private ConfigEntry<string> BindDebug(string section, string key, string def, string desc)
+            => BindDebugCore(section, key, def, desc, def);
+
+        private ConfigEntry<T> BindDebugCore<T>(string section, string key, T def, string desc, T releaseValue)
+        {
+#if ROGUE_RELEASE
+            var real = new ConfigDefinition(section, key);
+            var save = Config.SaveOnConfigSet;
+            Config.SaveOnConfigSet = false;
+            Config.Bind(real, def, new ConfigDescription("removed"));
+            Config.Remove(real);
+            Config.SaveOnConfigSet = save;
+            _debugStub ??= new ConfigFile(System.IO.Path.Combine(Paths.ConfigPath, "KingdomRogue_release_debug.cfg"), false) { SaveOnConfigSet = false };
+            var entry = _debugStub.Bind(section, key, def, desc);
+            entry.Value = releaseValue;
+            return entry;
+#else
+            return Config.Bind(section, key, def, desc);
+#endif
         }
 
         private void TryPatch(string name, Action patch)

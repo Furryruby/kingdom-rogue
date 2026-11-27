@@ -37,7 +37,7 @@ namespace KingdomRogue.UI
                     ToggleMod();
 
                 // Insert：开关调试模式（调试热键 + 详细战斗日志），随时可用，写回 cfg。
-                if (Input.GetKeyDown(KeyCode.Insert))
+                if (Plugin.DebugAllowed && Input.GetKeyDown(KeyCode.Insert))
                     ToggleDebugMode();
 
                 // 手柄：读取一次本帧输入（无手柄时几乎零开销）；菜单里长按 View 也能切换总开关。
