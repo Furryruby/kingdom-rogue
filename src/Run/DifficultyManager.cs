@@ -10,7 +10,7 @@ namespace KingdomRogue.Run
 {
     /// <summary>
     /// 难度管理器 v4 (docs/需求_v4_游戏性改动.md K10/K11): crown level 0 = vanilla「非常困难」, levels 1-15 weaken our economy, units and walls
-    /// (enemy count / speed / blood moons are left to the negative effects, K8/K9), plus monster growth +4% per level.
+    /// (enemy count / speed / blood moons are left to the negative effects, K8/K9), plus monster growth +2% per level (K31).
     /// Rules only apply from the dawn count cfg Difficulty.ActivateAfterDay on (J8) — before that the run plays at level 0 (<see cref="EffectiveLevel"/>),
     /// except the lines picked as start penalties, which apply from day 1 (<see cref="TierNow"/>).
     /// Runtime application: <see cref="Tick"/> keeps the current campaign's DifficultyData entry and the EnemyManager fields at the VeryHard baseline
@@ -110,7 +110,7 @@ namespace KingdomRogue.Run
 
         public static float EnemyDamageMult => Active ? Plugin.EnemyDamageMult.Value : 1f;
 
-        /// <summary>成长速度: targetDay × this (1 + 4% per level).</summary>
+        /// <summary>成长速度: targetDay × this (1 + GrowthPerLevel per level, 2% since K31).</summary>
         public static float RampMult => Active ? 1f + DifficultyConfig.GrowthPerLevel.Value * EffectiveLevel * Plugin.RampStepMult.Value : 1f;
 
         public static int GrowthMaxDay => Math.Max(1, DifficultyConfig.GrowthMaxDay.Value);
