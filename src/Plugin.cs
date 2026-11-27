@@ -140,8 +140,8 @@ namespace KingdomRogue
             LogDamage = BindDebug("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");
             OfferCards = BindDebug("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");
             TeleportX = BindDebug("Debug", "TeleportX", 0f, "按 Ctrl+F8 时重新读取本项，并把君主传送到该 x 坐标（Shift+F11 的价格日志里有各建筑的 x）");
-            PurseCapBag = Config.Bind("Purse", "MainCapacityBag", 40, "【待实测】普通钱袋的物理容量（金币数，超过会从袋口掉出）。没有字段可读，这是估计值；实测值见日志 [purse] overflow，游戏内第一次溢出后会自动校准");
-            PurseCapHermes = Config.Bind("Purse", "MainCapacityHermes", 60, "【待实测】赫尔墨斯钱袋的物理容量估计值（同上）");
+            PurseCapBag = Config.Bind("Purse", "MainCapacityBag", 40, "普通钱袋的物理容量（金币数，超过会从袋口掉出）。没有字段可读，这是估计值；实测值见日志 [purse] overflow，游戏内第一次溢出后会自动校准");
+            PurseCapHermes = Config.Bind("Purse", "MainCapacityHermes", 60, "赫尔墨斯钱袋的物理容量估计值（同上）");
             PurseRefillTarget = Config.Bind("Purse", "PurseRefillTarget", 0, "白天从备用钱袋补到主钱袋的目标金币数；0 = 自动（约为主钱袋容量的 90%）。补得太满会被物理挤出袋口");
             PurseRefillBelow = Config.Bind("Purse", "PurseRefillBelow", 0, "主钱袋金币少于此值时开始补袋；0 = 自动（主钱袋容量的一半）");
             Cfg = Config;
