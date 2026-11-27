@@ -30,6 +30,8 @@ namespace KingdomRogue.Systems
             public bool Eligible;
             public bool Shop;
             public bool Shield;
+            /// <summary>Castle shield shop or the Norse NPC shield shop (sided): on Norse Lands no price increase applies (K29).</summary>
+            public bool AnyShield;
             /// <summary>Buys a siege unit (catapult workshop, oil barrel, pike shop, ballista tower upgrade): 守城工事 applies.</summary>
             public bool Siege;
             public int Original;
@@ -420,6 +422,7 @@ namespace KingdomRogue.Systems
                 {
                     Shop = shop,
                     Shield = shield,
+                    AnyShield = shield || IsSidedShieldShop(p),
                     Siege = IsSiegePayable(p),
                     Eligible = shop
                                || p.TryCast<PayableUpgrade>() != null
@@ -434,7 +437,8 @@ namespace KingdomRogue.Systems
             var current = p.Price;
             if (current != entry.LastSet)
                 entry.Original = current;
-            var add = DifficultyManager.PriceAdd;
+            var noRaise = entry.AnyShield && MapUnits.Biome == MapUnits.Norselands;
+            var add = noRaise ? 0 : DifficultyManager.PriceAdd;
             if (entry.Original <= 0)
                 return;
             if (entry.Original <= 1 && add <= 0)
@@ -452,7 +456,7 @@ namespace KingdomRogue.Systems
                 discount += s.CastleDiscount;
             if (entry.Siege && !s.NoDiscounts)
                 discount += s.SiegePriceCut;
-            discount = Mathf.Clamp(discount, -0.5f, 0.75f);
+            discount = noRaise ? Mathf.Clamp(discount, 0f, 0.75f) : Mathf.Clamp(discount - s.PriceSurcharge, -0.5f, 0.75f);
             var cut = entry.Shield ? s.ShieldPriceCut : 0;
             var target = Mathf.Abs(discount) > 0.001f || cut > 0 || add > 0
                 ? Mathf.Max(1, Mathf.FloorToInt((entry.Original + add) * (1f - discount) + 0.5001f) - cut)
@@ -460,7 +464,11 @@ namespace KingdomRogue.Systems
             if (add > 0)
                 DifficultyManager.NoteFirst(CrownKind.Price, $"{p.name} {entry.Original} -> {target} (+{add}, discount {discount:0.##})");
             if (target != current)
+            {
                 p.Price = target;
+                if (noRaise && (DifficultyManager.PriceAdd > 0 || s.PriceSurcharge > 0))
+                    RogueLog.Info($"[prices] norse shield {p.name} {entry.Original} -> {target} (raises skipped: +{DifficultyManager.PriceAdd}, surcharge {s.PriceSurcharge:0.##})");
+            }
             entry.LastSet = target;
         }
 
@@ -475,10 +483,16 @@ namespace KingdomRogue.Systems
                 var p = all[i];
                 if (p == null || !Prices.TryGetValue(p.Pointer, out var e) || !e.Eligible)
                     continue;
-                var tag = (e.Siege ? "攻" : "") + (e.Shield ? "盾" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "");
+                var tag = (e.Siege ? "攻" : "") + (e.AnyShield ? "盾" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "");
                 parts.Add($"{p.name}{tag}@{p.transform.position.x:0} {e.Original}->{p.Price}");
             }
             RogueLog.Info("[prices] " + string.Join("; ", parts));
+        }
+
+        private static bool IsSidedShieldShop(Payable p)
+        {
+            var type = p.TryCast<PayableSidedShop>()?.SidedShopType;
+            return type == PayableShop.ShopType.ShieldShopLeft || type == PayableShop.ShopType.ShieldShopRight;
         }
 
         private static bool IsSiegePayable(Payable p)

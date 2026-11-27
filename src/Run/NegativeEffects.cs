@@ -44,7 +44,7 @@ namespace KingdomRogue.Run
             B("R1", "血潮加速", 2, n => $"所有怪物移动速度 +{10 * n}%"),
             B("R2", "凶年", 3, n => $"怪物成长 +{10 * n}%（之后每过一天，等效难度天数多涨 {10 * n}%）"),
             B("R3", "掠夺", 3, n => $"怪物打中君主时，钱袋额外多掉 {n} 枚金币（钱袋空了不额外掉）"),
-            B("R4", "苛税", 3, n => $"所有价格 +{10 * n}%"),
+            B("R4", "苛税", 3, n => $"所有价格 +{10 * n}%（北欧之地的盾牌不涨）"),
             B("R5", "精英化", 3, n => $"夜里刷出的小怪 {10 * n}% 换成强力怪"),
             B("R6", "血月频繁", 2, n => $"之后的血月间隔 -{2 * n} 天（最短 {DifficultyManager.BloodMoonMinInterval} 天）"),
             B("R7", "攻城锤", 2, n => $"有碾压者的波次及血月夜的波次碾压者 +{n}"),
@@ -89,7 +89,7 @@ namespace KingdomRogue.Run
                 return;
             s.ArcherCooldownMult *= 1f + 0.05f * Stacks("N4");
             s.WorkerWorkTimeMult /= Mathf.Max(0.1f, 1f - 0.1f * Stacks("N5"));
-            s.PriceDiscount -= 0.1f * Stacks("R4");
+            s.PriceSurcharge += 0.1f * Stacks("R4");
             s.WallCorrosion += 0.1f * Stacks("R8");
         }
 

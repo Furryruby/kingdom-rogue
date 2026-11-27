@@ -656,7 +656,7 @@ namespace KingdomRogue.Run
                 CrownKind.FarmGold => $"农田金币 −{Pct(v)}（每次收获每枚金币 {Pct(v)} 概率被扣，至少留 1 枚）",
                 CrownKind.CoinVanish => $"拾取金币时 {Pct(v)} 概率消失（只对新产生的世界金币；自己丢下/钱袋溢出的不算）",
                 CrownKind.AttackSpeed => $"我方攻击速度 −{Pct(v)}（与金库士气相加）",
-                CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1）",
+                CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1；北欧之地的盾牌不涨）",
                 CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（仅普通小怪和弓手；偷王冠怪、强力怪、Boss、碾压者、传送门不加）",
                 CrownKind.FarmSpeed => $"农田产出速度 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
