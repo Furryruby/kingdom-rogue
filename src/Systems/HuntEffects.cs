@@ -11,11 +11,11 @@ namespace KingdomRogue.Systems
 {
     /// <summary>
     /// Hunt school. Common cards act on rabbits (<see cref="Critter"/>: extra rabbits at dawn, extra coins, archers never miss with
-    /// 猎兔陷阱); deer only get coin bonuses from fusion/king cards (the dawn deer count belongs to the future H3 bonds).
+    /// 猎兔陷阱); deer come from 鹿群 / 鹿王 and get coin bonuses from those and fusion/king cards.
     /// </summary>
     internal static class HuntEffects
     {
-        private const int MaxDeer = 24;
+        public const int MaxDeer = 24;
         public const int MaxRabbits = 30;
         private const int DoublingCap = 10;
 
@@ -185,11 +185,11 @@ namespace KingdomRogue.Systems
             return spawned;
         }
 
-        // ───────────── Deer (count bonuses come with the H3 bonds) ─────────────
+        // ───────────── Deer (count bonuses: 鹿群 / 鹿王 cards) ─────────────
 
         /// <summary>Clones living deer next to themselves; vanilla has no public deer spawner to call.</summary>
         public static int SpawnDeer(RogueStats stats, bool debug) =>
-            CloneDeer(debug ? Math.Max(1, stats.DeerPerDawn) : stats.DeerPerDawn, MaxDeer, "鹿群迁徙", debug);
+            CloneDeer(debug ? Math.Max(1, stats.DeerPerDawn) : stats.DeerPerDawn, MaxDeer, "鹿王", debug);
 
         private const string CloneTag = " [rogue]";
 

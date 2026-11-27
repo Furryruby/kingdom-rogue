@@ -24,6 +24,12 @@ namespace KingdomRogue.Run
         public int Day { get; set; }
     }
 
+    internal sealed class HarvestDrop
+    {
+        public int Land { get; set; }
+        public float X { get; set; }
+    }
+
     internal sealed class RunState
     {
         public int Version { get; set; } = 1;
@@ -139,6 +145,29 @@ namespace KingdomRogue.Run
         public int TreasuryPending { get; set; }
         /// <summary>K28: accumulated equivalent monster-growth days; -1 = not started (initialised from the current reign day).</summary>
         public float EquivDays { get; set; } = -1f;
+
+        // ───────────── K33 combat bonds (BondEffects) ─────────────
+        /// <summary>狩猎 3 点: rabbits (any Critter) / deer killed while the bond was active.</summary>
+        public int BondHuntRabbits { get; set; }
+        public int BondHuntDeer { get; set; }
+        /// <summary>航海: new islands landed on with the bond at 3 points (attack speed) / 6 points (double-damage chance).</summary>
+        public int BondVoyageIslands { get; set; }
+        public int BondVoyageCritIslands { get; set; }
+        /// <summary>国库 3 点: dawn count whose 5-coin pay succeeded (the bonus lasts until the next dawn).</summary>
+        public int BondPayDawn { get; set; } = -1;
+        /// <summary>远航补给: land and the dawn count at which the price cut ends.</summary>
+        public int SupplyLand { get; set; } = -1;
+        public int SupplyUntilDawn { get; set; }
+        /// <summary>国库 6 点 royal guard: land the guards belong to; per side -1 = alive, otherwise the dawn count at which it is (re)spawned.</summary>
+        public int GuardLand { get; set; } = -1;
+        public int GuardLeftDue { get; set; }
+        public int GuardRightDue { get; set; }
+        /// <summary>Lands whose royal guard squads were raised once (coming back adopts them instead of raising new ones).</summary>
+        public HashSet<int> GuardLands { get; set; } = new();
+        /// <summary>丰收 6 点: special coins held by knights / squires per land (key = land as text), handed out again after a load.</summary>
+        public Dictionary<string, int> HarvestHeld { get; set; } = new();
+        /// <summary>丰收 6 点: special coins lying on the ground (they are not in the game save and are spawned again after a load).</summary>
+        public List<HarvestDrop> HarvestGround { get; set; } = new();
 
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }

@@ -209,11 +209,13 @@ namespace KingdomRogue.Data
         public float EngineerBonus;
         public bool FlameShot;
         public int CrownKingCapBonus;
+        /// <summary>猩红预兆 / 血之馈赠 cards (former blood bond).</summary>
         public bool CrimsonOmen;
         public bool BloodGift;
-        public bool LandingBless;
         /// <summary>Veterans per kind: 15, or 25 with the voyage bond (6 points).</summary>
         public int VeteranCap = 15;
+        /// <summary>Bond tier per school (index = (int)School): 0, 1 (3 points), 2 (6 points). Read by BondEffects.</summary>
+        public int[] BondTiers = new int[10];
 
         // K7 fusions (former contract boons)
         /// <summary>孤王: the first hit on an ally near the monarch each night opens a short shield.</summary>

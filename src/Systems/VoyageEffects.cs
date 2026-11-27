@@ -578,6 +578,7 @@ namespace KingdomRogue.Systems
             run.LastVoyage = counts;
             RogueLog.Info("Debug: simulate landing with " + Describe(counts));
             OnLanding(run, RunManager.Stats, true);
+            SynergyEffects.OnLanding(run, RunManager.Stats, true);
             RunManager.RebuildStats();
             RunManager.MarkDirty();
         }
