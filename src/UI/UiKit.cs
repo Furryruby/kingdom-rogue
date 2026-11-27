@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using KingdomRogue.Core;
 using UnityEngine;
 
 namespace KingdomRogue.UI
@@ -63,7 +68,75 @@ namespace KingdomRogue.UI
             return EstimateLines(text, width, style.fontSize) * LineHeight(style);
         }
 
-        public static float LineHeight(GUIStyle style) => Mathf.Ceil((style?.fontSize ?? 14) * 1.35f);
+        private static bool _lineHeightBroken;
+
+        /// <summary>Height of one text line: the font's own line height when the style reports it (fallback fonts are often taller than 1.35 em).</summary>
+        public static float LineHeight(GUIStyle style)
+        {
+            var estimate = Mathf.Ceil((style?.fontSize ?? 14) * 1.35f);
+            if (style == null || _lineHeightBroken)
+                return estimate;
+            try { return Mathf.Max(estimate, Mathf.Ceil(style.lineHeight)); }
+            catch
+            {
+                _lineHeightBroken = true;
+                return estimate;
+            }
+        }
+
+        /// <summary>Common Chinese UI fonts (Windows, macOS, Linux/Proton), tried in order after cfg Visual.FontName.</summary>
+        private static readonly string[] CjkFonts =
+        {
+            "Microsoft YaHei UI", "Microsoft YaHei", "微软雅黑", "DengXian", "等线", "SimHei", "黑体", "Microsoft JhengHei",
+            "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "SimSun", "宋体", "Arial Unicode MS",
+        };
+
+        /// <summary>
+        /// Dynamic OS font for the mod UI. CreateDynamicFontFromOSFont never fails for a missing font (Unity silently substitutes one without
+        /// Chinese glyphs), so the installed list is checked first when the build exposes it, and every installed candidate is passed as a fallback chain.
+        /// </summary>
+        public static Font LoadFont(string preferred)
+        {
+            var wanted = new List<string>();
+            if (!string.IsNullOrWhiteSpace(preferred))
+                wanted.AddRange(preferred.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            wanted.AddRange(CjkFonts);
+            wanted = wanted.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            var names = wanted;
+            try
+            {
+                var installed = Font.GetOSInstalledFontNames();
+                if (installed != null && installed.Length > 0)
+                {
+                    var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var n in installed)
+                        if (!string.IsNullOrEmpty(n))
+                            set.Add(n);
+                    var found = wanted.Where(set.Contains).ToList();
+                    if (found.Count > 0)
+                    {
+                        names = found;
+                        RogueLog.Info($"[font] {set.Count} OS fonts, Chinese candidates installed: {string.Join(", ", found)}");
+                    }
+                    else
+                        RogueLog.Warn($"[font] none of the Chinese fonts is installed ({set.Count} OS fonts); Chinese text may be missing. Set cfg Visual.FontName to an installed Chinese font");
+                }
+            }
+            catch (Exception ex) { RogueLog.Info("[font] OS font list unavailable, trying the candidates blind: " + ex.Message); }
+
+            try
+            {
+                var font = Font.CreateDynamicFontFromOSFont(new Il2CppStringArray(names.ToArray()), 18);
+                if (font != null)
+                {
+                    RogueLog.Info($"[font] UI font: {names[0]} (+{names.Count - 1} fallbacks), line height {font.lineHeight}");
+                    return font;
+                }
+            }
+            catch (Exception ex) { RogueLog.Info("[font] OS font unavailable, using default IMGUI font: " + ex.Message); }
+            return null;
+        }
 
         /// <summary>Wrapped line count: CJK / full-width glyphs count one em, the rest about half; rich-text tags take no room.</summary>
         public static int EstimateLines(string text, float width, int fontSize)

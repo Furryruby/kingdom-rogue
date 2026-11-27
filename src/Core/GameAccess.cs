@@ -73,6 +73,30 @@ namespace KingdomRogue.Core
             }
         }
 
+        /// <summary>When the current campaign was started (CampaignSaveData.realStartDateTime): a new game in the same slot gets a new value. 0 = unknown.</summary>
+        public static int CampaignStamp
+        {
+            get
+            {
+                try { return CampaignSaveData.current?.realStartDateTime ?? 0; }
+                catch { return 0; }
+            }
+        }
+
+        /// <summary>Days of the current reign (Director.TotalDaysInReign, all islands); -1 = no director yet.</summary>
+        public static int ReignDays
+        {
+            get
+            {
+                try
+                {
+                    var d = Director;
+                    return d != null ? d.TotalDaysInReign : -1;
+                }
+                catch { return -1; }
+            }
+        }
+
         public static int IslandDay
         {
             get

@@ -25,6 +25,7 @@ namespace KingdomRogue.UI
         private GUIStyle _fillPanel, _fillCard, _fillCardHover, _fillSolid;
         private Texture2D _texPanel, _texCard, _texCardHover, _texShade;
         private float _scale = 1f;
+        private float _abandonArmedUntil;
 
         public RogueDriver(IntPtr ptr) : base(ptr) { }
 
@@ -634,14 +635,7 @@ namespace KingdomRogue.UI
             if (!_fontTried)
             {
                 _fontTried = true;
-                try
-                {
-                    _font = Font.CreateDynamicFontFromOSFont("Microsoft YaHei", 18);
-                }
-                catch (Exception ex)
-                {
-                    RogueLog.Info("OS font unavailable, using default IMGUI font: " + ex.Message);
-                }
+                _font = UiKit.LoadFont(Plugin.UiFont?.Value);
             }
 
             if (_texPanel == null)
@@ -672,6 +666,8 @@ namespace KingdomRogue.UI
                     alignment = anchor,
                     wordWrap = wrap,
                     richText = true,
+                    // Fixed label rects are sized for Microsoft YaHei; a taller fallback font must not get its glyph bottoms cut off.
+                    clipping = TextClipping.Overflow,
                 };
                 if (_font != null)
                     s.font = _font;
@@ -688,6 +684,8 @@ namespace KingdomRogue.UI
             _hud = Make(15, FontStyle.Bold, TextAnchor.UpperLeft, false);
             _toast = Make(17, FontStyle.Bold, TextAnchor.MiddleRight, false);
             _detailsStyle = Make(14, FontStyle.Normal, TextAnchor.UpperLeft, false);
+            // Unwrapped detail lines can be wider than the panel: clip them at its edge (rows get extra height, see DrawDetails).
+            _detailsStyle.clipping = TextClipping.Clip;
             SyncKit();
         }
 
@@ -818,6 +816,43 @@ namespace KingdomRogue.UI
             {
                 ev.Use();
                 ToggleMod();
+            }
+
+            if (on && RunManager.RunMatchesCurrentCampaign)
+                DrawAbandonButton(rect.y + rect.height + Px(8));
+        }
+
+        /// <summary>Under the mod switch: give up the current campaign's run (two clicks within 5 s). Legacy points and crown unlocks stay.</summary>
+        private void DrawAbandonButton(float top)
+        {
+            var run = RunManager.Run;
+            var rect = new Rect(Px(24), top, Px(400), Px(58));
+            var ev = Event.current;
+            var hover = ev != null && Contains(rect, ev.mousePosition);
+            var armed = Time.realtimeSinceStartup < _abandonArmedUntil;
+
+            Fill(rect, hover ? _fillCardHover : _fillPanel);
+            GUI.color = armed ? new Color(0.95f, 0.3f, 0.3f, 1f) : new Color(0.6f, 0.6f, 0.6f, 1f);
+            Fill(new Rect(rect.x, rect.y, Px(6), rect.height), _fillSolid);
+            GUI.color = Color.white;
+
+            var title = armed
+                ? "<color=#FF6B6B>再点一次：确认放弃本局</color>"
+                : $"放弃本局 Rogue 进度<color=#9E9E9E>（第 {run.DawnCount} 个黎明 · {run.PickOrder.Count} 张卡）</color>";
+            GUI.Label(new Rect(rect.x + Px(18), rect.y + Px(5), rect.width - Px(24), Px(26)), title, _body);
+            GUI.Label(new Rect(rect.x + Px(18), rect.y + Px(31), rect.width - Px(24), Px(22)),
+                "<color=#BDBDBD>卡牌与负面效果清空，下次进入游戏时重新开局；传承点与王冠解锁保留</color>", _small);
+
+            if (hover && ev.type == EventType.MouseDown && ev.button == 0)
+            {
+                ev.Use();
+                if (armed)
+                {
+                    _abandonArmedUntil = 0f;
+                    RunManager.ResetRunManually();
+                }
+                else
+                    _abandonArmedUntil = Time.realtimeSinceStartup + 5f;
             }
         }
 
@@ -1172,17 +1207,19 @@ namespace KingdomRogue.UI
                 catch (Exception ex) { pageText = "负面效果页出错：" + ex.Message; }
             }
             var lines = pageText.Replace("\r", "").TrimEnd().Split('\n');
-            var lineH = Px(20);
+            var lineH = Mathf.Max(Px(20), UiKit.LineHeight(_detailsStyle));
+            // Each row's clip rect reaches into the next row so descenders of tall fonts are not cut; rows still advance by lineH.
+            var rowH = lineH + Px(10);
             var visible = Math.Max(1, (int)((rect.height - Px(44)) / lineH));
             _detailsLine = Mathf.Clamp(_detailsLine, 0, Math.Max(0, lines.Length - visible));
             var y = rect.y + Px(10);
             for (var i = _detailsLine; i < lines.Length && i < _detailsLine + visible; i++)
             {
-                GUI.Label(new Rect(rect.x + Px(12), y, rect.width - Px(24), lineH), lines[i], _detailsStyle);
+                GUI.Label(new Rect(rect.x + Px(12), y, rect.width - Px(24), rowH), lines[i], _detailsStyle);
                 y += lineH;
             }
             if (lines.Length > visible)
-                GUI.Label(new Rect(rect.x + Px(12), rect.y + rect.height - Px(30), rect.width - Px(24), lineH),
+                GUI.Label(new Rect(rect.x + Px(12), rect.y + rect.height - Px(30), rect.width - Px(24), rowH),
                     $"<color=#9E9E9E>PageUp / PageDown 翻页（{_detailsLine + 1}-{Math.Min(lines.Length, _detailsLine + visible)} / {lines.Length}）</color>", _detailsStyle);
         }
 

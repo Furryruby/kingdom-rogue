@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.5.2";
+        public const string Version = "0.5.3";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
@@ -36,6 +36,7 @@ namespace KingdomRogue
         internal static ConfigEntry<float> StructureYOffset;
         internal static ConfigEntry<int> StructureSortingOffset;
         internal static ConfigEntry<float> UiScale;
+        internal static ConfigEntry<string> UiFont;
         internal static ConfigEntry<bool> DebugHotkeys;
         internal static ConfigEntry<float> TestArcherDamageMult;
         internal static ConfigEntry<bool> LogDamage;
@@ -135,6 +136,7 @@ namespace KingdomRogue
             StructureYOffset = Config.Bind("Visual", "StructureYOffset", 0f, "特殊建筑的高度偏移（浮空调负，陷地调正）");
             StructureSortingOffset = Config.Bind("Visual", "StructureSortingOffset", 0, "特殊建筑的渲染层级偏移（被场景挡住调大，挡住单位调小）");
             UiScale = Config.Bind("Visual", "UiScale", 1f, "界面缩放（在 1080p 基础上）");
+            UiFont = Config.Bind("Visual", "FontName", "", "界面字体（系统字体名，可用英文逗号写多个，按顺序优先）。留空 = 自动从微软雅黑、等线、黑体、宋体等常见中文字体里选第一个已安装的。中文显示缺字或被截断时可以填一个自己电脑上有的中文字体");
             DebugHotkeys = BindDebug("Debug", "DebugHotkeys", false, "启用调试热键（游戏中按 Insert 可随时开关，同时开关 LogDamage）：F8 额外抽卡，Shift+F8 立即抽一个定期负面（K8），Alt+F8 立即抽一个血月诅咒（K9），F10 在君主身旁生成弓箭手，F11 在君主脚下放烽火台，F5 只给已解锁的融合/王卡，Shift+F5 打开/关闭传承面板，Ctrl+F5 +100 传承点，F9 给出 OfferCards 里的卡，Shift+F9 立即触发兔群繁衍，Alt+F9 立即触发鹿群迁徙（需有鹿数量加成），Ctrl+Shift+F6 模拟 200 次抽卡（含各地图的兵种卡过滤统计），Ctrl+F9 重置本局，Alt+F7 备用钱袋 +50 金币（钱袋 Ⅱ 级起），Alt+F10 立刻给最近的骑士补发流派羁绊小队特殊单位（北欧狂战士 / 其他地图每队 2 或 4 名弓手），Alt+F5 / Alt+Shift+F5 王冠等级 +1 / -1（即时生效），Alt+Ctrl+F5 把生效的难度参数与血月表写入日志，Alt+Ctrl+Shift+F5 解锁全部王冠等级");
             TestArcherDamageMult = BindDebug("Test", "ArcherDamageMultiplier", 1f, "弓箭伤害的固定倍率，独立于抽卡（3 = +200%）");
             LogDamage = BindDebug("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");

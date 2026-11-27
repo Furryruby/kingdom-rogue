@@ -35,6 +35,8 @@ namespace KingdomRogue.Run
         public int Version { get; set; } = 1;
         public string CampaignKey { get; set; }
         public string RunId { get; set; } = Guid.NewGuid().ToString("N").Substring(0, 8);
+        /// <summary>CampaignSaveData.realStartDateTime of the game this run was started in; 0 = unknown (runs saved before v0.5.3).</summary>
+        public int CampaignStamp { get; set; }
         public Dictionary<string, int> Picks { get; set; } = new();
         public List<string> PickOrder { get; set; } = new();
         public int PendingDrafts { get; set; }

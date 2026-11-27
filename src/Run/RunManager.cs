@@ -30,6 +30,10 @@ namespace KingdomRogue.Run
 
         private static bool? _wasDaytime;
         private static float _dirtySaveAt = -1f;
+        private static float _playingSince = -1f;
+        private static float _staleCheckAt;
+        private static int _staleHits;
+        private static bool _staleReported;
         private static readonly System.Random Rng = new();
 
         public static bool HasRun => Run != null && !Run.Ended;
@@ -107,8 +111,11 @@ namespace KingdomRogue.Run
             if (!GameAccess.IsPlaying || !GameAccess.HasAuthority)
             {
                 _wasDaytime = null;
+                _playingSince = -1f;
                 return;
             }
+            if (_playingSince < 0f)
+                _playingSince = Time.realtimeSinceStartup;
 
             var key = GameAccess.CampaignKey;
             if (key == null)
@@ -116,6 +123,7 @@ namespace KingdomRogue.Run
 
             if (Run == null || Run.CampaignKey != key || Run.Ended)
                 LoadRunFor(key);
+            CheckStaleRun(key);
 
             DetectLandChange();
             DetectDayPhase();
@@ -184,6 +192,7 @@ namespace KingdomRogue.Run
             if (Run.PickOrder.Count == 0 && !Run.RewardedDawns.Contains("start"))
             {
                 Run.RewardedDawns.Add("start");
+                Run.CampaignStamp = GameAccess.CampaignStamp;
                 Run.PendingDrafts += Math.Max(1, Plugin.StartingDrafts.Value);
                 // J4: the first island counts as a new island (3 reroll charges); 命运丝线 adds its levels when the legacy shop is confirmed.
                 Run.RerollCharges += BaseRerollsPerIsland;
@@ -568,18 +577,90 @@ namespace KingdomRogue.Run
             StatsChanged?.Invoke();
         }
 
-        public static void ResetRunManually()
+        public static void ResetRunManually() => AbandonRun("manual reset", "本局 Rogue 进度已重置：下次进入游戏时重新开始（传承点与王冠解锁保留）");
+
+        /// <summary>The run belongs to the campaign now loaded (the menu's abandon button only acts on that one).</summary>
+        public static bool RunMatchesCurrentCampaign => HasRun && Run.CampaignKey == GameAccess.CampaignKey;
+
+        /// <summary>
+        /// Ends the run without settling legacy points and archives its file (ended_*.json); the next Tick starts a new dynasty
+        /// (legacy shop, crown panel, start draft). Used by the menu button, the debug reset and the stale-run check.
+        /// </summary>
+        private static void AbandonRun(string why, string toast)
         {
             if (Run == null)
                 return;
+            RogueLog.Info($"Run abandoned ({why}): {Run.CampaignKey} id={Run.RunId} dawns={Run.DawnCount} picks={Run.PickOrder.Count} negatives={Run.Negatives?.Count ?? 0} equivDays={Run.EquivDays:0.##}");
             Run.Ended = true;
             RunStore.SaveRun(Run);
+            RunStore.ArchiveRun(Run);
             Run = null;
+            _dirtySaveAt = -1f;
+            _staleHits = 0;
+            StructureManager.ResetForRunEnd();
             Systems.SynergyEffects.Reset();
+            DifficultyManager.Restore(why);
             DebugLegacyPanel = false;
             Stats = new RogueStats();
+            WardCharges = 0;
             StatsChanged?.Invoke();
-            Push("本局 Rogue 进度已重置", Color.red);
+            if (toast != null)
+                Push(toast, Color.red, 10f);
+        }
+
+        /// <summary>Days the run's dawn count may exceed the game's reign days (reloading a save replays the last dawn) before it counts as left over.</summary>
+        private const int StaleDawnSlack = 2;
+        private const float StaleSettleSeconds = 3f;
+
+        /// <summary>
+        /// The run file is keyed by challenge + campaign slot only, so a new game started in a slot (without losing the crown first) used to
+        /// inherit the previous game's run: its cards, negatives, dawn count (crown rules in force from day 1) and growth days (huge first-night waves).
+        /// A run is left over when the game's reign is younger than the run (fewer reign days than survived dawns) — confirmed by the campaign
+        /// start time when both are known — or when the campaign start time changed and the game is on its first day. Needs two checks in a row,
+        /// a few seconds after the game started playing, so a half-loaded save is never mistaken for a new game.
+        /// </summary>
+        private static void CheckStaleRun(string key)
+        {
+            if (Run == null || Run.Ended)
+                return;
+            var now = Time.realtimeSinceStartup;
+            if (now < _staleCheckAt || now - _playingSince < StaleSettleSeconds)
+                return;
+            _staleCheckAt = now + 1f;
+
+            var reignDays = GameAccess.ReignDays;
+            if (reignDays < 0)
+                return;
+            var stamp = GameAccess.CampaignStamp;
+            var progress = Run.PickOrder.Count > 0 || Run.DawnCount > 0 || (Run.Negatives?.Count ?? 0) > 0;
+            var stampKnown = stamp != 0 && Run.CampaignStamp != 0;
+            var stampDiffers = stampKnown && stamp != Run.CampaignStamp;
+            var regressed = Run.DawnCount > reignDays + StaleDawnSlack;
+
+            var stale = progress && ((regressed && (!stampKnown || stampDiffers)) || (stampDiffers && reignDays <= 1));
+            if (!stale)
+            {
+                _staleHits = 0;
+                if (regressed && !_staleReported)
+                {
+                    _staleReported = true;
+                    RogueLog.Warn($"[run] {key}: run has {Run.DawnCount} dawns but the reign has {reignDays} days, same campaign start {stamp} (an older save copy?) - run kept");
+                }
+                if (stamp != 0 && Run.CampaignStamp != stamp && !regressed)
+                {
+                    if (Run.CampaignStamp != 0)
+                        RogueLog.Warn($"[run] {key}: campaign start changed {Run.CampaignStamp} -> {stamp} on reign day {reignDays}; run kept, start time adopted");
+                    Run.CampaignStamp = stamp;
+                    MarkDirty();
+                }
+                return;
+            }
+
+            if (++_staleHits < 2)
+                return;
+            RogueLog.Warn($"[run] {key}: left-over run from an earlier game (run dawns {Run.DawnCount}, reign days {reignDays}, run start {Run.CampaignStamp}, campaign start {stamp}) -> archived, new dynasty");
+            AbandonRun("new game", "检测到这是一局新游戏：上一局的 Rogue 进度已归档，本局重新开始");
+            LoadRunFor(key);
         }
 
         public static void DebugGrantDraft()
