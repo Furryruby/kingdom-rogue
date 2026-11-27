@@ -490,6 +490,8 @@ namespace KingdomRogue.Run
             }
             Run.LandingBattleTonight = false;
 
+            try { DifficultyManager.OnDawn(); }
+            catch (Exception ex) { RogueLog.Error("DifficultyManager.OnDawn: " + ex); }
             try { NegativeEffects.OnDawn(Run.DawnCount, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("NegativeEffects.OnDawn: " + ex); }
 

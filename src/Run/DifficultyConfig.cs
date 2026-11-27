@@ -9,7 +9,7 @@ namespace KingdomRogue.Run
     internal static class DifficultyConfig
     {
         public static ConfigEntry<int> ActivateAfterDay, GrowthMaxDay, BloodMoonMinInterval;
-        public static ConfigEntry<float> GrowthPerLevel, CaveTopChance;
+        public static ConfigEntry<float> GrowthPerLevel, CaveTopChance, CoopGrowthMult;
         public static ConfigEntry<string> FarmGoldCut, CoinVanish, AttackSpeedCut, PriceAdd, HealthBonus, FarmSpeedCut, UnitSpeedCut, WallHpCut,
             CaveStrongChance, CaveStrongType, CaveTopTypes;
         public static ConfigEntry<bool> UnlockAllCrowns;
@@ -19,7 +19,8 @@ namespace KingdomRogue.Run
             const string S = "Difficulty";
             UnlockAllCrowns = c.Bind(S, "UnlockAllCrowns", true, "true（默认）时王冠面板可直接选 0~15 任意一级（调试模式 Insert 打开时同样生效）；不改写真实解锁进度，改成 false 后恢复按通关逐级解锁。在高于真实进度的等级通关不计入解锁");
             ActivateAfterDay = c.Bind(S, "ActivateAfterDay", 5, "前 N 天不应用王冠难度（按 0 级 = 原版非常困难），第 N 个黎明之后生效；0 = 开局即生效。开局祝福、开局惩罚不受影响");
-            GrowthPerLevel = c.Bind(S, "GrowthPerLevel", 0.02f, "每级怪物成长速度（AddEnemies 的 targetDay 放大比例），15 级 = ×1.30");
+            GrowthPerLevel = c.Bind(S, "GrowthPerLevel", 0.02f, "每级怪物成长速度（每个黎明累加的等效天数 ×(1 + 本值 × 级)），15 级 = ×1.30");
+            CoopGrowthMult = c.Bind(S, "CoopGrowthMult", 1.3f, "双人系数：黎明那一刻 P2 在场时，当天累加的等效天数再 × 本值（独立乘区）");
             GrowthMaxDay = c.Bind(S, "GrowthMaxDay", 250, "成长放大后 targetDay 的上限（原版曲线横轴 0–250）");
             BloodMoonMinInterval = c.Bind(S, "BloodMoonMinInterval", 4, "血月诅咒「血月频繁」缩短后血月的最短间隔（天）");
             FarmGoldCut = c.Bind(S, "FarmGoldCut", "0.15,0.25", "农田金币削减（1/13 级两档）：每次收获每枚金币按此概率被扣，至少保留 1 枚");

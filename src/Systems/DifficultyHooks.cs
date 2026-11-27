@@ -124,19 +124,19 @@ namespace KingdomRogue.Systems
             {
                 var crown = DifficultyManager.Active;
                 var swarm = IsSmallMinion(__0) ? NegativeEffects.CountMult : 1f;
-                var growth = NegativeEffects.GrowthMult;
-                if (!crown && swarm <= 1.0001f && growth <= 1.0001f)
+                var ratio = DifficultyManager.EquivRatio;
+                if (!crown && swarm <= 1.0001f && ratio <= 1.0001f)
                     return;
                 __state = __4 != null ? __4.Count : 0;
                 _origDay = __2;
                 _origMult = __3;
 
-                // 成长速度 (crown) and R2 凶年: stretch the curve's x axis (vanilla difficulties never change it).
-                var ramp = DifficultyManager.RampMult * growth;
-                if (ramp > 1.0001f && __2 > 0)
-                    __2 = Math.Max(__2, Math.Min(DifficultyManager.GrowthMaxDay, Mathf.RoundToInt(__2 * ramp)));
+                // K28: the curve is read at the accumulated equivalent days (crown growth, R2 凶年 and coop were
+                // folded in dawn by dawn), as a ratio because some waves ask for days other than today.
+                if (ratio > 1.0001f && __2 > 0)
+                    __2 = Math.Max(__2, Math.Min(DifficultyManager.GrowthMaxDay, Mathf.RoundToInt(__2 * ratio)));
 
-                var tags = growth > 1.0001f ? $" R2x{growth:0.0#}" : "";
+                var tags = ratio > 1.0001f ? $" equiv{DifficultyManager.EquivDays:0.#}" : "";
                 if (swarm > 1.0001f)
                     tags += $" N1x{swarm:0.0#}";
                 __3 *= crown ? Plugin.EnemyCountMult.Value * swarm : swarm;
@@ -152,7 +152,7 @@ namespace KingdomRogue.Systems
 
         private static void AddEnemies_Postfix(EnemyType __0, Il2CppSystem.Collections.Generic.List<EnemyBlueprint> __4, int __state)
         {
-            if (__state < 0 || (!Plugin.LogDifficulty.Value && !_tag.Contains(" N1") && !_tag.Contains(" R2")))
+            if (__state < 0 || (!Plugin.LogDifficulty.Value && !_tag.Contains(" N1") && !_tag.Contains(" equiv")))
                 return;
             try
             {

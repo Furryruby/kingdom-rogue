@@ -110,10 +110,62 @@ namespace KingdomRogue.Run
 
         public static float EnemyDamageMult => Active ? Plugin.EnemyDamageMult.Value : 1f;
 
-        /// <summary>成长速度: targetDay × this (1 + GrowthPerLevel per level, 2% since K31).</summary>
+        /// <summary>成长速度 (1 + GrowthPerLevel per level, 2% since K31): a factor of the equivalent days added each dawn.</summary>
         public static float RampMult => Active ? 1f + DifficultyConfig.GrowthPerLevel.Value * EffectiveLevel * Plugin.RampStepMult.Value : 1f;
 
         public static int GrowthMaxDay => Math.Max(1, DifficultyConfig.GrowthMaxDay.Value);
+
+        // ───────────── K28: equivalent days, accumulated dawn by dawn ─────────────
+
+        public static float CoopGrowthMult => Math.Max(1f, DifficultyConfig.CoopGrowthMult.Value);
+
+        public static bool CoopNow => GameAccess.ActivePlayers().Count() >= 2;
+
+        private static int ReignDay()
+        {
+            try { return GameAccess.Director?.CurrentDayForSpawning ?? 0; }
+            catch { return 0; }
+        }
+
+        /// <summary>Equivalent days the spawn curves are read at; the reign day while the count has not started.</summary>
+        public static float EquivDays => Run != null && Run.EquivDays >= 0f ? Run.EquivDays : ReignDay();
+
+        /// <summary>Spawn-curve stretch: equivalent days / reign day (the vanilla targetDay of a night wave is the reign day).</summary>
+        public static float EquivRatio
+        {
+            get
+            {
+                var reign = ReignDay();
+                return reign > 0 ? Mathf.Max(1f, EquivDays / reign) : 1f;
+            }
+        }
+
+        /// <summary>Equivalent days one day adds right now: crown growth × R2 凶年 × the coop factor.</summary>
+        public static float DayGrowth(bool coop) => RampMult * NegativeEffects.GrowthMult * (coop ? CoopGrowthMult : 1f);
+
+        /// <summary>Old runs and new ones start counting at the current reign day (no conversion, K28 11-27 补充).</summary>
+        private static void StartEquiv(int offset)
+        {
+            if (Run == null || Run.EquivDays >= 0f || GameAccess.Director == null)
+                return;
+            Run.EquivDays = Math.Max(0, ReignDay() + offset);
+            RunManager.MarkDirty();
+            RogueLog.Info($"[difficulty] equiv days start at {Run.EquivDays:0.##} (reign day {ReignDay()})");
+        }
+
+        /// <summary>From RunManager.OnDawn after the dawn count went up: today's growth, coop judged at this moment.</summary>
+        public static void OnDawn()
+        {
+            if (Run == null)
+                return;
+            StartEquiv(-1);
+            if (Run.EquivDays < 0f)
+                return;
+            var coop = CoopNow;
+            var add = DayGrowth(coop);
+            Run.EquivDays += add;
+            RogueLog.Info($"[difficulty] equiv day +{add:0.###} ({(coop ? $"coop ×{CoopGrowthMult:0.##}" : "solo")}, crown ×{RampMult:0.00}, R2 ×{NegativeEffects.GrowthMult:0.0#}) -> {Run.EquivDays:0.##} (reign day {ReignDay()})");
+        }
 
         public static int BloodMoonMinInterval => Math.Max(1, DifficultyConfig.BloodMoonMinInterval.Value);
 
@@ -287,6 +339,8 @@ namespace KingdomRogue.Run
         public static void Tick()
         {
             DifficultyHooks.ResetCaveScope();
+            if (RunManager.HasRun && GameAccess.IsPlaying && GameAccess.HasAuthority)
+                StartEquiv(0);
             var want = Plugin.ModEnabled != null && Plugin.ModEnabled.Value && RunManager.HasRun && !Practice && (GameAccess.IsPlaying || GameAccess.InMenu);
             if (!want)
             {
