@@ -22,7 +22,7 @@ namespace KingdomRogue.Systems
         public const int PayCoins = 5;
         private const float PaySpeed = 0.3f;
         public const int GuardRespawnDays = 4;
-        private const float GuardOffset = 6f;
+        private const float GuardOffset = 6f, GuardArcherRange = 12f;
         private const float IslandSpeed = 0.04f, IslandCrit = 0.04f;
         private const int SupplyDays = 3, SupplyCoins = 10;
 
@@ -366,22 +366,36 @@ namespace KingdomRogue.Systems
                 return;
             var land = GameAccess.CurrentLand;
             var cx = castle.transform.position.x;
+            if (run.GuardLand >= 0)
+                run.GuardLands.Add(run.GuardLand);
             if (run.GuardLand != land)
             {
                 run.GuardLand = land;
-                SetDue(run, 0, run.DawnCount);
-                SetDue(run, 1, run.DawnCount);
                 _guardLand = land;
                 foreach (var g in Guards)
                     g.Clear();
-                RogueLog.Info($"[bond] royal guard: new land {land}, both squads are raised now");
+                if (run.GuardLands.Contains(land))
+                {
+                    // Back on an island whose squads were raised before: they are still in that island's save.
+                    SetDue(run, 0, -1);
+                    SetDue(run, 1, -1);
+                    RogueLog.Info($"[bond] royal guard: back on land {land}, looking for its squads");
+                    Adopt(run, cx, run.DawnCount);
+                }
+                else
+                {
+                    run.GuardLands.Add(land);
+                    SetDue(run, 0, run.DawnCount);
+                    SetDue(run, 1, run.DawnCount);
+                    RogueLog.Info($"[bond] royal guard: new land {land}, both squads are raised now");
+                }
             }
             else if (_guardLand != land)
             {
                 _guardLand = land;
                 foreach (var g in Guards)
                     g.Clear();
-                AdoptAfterLoad(run, cx);
+                Adopt(run, cx, run.DawnCount + GuardRespawnDays);
             }
 
             for (var i = 0; i < 2; i++)
@@ -410,8 +424,11 @@ namespace KingdomRogue.Systems
             }
         }
 
-        /// <summary>The game save keeps the knights but not which ones are the guard: take the knight nearest the castle on each side.</summary>
-        private static void AdoptAfterLoad(RunState run, float cx)
+        /// <summary>
+        /// The game save keeps the knights but not which ones are the guard: take the knight nearest the castle on each side;
+        /// a side without one is raised again at dawn <paramref name="missingDue"/>.
+        /// </summary>
+        private static void Adopt(RunState run, float cx, int missingDue)
         {
             var taken = new HashSet<IntPtr>();
             for (var i = 0; i < 2; i++)
@@ -437,12 +454,12 @@ namespace KingdomRogue.Systems
                 {
                     taken.Add(best.Pointer);
                     Guards[i].Knight = best;
-                    RogueLog.Info($"[bond] royal guard {SideName(i)}: adopted {best.name} at x={best.transform.position.x:0} after load");
+                    RogueLog.Info($"[bond] royal guard {SideName(i)}: adopted {best.name} at x={best.transform.position.x:0} (archers {best.numArchers})");
                 }
                 else
                 {
-                    SetDue(run, i, run.DawnCount + GuardRespawnDays);
-                    RogueLog.Warn($"[bond] royal guard {SideName(i)}: no knight found on that side after load -> back at dawn {run.DawnCount + GuardRespawnDays}");
+                    SetDue(run, i, missingDue);
+                    RogueLog.Warn($"[bond] royal guard {SideName(i)}: no knight found on that side -> raised at dawn {missingDue}");
                 }
             }
         }
@@ -469,11 +486,26 @@ namespace KingdomRogue.Systems
             g.Archers.RemoveAll(a => a == null || !a.activeInHierarchy || a.GetComponent<Archer>() == null);
             foreach (var a in g.Archers)
                 a.GetComponent<Archer>().SetKnight(k);
-            var need = Math.Max(0, k._maxArchers - g.Archers.Count);
+            var kept = g.Archers.Count;
+            // The archers of a fallen guard knight go back to town; after a load they are no longer tracked, so free archers near
+            // the knight are taken first and only the shortfall is spawned.
+            var joined = 0;
+            var x = k.transform.position.x;
+            foreach (var a in GameAccess.FindAll<Archer>())
+            {
+                if (Math.Max(k.numArchers, kept + joined) >= k._maxArchers)
+                    break;
+                if (a == null || !a.gameObject.activeInHierarchy || a.HasKnight() || Mathf.Abs(a.transform.position.x - x) > GuardArcherRange)
+                    continue;
+                a.SetKnight(k);
+                g.Archers.Add(a.gameObject);
+                joined++;
+            }
+            var need = Math.Max(0, k._maxArchers - Math.Max(k.numArchers, kept + joined));
             if (need > 0)
-                UnitSpawner.SpawnAt("Archer", k.transform.position.x, need, a => OnGuardArcher(i, k, a));
-            RogueLog.Info($"[bond] royal guard {SideName(i)}: {k.name} ready at x={k.transform.position.x:0} side={side} coins={(w != null ? $"{w.Coins}/{w.TotalCapacity}" : "?")}, " +
-                          $"archers kept {g.Archers.Count}, spawning {need}");
+                UnitSpawner.SpawnAt("Archer", x, need, a => OnGuardArcher(i, k, a));
+            RogueLog.Info($"[bond] royal guard {SideName(i)}: {k.name} ready at x={x:0} side={side} coins={(w != null ? $"{w.Coins}/{w.TotalCapacity}" : "?")}, " +
+                          $"archers kept {kept}, joined {joined} nearby, spawning {need} (max {k._maxArchers}, following {k.numArchers})");
             RunManager.Push($"王室卫队：城堡{SideCn(i)}侧的骑士小队就位", RunManager.SchoolColor(School.Treasury), 6f);
         }
 

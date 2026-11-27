@@ -156,6 +156,8 @@ namespace KingdomRogue.Run
         public int GuardLand { get; set; } = -1;
         public int GuardLeftDue { get; set; }
         public int GuardRightDue { get; set; }
+        /// <summary>Lands whose royal guard squads were raised once (coming back adopts them instead of raising new ones).</summary>
+        public HashSet<int> GuardLands { get; set; } = new();
         /// <summary>丰收 6 点: special coins held by knights / squires per land (key = land as text), handed out again after a load.</summary>
         public Dictionary<string, int> HarvestHeld { get; set; } = new();
         /// <summary>丰收 6 点: special coins lying on the ground (they are not in the game save and are spawned again after a load).</summary>
