@@ -22,18 +22,34 @@ namespace KingdomRogue.Run
             GrowthPerLevel = c.Bind(S, "GrowthPerLevel", 0.04f, "每级怪物成长速度（AddEnemies 的 targetDay 放大比例），15 级 = ×1.60");
             GrowthMaxDay = c.Bind(S, "GrowthMaxDay", 250, "成长放大后 targetDay 的上限（原版曲线横轴 0–250）");
             BloodMoonMinInterval = c.Bind(S, "BloodMoonMinInterval", 4, "血月诅咒「血月频繁」缩短后血月的最短间隔（天）");
-            FarmGoldCut = c.Bind(S, "FarmGoldCut", "0.15,0.30", "农田金币削减（1/13 级两档）：每次收获每枚金币按此概率被扣，至少保留 1 枚");
+            FarmGoldCut = c.Bind(S, "FarmGoldCut", "0.15,0.25", "农田金币削减（1/13 级两档）：每次收获每枚金币按此概率被扣，至少保留 1 枚");
             CoinVanish = c.Bind(S, "CoinVanish", "0.05,0.10,0.15", "拾取金币消失概率（2/8/14 级三档）：君主捡起新产生的世界金币时按此概率消失；自己丢下/钱袋溢出的金币不受影响");
             AttackSpeedCut = c.Bind(S, "AttackSpeedCut", "0.10,0.20", "我方攻击速度削减（3/12 级两档），与金库士气相加：冷却 ÷ (1 + 士气 − 削减)");
             PriceAdd = c.Bind(S, "PriceAdd", "1,2", "所有价格加价（4/9 级两档，金币数）：先加在原版价格上，再算其他折扣，最低 1");
             HealthBonus = c.Bind(S, "HealthBonus", "1,2", "小怪血量加成（5/10 级两档，点数；仅普通小怪和弓手，偷王冠怪/强力怪/Boss/碾压者/传送门不加）");
-            FarmSpeedCut = c.Bind(S, "FarmSpeedCut", "0.15,0.30", "农田产出速度削减（6/13 级两档）：农民每次耕作按此概率不推进农田进度");
+            FarmSpeedCut = c.Bind(S, "FarmSpeedCut", "0.15,0.25", "农田产出速度削减（6/13 级两档）：农民每次耕作按此概率不推进农田进度");
             UnitSpeedCut = c.Bind(S, "UnitSpeedCut", "0.10,0.20", "战斗单位移动速度削减（7/15 级两档）：弓手、骑士、长枪兵、忍者、狂战士；君主/坐骑/工人/农民/流民/平民不受影响");
             WallHpCut = c.Bind(S, "WallHpCut", "0.15,0.30", "城墙与骑士最大血量削减（11/15 级两档），四舍五入、最低 1");
             CaveStrongChance = c.Bind(S, "CaveStrongChance", "0.25,0.40", "炸山洞时小怪换成强力怪的概率（9/15 级两档）");
             CaveTopChance = c.Bind(S, "CaveTopChance", 0.10f, "15 级：炸山洞时小怪换成最强一档的概率（先于强力怪判定）");
             CaveStrongType = c.Bind(S, "CaveStrongType", "ToughTroll", "强力怪的 EnemyType");
             CaveTopTypes = c.Bind(S, "CaveTopTypes", "Crusher,Squid", "最强一档的 EnemyType 候选（取第一个本图有预制体的，都没有时用强力怪）");
+
+            // A cfg written before a default changed still holds the old default: move such untouched values once.
+            var version = c.Bind(S, "ConfigVersion", 0, "内部用：难度配置的迁移版本，请勿修改");
+            if (version.Value < 1)
+            {
+                Migrate(FarmGoldCut, "0.15,0.30");
+                Migrate(FarmSpeedCut, "0.15,0.30");
+                version.Value = 1;
+                c.Save();
+            }
+        }
+
+        private static void Migrate(ConfigEntry<string> e, string oldDefault)
+        {
+            if (e.Value.Replace(" ", "") == oldDefault)
+                e.Value = (string)e.DefaultValue;
         }
 
         public static ConfigEntry<string> Entry(CrownKind k) => k switch
