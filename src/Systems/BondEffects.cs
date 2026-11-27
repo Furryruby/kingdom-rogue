@@ -9,7 +9,7 @@ using UnityEngine;
 namespace KingdomRogue.Systems
 {
     /// <summary>
-    /// K33 / K30: the combat bonds of 狩猎、血月、王权、国库、航海 (tiers come from <see cref="SynergyEffects.Apply"/>).
+    /// K33 / K30: the combat bonds of 狩猎、血月、王权、国库、航海 (丰收 is <see cref="HarvestBond"/>; tiers come from <see cref="SynergyEffects.Apply"/>).
     /// Attack speed (<see cref="AttackSpeedBonus"/>) and double-damage chance (<see cref="CritBonus"/>) are added to the card bonuses, never multiplied.
     /// </summary>
     internal static class BondEffects
@@ -43,6 +43,7 @@ namespace KingdomRogue.Systems
             _guardLand = int.MinValue;
             foreach (var g in Guards)
                 g.Clear();
+            HarvestBond.Reset();
         }
 
         private static int TierOf(School sc)
@@ -69,6 +70,7 @@ namespace KingdomRogue.Systems
             Try("Mover.SetSpeed(s,d)", () => harmony.Patch(AccessTools.Method(typeof(Mover), nameof(Mover.SetSpeed), new[] { typeof(float), typeof(int) }), prefix: speed0));
             Try("EnemyManager.SpawnRetaliation", () => harmony.Patch(AccessTools.Method(typeof(EnemyManager), nameof(EnemyManager.SpawnRetaliation)),
                 postfix: new HarmonyMethod(typeof(BondEffects), nameof(Retaliation_Postfix))));
+            HarvestBond.Patch(harmony);
         }
 
         private static void Try(string name, Action patch)
@@ -560,7 +562,7 @@ namespace KingdomRogue.Systems
                    $"hunt rabbit={run.BondHuntRabbits} deer={run.BondHuntDeer} value={HuntValue(run) * 100f:0.#}%; bloodNight={BloodNight}; " +
                    $"pay dawn={run.BondPayDawn} today={PaidToday(run)} bank={TreasuryBank.Balance}; guards L={run.GuardLeftDue} R={run.GuardRightDue} land={run.GuardLand}; " +
                    $"voyage islands={run.BondVoyageIslands} critIslands={run.BondVoyageCritIslands} supply land={run.SupplyLand} until={run.SupplyUntilDawn}; " +
-                   $"royal speed={_royalSpeed * 100f:0}% total atkspd={AttackSpeedBonus * 100f:0.#}%";
+                   $"royal speed={_royalSpeed * 100f:0}% total atkspd={AttackSpeedBonus * 100f:0.#}%; " + HarvestBond.Describe();
         }
 
         /// <summary>Current numbers under a bond on the F6 page; null = nothing to show.</summary>
@@ -591,6 +593,8 @@ namespace KingdomRogue.Systems
                         return due < 0 ? "在岗" : $"第 {Math.Max(due, run.DawnCount)} 个黎明补齐";
                     }
                     return $"{pay}；卫队 左：{G(0)}，右：{G(1)}";
+                case School.Harvest:
+                    return HarvestBond.LiveText(run, tier);
                 default:
                     return null;
             }

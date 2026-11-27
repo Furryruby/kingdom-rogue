@@ -364,6 +364,8 @@ namespace KingdomRogue.UI
                     RogueLog.Info("Debug: spawned 1 farmer near the monarch (peasant promoted to Farmer)");
                     RunManager.Push("调试：在君主身边生成 1 名农民（需要农舍才会开垦农田）", Color.cyan);
                 }
+                if (ctrl && alt && Input.GetKeyDown(KeyCode.F12))
+                    HarvestBond.DebugSpawn(armor: shift);
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F7))
                     VoyageEffects.DebugSimulateLanding();
                 if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F7))

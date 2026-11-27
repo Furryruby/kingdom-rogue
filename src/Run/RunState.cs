@@ -24,6 +24,12 @@ namespace KingdomRogue.Run
         public int Day { get; set; }
     }
 
+    internal sealed class HarvestDrop
+    {
+        public int Land { get; set; }
+        public float X { get; set; }
+    }
+
     internal sealed class RunState
     {
         public int Version { get; set; } = 1;
@@ -150,6 +156,10 @@ namespace KingdomRogue.Run
         public int GuardLand { get; set; } = -1;
         public int GuardLeftDue { get; set; }
         public int GuardRightDue { get; set; }
+        /// <summary>丰收 6 点: special coins held by knights / squires per land (key = land as text), handed out again after a load.</summary>
+        public Dictionary<string, int> HarvestHeld { get; set; } = new();
+        /// <summary>丰收 6 点: special coins lying on the ground (they are not in the game save and are spawned again after a load).</summary>
+        public List<HarvestDrop> HarvestGround { get; set; } = new();
 
         public int Stacks(string id) => id != null && Picks.TryGetValue(id, out var n) ? n : 0;
     }

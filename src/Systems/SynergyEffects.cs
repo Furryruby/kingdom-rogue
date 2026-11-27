@@ -59,7 +59,9 @@ namespace KingdomRogue.Systems
                     Name2 = "老兵名录", Desc2 = "老兵每种上限 15 → 25；此后每登陆一个新岛，全体友军双倍伤害概率永久 +4%" },
             new() { School = School.Treasury, Name1 = "军饷", Desc1 = $"每天黎明优先从国库扣 {BondEffects.PayCoins} 枚金币（国库不足时从君主钱袋扣，都不足则当天不生效）；付清的这一天全体战斗单位攻速 +30%",
                     Name2 = "王室卫队", Desc2 = $"城堡左右两侧各常驻 1 支骑士小队（骑士 + 随从弓手）；骑士阵亡后 {BondEffects.GuardRespawnDays} 天补齐" },
-            new() { School = School.Harvest, Placeholder = true, Name1 = "即将推出", Desc1 = "（丰收流派的战斗羁绊开发中）", Name2 = "即将推出", Desc2 = "（丰收流派的战斗羁绊开发中）" },
+            new() { School = School.Harvest, Name1 = "铁剑", Desc1 = $"农田每次产出金币时 {HarvestBond.ArmorChance * 100f:0.#}% 概率掉落一件铁匠铺盔甲（侍从捡到晋升为骑士）",
+                    Name2 = "特殊金币", Desc2 = $"农田每次产出金币时另有 {HarvestBond.CoinChance * 100f:0}% 概率掉落一枚金色的特殊金币，只有骑士和侍从会捡（钱袋满了也会专门走过去，夜里只捡城墙内的）；" +
+                                                $"捡到的单位钱袋上限 +{HarvestBond.CapPerCoin}（不补金币）、攻击和打传送门伤害各 +{HarvestBond.AttackPerCoin}，侍从不会因此晋升，之后晋升为骑士时加成保留，被打到降级时消失" },
         };
 
         // ───────────── points (pure functions of the picks) ─────────────
@@ -339,6 +341,8 @@ namespace KingdomRogue.Systems
                     RestoreSpare();
             }
             catch (Exception ex) { RogueLog.Debug("SynergyEffects.Tick: " + ex.Message); }
+            try { HarvestBond.Tick(); }
+            catch (Exception ex) { RogueLog.Debug("HarvestBond.Tick: " + ex.Message); }
 
             if (now < _next1s)
                 return;
