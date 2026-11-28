@@ -277,6 +277,60 @@ namespace KingdomRogue.Run
             }
         }
 
+        /// <summary>Archives the run file of <paramref name="key"/> if there is one (no legacy points). Returns the archived run id, or null.</summary>
+        public static string ArchiveKey(string key)
+        {
+            try
+            {
+                var path = RunPath(key);
+                if (!File.Exists(path))
+                    return null;
+                string id = null;
+                try { id = JsonSerializer.Deserialize<RunState>(File.ReadAllText(path), Json)?.RunId; }
+                catch { }
+                id ??= DateTime.Now.ToString("yyyyMMddHHmmss");
+                File.Move(path, Path.Combine(Dir, $"ended_{key}_{id}.json"), true);
+                return id;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn($"ArchiveKey({key}) failed: {ex.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>Renames run_ch{challenge}_c{k}.json to c{k-1} for every k above <paramref name="deletedIndex"/>, lowest first.</summary>
+        public static List<string> ShiftDown(int challenge, int deletedIndex)
+        {
+            var moved = new List<string>();
+            try
+            {
+                var prefix = $"run_ch{challenge}_c";
+                var indices = new List<int>();
+                foreach (var f in Directory.GetFiles(Dir, prefix + "*.json"))
+                {
+                    var name = Path.GetFileNameWithoutExtension(f);
+                    if (int.TryParse(name.Substring(prefix.Length), out var k) && k > deletedIndex)
+                        indices.Add(k);
+                }
+                indices.Sort();
+                foreach (var k in indices)
+                {
+                    var from = RunPath($"ch{challenge}_c{k}");
+                    var to = RunPath($"ch{challenge}_c{k - 1}");
+                    if (File.Exists(to))
+                        ArchiveKey($"ch{challenge}_c{k - 1}");
+                    File.Move(from, to);
+                    moved.Add($"c{k}->c{k - 1}");
+                }
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn($"ShiftDown(ch{challenge}, c{deletedIndex}) failed: {ex.Message}");
+            }
+            return moved;
+        }
+
         public static MetaState LoadMeta()
         {
             try

@@ -579,6 +579,65 @@ namespace KingdomRogue.Run
 
         public static void ResetRunManually() => AbandonRun("manual reset", "本局 Rogue 进度已重置：下次进入游戏时重新开始（传承点与王冠解锁保留）");
 
+        /// <summary>
+        /// The save menu deleted, restarted or started a new game in campaign slot <paramref name="campaignIndex"/>: archive that slot's run
+        /// (no legacy points) so the next game there starts a new dynasty.
+        /// </summary>
+        public static void ForgetCampaignSlot(int campaignIndex, string why, bool slotsShiftUp = false)
+        {
+            var challenges = new HashSet<int> { 0 };
+            try
+            {
+                var g = GlobalSaveData.loaded;
+                if (g != null && !g.InChallenge)
+                    challenges.Add(g.currentChallenge);
+            }
+            catch { }
+            foreach (var ch in challenges)
+            {
+                var key = $"ch{ch}_c{campaignIndex}";
+                if (Run != null && Run.CampaignKey == key)
+                {
+                    if (Run.Ended)
+                    {
+                        Run = null;
+                        RunStore.ArchiveKey(key);
+                        RogueLog.Info($"[run] {key}: {why} -> ended run file archived");
+                    }
+                    else
+                        AbandonRun(why, null);
+                }
+                else
+                {
+                    var id = RunStore.ArchiveKey(key);
+                    RogueLog.Info(id != null ? $"[run] {key}: {why} -> run {id} archived" : $"[run] {key}: {why} (no run file)");
+                }
+                if (slotsShiftUp)
+                    ShiftSlotsUp(ch, campaignIndex);
+            }
+        }
+
+        /// <summary>
+        /// Deleting a campaign moves every later campaign up one slot (slot 8 becomes slot 7 ...), so their run files must follow:
+        /// run_ch{ch}_c{k} becomes c{k-1} for every k above the deleted slot, and the run in memory is re-keyed the same way.
+        /// </summary>
+        private static void ShiftSlotsUp(int challenge, int deletedIndex)
+        {
+            var moved = RunStore.ShiftDown(challenge, deletedIndex);
+            if (moved.Count > 0)
+                RogueLog.Info($"[run] save slots moved up after deleting c{deletedIndex}: {string.Join(", ", moved)}");
+            if (Run == null || Run.CampaignKey == null)
+                return;
+            var prefix = $"ch{challenge}_c";
+            if (Run.CampaignKey.StartsWith(prefix) && int.TryParse(Run.CampaignKey.Substring(prefix.Length), out var k) && k > deletedIndex)
+            {
+                var newKey = prefix + (k - 1);
+                RogueLog.Info($"[run] run in memory re-keyed {Run.CampaignKey} -> {newKey}");
+                Run.CampaignKey = newKey;
+                RunStore.SaveRun(Run);
+            }
+        }
+
         /// <summary>The run belongs to the campaign now loaded (the menu's abandon button only acts on that one).</summary>
         public static bool RunMatchesCurrentCampaign => HasRun && Run.CampaignKey == GameAccess.CampaignKey;
 

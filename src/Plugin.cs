@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.5.3";
+        public const string Version = "0.5.4";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
@@ -102,6 +102,7 @@ namespace KingdomRogue
             TryPatch("Synergy", () => SynergyEffects.Patch(_harmony));
             TryPatch("Difficulty", () => DifficultyHooks.Patch(_harmony));
             TryPatch("DraftTriggers", () => DraftTriggers.Patch(_harmony));
+            TryPatch("SaveSlots", () => SaveSlotHooks.Patch(_harmony));
             _patched = true;
         }
 
