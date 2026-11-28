@@ -41,8 +41,10 @@ if (-not $SkipBuild) {
 }
 if (-not (Test-Path $dll)) { throw "找不到发布构建产物：$dll" }
 # 发布构建里才有这个字符串（Plugin.BindDebugCore 的 ROGUE_RELEASE 分支），防止把调试版打进包
-$text = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($dll))
-if (-not $text.Contains("KingdomRogue_release_debug.cfg")) { throw "$dll 不是发布构建（没有 ROGUE_RELEASE）" }
+$bytes = [IO.File]::ReadAllBytes($dll)
+$marker = "KingdomRogue_release_debug.cfg"
+$isRelease = [Text.Encoding]::Unicode.GetString($bytes).Contains($marker) -or [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1).Contains($marker)
+if (-not $isRelease) { throw "$dll 不是发布构建（没有 ROGUE_RELEASE）" }
 
 # ---------- 2. 组装目录 ----------
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
