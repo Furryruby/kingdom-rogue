@@ -48,6 +48,7 @@
   <Target Name="CopyToBepInExPlugins" AfterTargets="Build" Condition="'$(CopyToPlugins)' == 'true' And '$(RogueRelease)' != 'true'">
     <MakeDir Directories="$(BepInExDir)\plugins\KingdomRogue" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BepInExDir)\plugins\KingdomRogue" />
+    <Copy SourceFiles="Assets\kingdomrogue_font.bundle;Assets\NotoSansSC-OFL.txt" DestinationFolder="$(BepInExDir)\plugins\KingdomRogue" SkipUnchangedFiles="true" />
     <Message Importance="high" Text="KingdomRogue -> $(BepInExDir)\plugins\KingdomRogue" />
   </Target>
 </Project>

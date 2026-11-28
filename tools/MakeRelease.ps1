@@ -88,6 +88,8 @@ Copy-Into (Join-Path $fix "Cpp2IL-LICENSE.txt") "BepInEx\core\Cpp2IL-LICENSE.txt
 
 Write-Host "== mod + docs"
 Copy-Into $dll "BepInEx\plugins\KingdomRogue\KingdomRogue.dll"
+Copy-Into (Join-Path $src "Assets\kingdomrogue_font.bundle") "BepInEx\plugins\KingdomRogue\kingdomrogue_font.bundle"
+Copy-Into (Join-Path $src "Assets\NotoSansSC-OFL.txt") "BepInEx\plugins\KingdomRogue\NotoSansSC-OFL.txt"
 
 $utf8Bom = New-Object System.Text.UTF8Encoding($true)
 function Copy-Doc([string]$from, [string]$baseName) {
@@ -106,7 +108,7 @@ foreach ($bad in "BepInEx\interop", "BepInEx\cache", "BepInEx\config", "BepInEx\
     if (Test-Path (Join-Path $out $bad)) { throw "包里不应有 $bad" }
 }
 $plugins = @(Get-ChildItem (Join-Path $out "BepInEx\plugins") -Recurse -File)
-if ($plugins.Count -ne 1) { throw "plugins 下应只有 KingdomRogue.dll：$($plugins.FullName -join ', ')" }
+if ($plugins.Count -ne 3) { throw "plugins 下应只有 KingdomRogue.dll、kingdomrogue_font.bundle、NotoSansSC-OFL.txt：$($plugins.FullName -join ', ')" }
 
 # ---------- 3. zip（条目用 / 分隔，顶层是 KingdomRogue_v<ver>\ 文件夹） ----------
 Write-Host "== zip"

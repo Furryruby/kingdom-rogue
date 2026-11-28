@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using KingdomRogue.Core;
 using UnityEngine;
@@ -96,6 +99,130 @@ namespace KingdomRogue.UI
         /// Chinese glyphs), so the installed list is checked first when the build exposes it, and every installed candidate is passed as a fallback chain.
         /// </summary>
         public static Font LoadFont(string preferred)
+        {
+            if (string.IsNullOrWhiteSpace(preferred))
+            {
+                var bundled = LoadBundledFont();
+                if (bundled != null)
+                    return bundled;
+            }
+            return LoadOsFont(preferred);
+        }
+
+        public const string BundledFontFile = "kingdomrogue_font.bundle";
+        private const string BundledFontAsset = "assets/kingdomrogue/notosanssc-rogue.ttf";
+
+        /// <summary>
+        /// The Noto Sans SC subset shipped next to the dll as an AssetBundle (tools/font/MakeFontBundle.py): the same glyphs on every machine,
+        /// whatever fonts the OS has. A Font cannot be created from a ttf path in this IL2CPP build (Font(string) is stripped and the
+        /// native path loader yields an empty font), so the font data travels inside a serialized Font asset.
+        /// </summary>
+        private static Font LoadBundledFont()
+        {
+            var path = Path.Combine(Path.GetDirectoryName(typeof(UiKit).Assembly.Location) ?? "", BundledFontFile);
+            if (!File.Exists(path))
+            {
+                RogueLog.Warn($"[font] bundled font missing ({path}), falling back to OS fonts");
+                return null;
+            }
+            try
+            {
+                var bundle = LoadAssetBundle(path);
+                if (bundle == IntPtr.Zero)
+                {
+                    RogueLog.Warn($"[font] bundled font: AssetBundle failed to load ({path}), falling back to OS fonts");
+                    return null;
+                }
+                var font = LoadFontAsset(bundle, BundledFontAsset);
+                if (font == null)
+                {
+                    RogueLog.Warn($"[font] bundled font: no Font '{BundledFontAsset}' in {path}, falling back to OS fonts");
+                    return null;
+                }
+                var requested = RequestCharacters(font, "王国肉鸽", 18);
+                if (font.HasCharacter('王'))
+                {
+                    RogueLog.Info($"[font] UI font: bundled {font.name}, line height {font.lineHeight}");
+                    return font;
+                }
+                RogueLog.Warn($"[font] bundled font loaded without Chinese glyphs: name '{font.name}', dynamic {font.dynamic}, line height {font.lineHeight}, "
+                    + $"request {requested}; falling back to OS fonts");
+            }
+            catch (Exception ex) { RogueLog.Warn($"[font] bundled font failed ({path}): {ex}; falling back to OS fonts"); }
+            return null;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private unsafe struct ManagedSpanWrapper
+        {
+            public void* Begin;
+            public int Length;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr LoadFromFileInjected(ref ManagedSpanWrapper path, uint crc, ulong offset);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr LoadAssetInjected(IntPtr unitySelf, ref ManagedSpanWrapper name, IntPtr type);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void RequestCharactersInjected(IntPtr unitySelf, ref ManagedSpanWrapper characters, int size, int style);
+
+        /// <summary>Dynamic fonts only report glyphs that were rasterized; the interop wrapper of RequestCharactersInTexture has the same span problem as above.</summary>
+        private static unsafe bool RequestCharacters(Font font, string characters, int size)
+        {
+            var icall = IL2CPP.il2cpp_resolve_icall("UnityEngine.Font::RequestCharactersInTexture_Injected");
+            var self = font.GetCachedPtr();
+            if (icall == IntPtr.Zero || self == IntPtr.Zero)
+                return false;
+            var call = Marshal.GetDelegateForFunctionPointer<RequestCharactersInjected>(icall);
+            fixed (char* p = characters)
+            {
+                var span = new ManagedSpanWrapper { Begin = p, Length = characters.Length };
+                call(self, ref span, size, (int)FontStyle.Normal);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The string/array interop wrappers of AssetBundle need ReadOnlySpan.GetPinnableReference, which this interop lacks, so the icalls are
+        /// called directly. Unity 6 icalls return UnityEngine.Object results as GC handles. Returns the loaded bundle's il2cpp object, kept loaded.
+        /// </summary>
+        private static unsafe IntPtr LoadAssetBundle(string path)
+        {
+            var icall = IL2CPP.il2cpp_resolve_icall("UnityEngine.AssetBundle::LoadFromFile_Internal_Injected");
+            if (icall == IntPtr.Zero)
+                throw new MissingMethodException("UnityEngine.AssetBundle::LoadFromFile_Internal_Injected icall not found");
+            var call = Marshal.GetDelegateForFunctionPointer<LoadFromFileInjected>(icall);
+            IntPtr handle;
+            fixed (char* p = path)
+            {
+                var span = new ManagedSpanWrapper { Begin = p, Length = path.Length };
+                handle = call(ref span, 0, 0);
+            }
+            return handle == IntPtr.Zero ? IntPtr.Zero : IL2CPP.il2cpp_gchandle_get_target(handle);
+        }
+
+        private static unsafe Font LoadFontAsset(IntPtr bundle, string name)
+        {
+            var icall = IL2CPP.il2cpp_resolve_icall("UnityEngine.AssetBundle::LoadAsset_Internal_Injected");
+            if (icall == IntPtr.Zero)
+                throw new MissingMethodException("UnityEngine.AssetBundle::LoadAsset_Internal_Injected icall not found");
+            var self = new UnityEngine.Object(bundle).GetCachedPtr();
+            var call = Marshal.GetDelegateForFunctionPointer<LoadAssetInjected>(icall);
+            IntPtr handle;
+            fixed (char* p = name)
+            {
+                var span = new ManagedSpanWrapper { Begin = p, Length = name.Length };
+                handle = call(self, ref span, Il2CppType.Of<Font>().Pointer);
+            }
+            if (handle == IntPtr.Zero)
+                return null;
+            var obj = IL2CPP.il2cpp_gchandle_get_target(handle);
+            return obj == IntPtr.Zero ? null : new Font(obj);
+        }
+
+        private static Font LoadOsFont(string preferred)
         {
             var wanted = new List<string>();
             if (!string.IsNullOrWhiteSpace(preferred))
