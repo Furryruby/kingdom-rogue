@@ -17,9 +17,9 @@ namespace KingdomRogue.Systems
         private const float Interval = 1.5f;
         private static float _next;
 
-        private static readonly Dictionary<IntPtr, float[]> Base = new();
-        private static readonly Dictionary<IntPtr, PriceEntry> Prices = new();
-        private static readonly HashSet<IntPtr> Seen = new();
+        private static readonly Dictionary<long, float[]> Base = new();
+        private static readonly Dictionary<long, PriceEntry> Prices = new();
+        private static readonly HashSet<long> Seen = new();
 
         public static int FarmlandCount { get; private set; }
         public static int FarmerCount { get; private set; }
@@ -109,9 +109,16 @@ namespace KingdomRogue.Systems
             Prune();
         }
 
+        /// <summary>Cache key that a destroyed object's successor never inherits: native pointers get reused after a land change or upgrade, instance ids do not.</summary>
+        private static long KeyOf(Il2CppSystem.Object obj)
+        {
+            var u = obj.TryCast<UnityEngine.Object>();
+            return u != null ? u.GetInstanceID() : (long)obj.Pointer | (1L << 62);
+        }
+
         private static float[] GetBase(Il2CppSystem.Object obj, Func<float[]> capture)
         {
-            var ptr = obj.Pointer;
+            var ptr = KeyOf(obj);
             Seen.Add(ptr);
             if (!Base.TryGetValue(ptr, out var values))
             {
@@ -125,7 +132,7 @@ namespace KingdomRogue.Systems
         {
             if (Base.Count > Seen.Count * 2 + 64)
             {
-                var stale = new List<IntPtr>();
+                var stale = new List<long>();
                 foreach (var key in Base.Keys)
                     if (!Seen.Contains(key))
                         stale.Add(key);
@@ -466,7 +473,7 @@ namespace KingdomRogue.Systems
         {
             if (p == null)
                 return;
-            var ptr = p.Pointer;
+            var ptr = KeyOf(p);
             if (!Prices.TryGetValue(ptr, out var entry))
             {
                 var shield = p.TryCast<PayableShield>() != null;
@@ -539,7 +546,7 @@ namespace KingdomRogue.Systems
             for (var i = 0; i < all.Length; i++)
             {
                 var p = all[i];
-                if (p == null || !Prices.TryGetValue(p.Pointer, out var e) || !e.Eligible)
+                if (p == null || !Prices.TryGetValue(KeyOf(p), out var e) || !e.Eligible)
                     continue;
                 var tag = (e.Siege ? "攻" : "") + (e.NpcShield ? "盾" : e.Shield ? "骑" : e.Shop ? "店" : IsCastlePayable(p) ? "堡" : "");
                 parts.Add($"{p.name}{tag}@{p.transform.position.x:0} {e.Original}->{p.Price}");

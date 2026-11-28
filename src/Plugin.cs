@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.5.4";
+        public const string Version = "0.5.5";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，

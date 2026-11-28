@@ -125,6 +125,7 @@ namespace KingdomRogue.UI
             }
             catch (Exception ex) { RogueLog.Info("[font] OS font list unavailable, trying the candidates blind: " + ex.Message); }
 
+            string error;
             try
             {
                 var font = Font.CreateDynamicFontFromOSFont(new Il2CppStringArray(names.ToArray()), 18);
@@ -133,9 +134,38 @@ namespace KingdomRogue.UI
                     RogueLog.Info($"[font] UI font: {names[0]} (+{names.Count - 1} fallbacks), line height {font.lineHeight}");
                     return font;
                 }
+                error = "returned null";
             }
-            catch (Exception ex) { RogueLog.Info("[font] OS font unavailable, using default IMGUI font: " + ex.Message); }
+            catch (Exception ex) { error = ex.Message; }
+
+            // The interop's CreateDynamicFontFromOSFont calls a stripped Font(string[], int) constructor; the native icall it wraps is still there.
+            try
+            {
+                var font = CreateViaIcall(names);
+                if (font != null)
+                {
+                    RogueLog.Info($"[font] UI font (icall): {names[0]} (+{names.Count - 1} fallbacks), line height {font.lineHeight}");
+                    return font;
+                }
+            }
+            catch (Exception ex) { error += "; icall: " + (ex.InnerException?.Message ?? ex.Message); }
+            RogueLog.Info("[font] OS font unavailable, using default IMGUI font: " + error);
             return null;
+        }
+
+        private static Font CreateViaIcall(List<string> names)
+        {
+            var m = typeof(Font).GetMethod("Internal_CreateDynamicFont",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            if (m == null)
+                return null;
+            var ps = m.GetParameters();
+            if (ps.Length != 3)
+                return null;
+            object list = ps[1].ParameterType == typeof(string[]) ? names.ToArray() : new Il2CppStringArray(names.ToArray());
+            var font = new Font();
+            m.Invoke(null, new[] { font, list, (object)18 });
+            return font;
         }
 
         /// <summary>Wrapped line count: CJK / full-width glyphs count one em, the rest about half; rich-text tags take no room.</summary>

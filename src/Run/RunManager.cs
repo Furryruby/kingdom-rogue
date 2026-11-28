@@ -657,6 +657,7 @@ namespace KingdomRogue.Run
             _dirtySaveAt = -1f;
             _staleHits = 0;
             StructureManager.ResetForRunEnd();
+            UnitSpawner.CancelPending();
             Systems.SynergyEffects.Reset();
             DifficultyManager.Restore(why);
             DebugLegacyPanel = false;
