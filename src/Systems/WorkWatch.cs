@@ -12,12 +12,14 @@ namespace KingdomRogue.Systems
     {
         private static DayPhase _phase = (DayPhase)(-1);
         private static bool _noon;
+        private static bool _dawnLogged;
         private static int _day = int.MinValue;
 
         public static void Reset()
         {
             _phase = (DayPhase)(-1);
             _noon = false;
+            _dawnLogged = false;
             _day = int.MinValue;
         }
 
@@ -49,9 +51,13 @@ namespace KingdomRogue.Systems
             {
                 _phase = phase;
                 if (phase == DayPhase.Dawn)
-                    Log("dawn");
-                else if (phase == DayPhase.Evening)
-                    Log("dusk");
+                    NoteDawn();
+                else
+                {
+                    _dawnLogged = false;
+                    if (phase == DayPhase.Evening)
+                        Log("dusk");
+                }
             }
             if (!_noon && phase == DayPhase.Day)
             {
@@ -63,6 +69,15 @@ namespace KingdomRogue.Systems
                     Log("noon");
                 }
             }
+        }
+
+        /// <summary>Mod dawn (RunManager.OnDawn). A fast clock can step over the short Dawn phase, so this is the line the draft tests should see.</summary>
+        public static void NoteDawn()
+        {
+            if (_dawnLogged)
+                return;
+            _dawnLogged = true;
+            Log("dawn");
         }
 
         private static void Log(string when)

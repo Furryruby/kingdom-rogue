@@ -291,7 +291,7 @@ namespace KingdomRogue.UI
                 NudgeFocus(RunManager.Run.CurrentOffer.Count);
                 if (ConfirmKey())
                 {
-                    RunManager.Pick(Mathf.Clamp(GamepadInput.CardFocus, 0, Math.Max(0, RunManager.Run.CurrentOffer.Count - 1)));
+                    RunManager.Pick(Mathf.Clamp(GamepadInput.CardFocus, 0, Math.Max(0, RunManager.Run.CurrentOffer.Count - 1)), "keyboard");
                     StatApplier.ForceNextTick();
                     return;
                 }
@@ -299,7 +299,7 @@ namespace KingdomRogue.UI
                 {
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                     {
-                        RunManager.Pick(i);
+                        RunManager.Pick(i, "keyboard");
                         StatApplier.ForceNextTick();
                         return;
                     }
@@ -536,7 +536,7 @@ namespace KingdomRogue.UI
                     var index = GamepadInput.CardFocus;
                     GamepadInput.ResetFocus();
                     GamepadInput.Pulse();
-                    RunManager.Pick(index);
+                    RunManager.Pick(index, "pad");
                     StatApplier.ForceNextTick();
                     return;
                 }
@@ -1199,7 +1199,7 @@ namespace KingdomRogue.UI
             if (hover && ev.type == EventType.MouseDown && ev.button == 0)
             {
                 ev.Use();
-                RunManager.Pick(index);
+                RunManager.Pick(index, "mouse");
                 StatApplier.ForceNextTick();
             }
         }

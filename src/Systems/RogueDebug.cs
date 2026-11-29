@@ -34,6 +34,8 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Warn("ClockSpeedModifier: " + ex.Message); }
             _clockDir = on ? dir.Pointer : IntPtr.Zero;
             RogueLog.Info($"Debug: clock speed x{(on ? speed : 1f):0.##}");
+            if (on && Time.timeScale < 0.05f)
+                RogueLog.Info("[clock] speed is set, but timeScale is 0. A draft, 先见, notice, legacy shop or F6 details panel is pausing the game, so the day will not advance until that panel is closed.");
             RunManager.Push(on ? $"调试：时间 ×{speed:0.##}" : "调试：时间恢复正常", Color.cyan);
         }
 

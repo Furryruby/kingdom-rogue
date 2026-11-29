@@ -496,6 +496,8 @@ namespace KingdomRogue.Run
 
             Run.DawnCount++;
             RogueLog.Info($"Dawn {Run.DawnCount}");
+            try { Systems.WorkWatch.NoteDawn(); }
+            catch (Exception ex) { RogueLog.Debug("WorkWatch dawn: " + ex.Message); }
             var every = Intervals.DraftDays();
             if (Run.DawnCount % every == 0)
             {
@@ -1195,7 +1197,7 @@ namespace KingdomRogue.Run
             MarkDirty();
         }
 
-        public static void Pick(int index)
+        public static void Pick(int index, string via = "pad")
         {
             if (!OfferOpen || index < 0 || index >= Run.CurrentOffer.Count)
                 return;
@@ -1224,7 +1226,7 @@ namespace KingdomRogue.Run
             if (unlocked.Count > 0)
                 Push($"◆ 解锁 {unlocked.Count} 张新卡：{string.Join("、", unlocked.Take(4).Select(u => u.Name))}{(unlocked.Count > 4 ? "…" : "")}",
                     new Color(1f, 0.6f, 0.2f), 8f);
-            RogueLog.Info($"Picked {def.Id} ({UpgradeCatalog.SchoolLabel(def)}/{UpgradeCatalog.TierName(def.Tier)}) unlocked=[{string.Join(",", unlocked.Select(u => u.Id))}]");
+            RogueLog.Info($"Picked {def.Id} ({UpgradeCatalog.SchoolLabel(def)}/{UpgradeCatalog.TierName(def.Tier)}) via={via} unlocked=[{string.Join(",", unlocked.Select(u => u.Id))}]");
 
             RunStore.SaveRun(Run);
         }
