@@ -58,6 +58,8 @@ namespace KingdomRogue.Run
         public int GemShards { get; set; }
         public int RedMoonsSurvived { get; set; }
         public bool RedMoonTonight { get; set; }
+        /// <summary>Island where <see cref="RedMoonTonight"/> was set. A landing does not inherit the previous island's night.</summary>
+        public int RedMoonLand { get; set; } = -1;
         public bool SacrificeActive { get; set; }
         public int LoanDawnsLeft { get; set; }
         /// <summary>Obsolete (K7: contracts removed). Only read from old saves by the contract migration, then zeroed.</summary>
@@ -83,6 +85,10 @@ namespace KingdomRogue.Run
         public int SpareCoins { get; set; }
         /// <summary>SpareCoins at the last game save (IslandSaveData.SerializeObjects); restored when the game loads from a save.</summary>
         public int SpareCoinsAtSave { get; set; }
+        /// <summary>Share of <see cref="SpareCoins"/> that refills player 0. The pool is still one shared cap.</summary>
+        public int SpareP0 { get; set; }
+        /// <summary>Share of <see cref="SpareCoins"/> that refills player 1.</summary>
+        public int SpareP1 { get; set; }
 
         // ───────────── Legacy shop (F) ─────────────
         /// <summary>The legacy panel is waiting for this new dynasty (game paused, no draft is generated until confirmed).</summary>

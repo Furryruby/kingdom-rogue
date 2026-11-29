@@ -294,6 +294,8 @@ namespace KingdomRogue.Systems
             public Damageable Target;
             public GameObject Source;
             public float At;
+            public string Kind;
+            public bool Force;
         }
 
         private static readonly List<PendingHit> Pending = new();
@@ -314,21 +316,36 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (!RunManager.HasRun || !RunManager.Stats.RabbitSnare || __instance == null)
+                if (!RunManager.HasRun || __instance == null)
                     return;
                 var target = __instance._shootingTarget;
-                if (target == null || !IsRabbit(target))
-                    return;
-                var d = target.GetComponent<Damageable>();
-                if (d == null || d.isDead)
-                    return;
-                // The arrow still flies for the visuals; the hit lands shortly after (see Tick).
-                Pending.Add(new PendingHit { Target = d, Source = __instance.gameObject, At = Time.time + HitDelay });
+                if (RunManager.Stats.RabbitSnare && target != null && IsRabbit(target))
+                {
+                    var d = target.GetComponent<Damageable>();
+                    if (d != null && !d.isDead)
+                        Pending.Add(new PendingHit { Target = d, Source = __instance.gameObject, At = Time.time + HitDelay, Kind = "Rabbit", Force = true });
+                }
+                if (target != null && !(RunManager.Stats.RabbitSnare && IsRabbit(target)))
+                    Pending.Add(new PendingHit { Target = target.GetComponent<Damageable>(), Source = __instance.gameObject, At = Time.time + 0.85f, Kind = AimKind(target), Force = RunManager.Stats.PerfectAim });
             }
             catch (Exception ex)
             {
                 RogueLog.Debug("FireArrow_Postfix: " + ex.Message);
             }
+        }
+
+        private static string AimKind(GameObject target)
+        {
+            if (target == null)
+                return "None";
+            if (IsRabbit(target))
+                return "Rabbit";
+            if (target.GetComponent<Deer>() != null)
+                return "Deer";
+            if (target.GetComponent<Portal>() != null || target.GetComponent<BombablePortal>() != null)
+                return "Portal";
+            var enemy = target.GetComponent<Enemy>();
+            return enemy != null ? enemy.Type.ToString() : target.name;
         }
 
         public static void Tick()
@@ -344,11 +361,15 @@ namespace KingdomRogue.Systems
                 Pending.RemoveAt(i);
                 try
                 {
-                    if (p.Target != null && !p.Target.isDead)
+                    var id = p.Target != null ? p.Target.GetInstanceID() : 0;
+                    var hit = p.Target == null || p.Target.isDead || DamageHooks.AimConsume(id);
+                    if (!hit && p.Force && p.Target != null && !p.Target.isDead)
                     {
-                        RogueLog.Debug("Snare: forced arrow hit on rabbit");
                         p.Target.ReceiveDamage(1, p.Source, DamageSource.Arrow);
+                        hit = true;
                     }
+                    if (!string.IsNullOrEmpty(p.Kind))
+                        RogueLog.Info($"[aim] arrow target={p.Kind} hit={(hit ? 1 : 0)}");
                 }
                 catch (Exception ex)
                 {

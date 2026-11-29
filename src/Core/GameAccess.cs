@@ -186,6 +186,142 @@ namespace KingdomRogue.Core
             catch { return 0; }
         }
 
+        public static int Gems(Player player)
+        {
+            try { return player?.wallet?.Gems ?? 0; }
+            catch { return 0; }
+        }
+
+        public static int PlayerIndex(Player player)
+        {
+            if (player == null)
+                return -1;
+            for (var i = 0; i < 2; i++)
+            {
+                Player p = null;
+                try { p = Kingdom?.GetPlayer(i); } catch { }
+                if (p != null && p.Pointer == player.Pointer)
+                    return i;
+            }
+            return -1;
+        }
+
+        public static Player PlayerAt(int index)
+        {
+            try { return Kingdom?.GetPlayer(index); }
+            catch { return null; }
+        }
+
+        public static int CountPlayers()
+        {
+            var n = 0;
+            foreach (var _ in ActivePlayers())
+                n++;
+            return n;
+        }
+
+        public static void SumWallets(out int c0, out int c1, out int g0, out int g1)
+        {
+            c0 = c1 = g0 = g1 = 0;
+            var i = 0;
+            foreach (var p in ActivePlayers())
+            {
+                if (i == 0) { c0 = Coins(p); g0 = Gems(p); }
+                else { c1 += Coins(p); g1 += Gems(p); }
+                i++;
+            }
+        }
+
+        public static int TotalCoins()
+        {
+            var n = 0;
+            foreach (var p in ActivePlayers())
+                n += Coins(p);
+            return n;
+        }
+
+        public static bool NearAnyMonarch(float x, float range)
+        {
+            foreach (var p in ActivePlayers())
+            {
+                try
+                {
+                    if (p != null && Mathf.Abs(p.transform.position.x - x) <= range)
+                        return true;
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        /// <summary>True when x is between the outermost intact walls. No walls yet counts as inside.</summary>
+        public static bool InsideWalls(float x)
+        {
+            var castle = Kingdom?.castle;
+            var cx = castle != null ? castle.transform.position.x : 0f;
+            float? left = null, right = null;
+            foreach (var w in FindAll<Wall>())
+            {
+                if (w == null)
+                    continue;
+                try
+                {
+                    if (!w.isIntact)
+                        continue;
+                }
+                catch { continue; }
+                var wx = w.transform.position.x;
+                if (wx < cx - 0.5f)
+                    left = left.HasValue ? Mathf.Min(left.Value, wx) : wx;
+                else if (wx > cx + 0.5f)
+                    right = right.HasValue ? Mathf.Max(right.Value, wx) : wx;
+            }
+            if (left == null && right == null)
+                return true;
+            if (left.HasValue && x < left.Value - 0.75f)
+                return false;
+            if (right.HasValue && x > right.Value + 0.75f)
+                return false;
+            return true;
+        }
+
+        /// <summary>Sets the purse to an exact count (debug). Gems stay when <paramref name="gems"/> is negative.</summary>
+        public static void SetPurse(Player player, int coins, int gems = -1)
+        {
+            if (player?.wallet == null)
+                return;
+            try
+            {
+                player.wallet.SetCurrency(CurrencyType.Coins, Math.Max(0, coins));
+                if (gems >= 0)
+                    player.wallet.SetCurrency(CurrencyType.Gems, gems);
+            }
+            catch (Exception ex) { RogueLog.Warn("SetPurse failed: " + ex.Message); }
+        }
+
+        /// <summary>One total, split across the two monarchs. The odd coin goes to player 0. One monarch gets the whole total.</summary>
+        public static void GiveSplit(int total, string why)
+        {
+            if (total <= 0)
+                return;
+            var players = new List<Player>();
+            foreach (var p in ActivePlayers())
+                players.Add(p);
+            if (players.Count == 0)
+                return;
+            if (players.Count == 1)
+            {
+                GiveCoins(players[0], total);
+                RogueLog.Info($"[coop] {why} total={total} -> {total}/0 (single)");
+                return;
+            }
+            var second = total / 2;
+            var first = total - second;
+            GiveCoins(players[0], first);
+            GiveCoins(players[1], second);
+            RogueLog.Info($"[coop] {why} total={total} -> {first}/{second}");
+        }
+
         /// <summary>Spawns a physical coin in the world; falls back to the nearest wallet.</summary>
         /// <param name="selfDropped">The coins come out of a monarch's purse (J10): the pickup bonus is not rolled when they are collected again.</param>
         public static void DropCoin(Vector3 position, int amount = 1, bool selfDropped = false)

@@ -530,8 +530,7 @@ namespace KingdomRogue.Run
             switch (id)
             {
                 case DifficultyRules.BGold:
-                    foreach (var p in GameAccess.ActivePlayers())
-                        GameAccess.GiveCoins(p, 15);
+                    GameAccess.GiveSplit(15, "bless_gold");
                     lines.Add("祝福·充盈国库 +15 金币");
                     break;
                 case DifficultyRules.BGuard:

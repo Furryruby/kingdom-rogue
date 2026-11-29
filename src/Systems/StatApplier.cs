@@ -65,23 +65,24 @@ namespace KingdomRogue.Systems
 
         private static void UpdateMorale(RogueStats s)
         {
-            int coins = 0, gems = 0;
             var bonus = 0f;
+            GameAccess.SumWallets(out var c0, out var c1, out var g0, out var g1);
+            var coop = DifficultyManager.CoopNow;
             if (s.TreasuryMorale)
             {
-                var w = GameAccess.MainPlayer()?.wallet;
-                if (w != null)
-                {
-                    coins = w.Coins;
-                    gems = w.Gems;
-                }
-                bonus = Mathf.Min(MoraleCap, coins * 0.01f + gems * 0.05f);
+                var raw = coop ? (c0 + c1) * 0.01f + (g0 + g1) * 0.05f : c0 * 0.01f + g0 * 0.05f;
+                if (coop)
+                    raw *= 0.5f;
+                bonus = Mathf.Min(MoraleCap, raw);
             }
             MoraleBonus = bonus;
-            if (Mathf.Abs(bonus - _loggedMorale) >= 0.05f || (bonus <= 0f && _loggedMorale > 0f))
+            if (Mathf.Abs(bonus - _loggedMorale) >= 0.005f || (bonus <= 0f && _loggedMorale > 0f))
             {
                 _loggedMorale = bonus;
-                RogueLog.Info($"[morale] coins={coins} gems={gems} -> attack speed +{bonus * 100f:0}% (cooldown x{AttackSpeedFactor:0.###})");
+                if (coop)
+                    RogueLog.Info($"[morale] coop coins={c0}+{c1} gems={g0}+{g1} -> +{bonus * 100f:0}%");
+                else
+                    RogueLog.Info($"[morale] coins={c0} gems={g0} -> +{bonus * 100f:0}%");
             }
         }
 
@@ -203,7 +204,7 @@ namespace KingdomRogue.Systems
         {
             var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage, k._attackDamage });
             var extra = HarvestBond.AttackBonus(k);
-            k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor;
+            k._slashCooldown = StatueStack.KnightSlash(k, b[0]) * s.KnightCooldownMult * AttackSpeedFactor;
             k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult)) + extra;
             k._attackDamage = (int)b[2] + extra;
             ApplyPurse(k, clampCoins);
@@ -223,7 +224,7 @@ namespace KingdomRogue.Systems
             var w = k.Wallet;
             if (w == null)
                 return;
-            var vanilla = k.statueBuffActive ? k._statueBuffMaxCoins : k._statueBuffMaxCoins - StatueBuffCoins;
+            var vanilla = (k.statueBuffActive ? k._statueBuffMaxCoins : k._statueBuffMaxCoins - StatueBuffCoins) + StatueStack.KnightExtraCoins;
             if (vanilla <= 0)
                 return;
             var mult = DifficultyManager.WallHpMult;
@@ -341,7 +342,7 @@ namespace KingdomRogue.Systems
                     continue;
                 var b = GetBase(w, () => new[] { w.attackDamage, w.workTime });
                 w.attackDamage = (int)b[0] + s.MilitiaAttackBonus;
-                w.workTime = b[1] * s.WorkerWorkTimeMult;
+                w.workTime = b[1] * s.WorkerWorkTimeMult * StatueStack.WorkerTimeFactor;
             }
         }
 

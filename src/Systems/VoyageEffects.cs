@@ -27,6 +27,12 @@ namespace KingdomRogue.Systems
             var awake = AccessTools.Method(typeof(Boat), nameof(Boat.Awake));
             if (awake != null)
                 harmony.Patch(awake, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(BoatAwake_Postfix)));
+            var on = AccessTools.Method(typeof(Boat), "OnEnable");
+            if (on != null)
+                harmony.Patch(on, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(BoatAwake_Postfix)));
+            var spawn = AccessTools.Method(typeof(CampaignSaveData), "SpawnCarryForwardUnits");
+            if (spawn != null)
+                harmony.Patch(spawn, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(SpawnCarry_Postfix)));
             var canEmbark = AccessTools.PropertyGetter(typeof(EmbarkableRegistrar), nameof(EmbarkableRegistrar.CanPikemenAndFarmersEmbarkMainBoat));
             if (canEmbark != null)
                 harmony.Patch(canEmbark, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(CanPikemenAndFarmersEmbark_Postfix)));
@@ -93,6 +99,32 @@ namespace KingdomRogue.Systems
         internal const bool SpecialSlotsSupported = false;
 
         private static readonly Dictionary<IntPtr, int> ArcherBase = new();
+        private static readonly HashSet<IntPtr> _slotLogged = new();
+
+        private struct SlotCounts
+        {
+            public int Archer, Worker, Farmer, Pikeman, Knight;
+        }
+
+        private static SlotCounts SlotCountsOf(Il2CppSystem.Collections.Generic.Dictionary<Il2CppSystem.Type, Il2CppSystem.Collections.Generic.List<EmbarkeeSlot>> slots)
+        {
+            var c = new SlotCounts();
+            if (slots == null)
+                return c;
+            foreach (var kv in slots)
+            {
+                var n = kv.Value != null ? kv.Value.Count : 0;
+                switch (kv.Key?.Name)
+                {
+                    case "Archer": c.Archer = n; break;
+                    case "Worker": c.Worker = n; break;
+                    case "Farmer": c.Farmer = n; break;
+                    case "Pikeman": c.Pikeman = n; break;
+                    case "Knight": c.Knight = n; break;
+                }
+            }
+            return c;
+        }
 
         /// <summary>Extra archer slots the fleet gives before the 海上霸主 multiplier: archers, plus the peasant/special fallbacks.</summary>
         private static int ArcherExtra(RogueStats s) =>
@@ -197,6 +229,11 @@ namespace KingdomRogue.Systems
             }
             if (b.HasSummonedPassengers)
                 GrantBoarding(emb, slots);
+            var counts = SlotCountsOf(slots);
+            if (changed.Count == 0 && _slotLogged.Contains(b.Pointer))
+                return;
+            _slotLogged.Add(b.Pointer);
+            RogueLog.Info($"[voyage] slots main archer={counts.Archer} worker={counts.Worker} farmer={counts.Farmer} pikeman={counts.Pikeman} knight={counts.Knight}");
             if (changed.Count == 0)
                 return;
             RogueLog.Info($"Boat slots {string.Join(", ", changed)} (base farmers/workers/pikemen/knights/archers {string.Join("/", baseCaps)}/{(ArcherBase.TryGetValue(b.Pointer, out var ab) ? ab : -1)}, " +
@@ -266,6 +303,19 @@ namespace KingdomRogue.Systems
 
         // ───────────── Passengers ─────────────
 
+        private static void SpawnCarry_Postfix(CampaignSaveData.CarryForward __1)
+        {
+            try
+            {
+                var archers = __1.numArchers != null ? __1.numArchers.Count : 0;
+                var workers = __1.numWorkers != null ? __1.numWorkers.Count : 0;
+                var knights = __1.knightCoinCounts != null ? __1.knightCoinCounts.Count : 0;
+                var squires = __1.squireCoinCounts != null ? __1.squireCoinCounts.Count : 0;
+                RogueLog.Info($"[voyage] carry-forward spawned Archer={archers} Worker={workers} Farmer={__1.numFarmers} Pikeman={__1.numPikeman} Knight={knights} Squire={squires}");
+            }
+            catch (Exception ex) { RogueLog.Debug("SpawnCarry_Postfix: " + ex.Message); }
+        }
+
         private static void SailAway_Prefix(Boat __instance)
         {
             try
@@ -277,6 +327,7 @@ namespace KingdomRogue.Systems
                 run.LastVoyage = counts;
                 RunManager.MarkDirty();
                 RogueLog.Info("Sail away with " + Describe(counts));
+                RogueLog.Info("[voyage] sail purse coins1P=" + GameAccess.Coins(GameAccess.PlayerAt(0)) + " coins2P=" + GameAccess.Coins(GameAccess.PlayerAt(1)));
                 DumpEmbarkables();
             }
             catch (Exception ex) { RogueLog.Warn("SailAway_Prefix: " + ex.Message); }
@@ -356,11 +407,28 @@ namespace KingdomRogue.Systems
             }
             if (newLand && s.LandingTradePct > 0f && player != null)
             {
-                var coins = Mathf.FloorToInt(GameAccess.Coins(player) * s.LandingTradePct);
+                GameAccess.SumWallets(out var c0, out var c1, out _, out _);
+                var coop = DifficultyManager.CoopNow;
+                var rate = coop ? s.LandingTradePct * 0.5f : s.LandingTradePct;
+                var baseCoins = coop ? c0 + c1 : GameAccess.Coins(player);
+                var coins = Mathf.FloorToInt(baseCoins * rate);
                 if (coins > 0)
                 {
-                    GameAccess.GiveCoins(player, coins);
-                    RunManager.Push($"海外贸易：+{coins} 金币", RunManager.SchoolColor(School.Voyage));
+                    if (coop)
+                    {
+                        var second = coins / 2;
+                        var first = coins - second;
+                        GameAccess.GiveCoins(GameAccess.PlayerAt(0) ?? player, first);
+                        GameAccess.GiveCoins(GameAccess.PlayerAt(1), second);
+                        RogueLog.Info($"[voyage] seatrade coop base={c0}+{c1} -> {coins} ({first}/{second})");
+                        RunManager.Push($"海外贸易：+{coins} 金币（{first}/{second}）", RunManager.SchoolColor(School.Voyage));
+                    }
+                    else
+                    {
+                        GameAccess.GiveCoins(player, coins);
+                        RogueLog.Info($"[voyage] seatrade base={baseCoins} -> {coins}");
+                        RunManager.Push($"海外贸易：+{coins} 金币", RunManager.SchoolColor(School.Voyage));
+                    }
                 }
             }
             var farmers = Count(voyage, "Farmer");
@@ -483,6 +551,14 @@ namespace KingdomRogue.Systems
 
         // ───────────── Purse ─────────────
 
+        private static int _seenPlayers;
+        private static readonly HashSet<int> _purseWaitLogged = new();
+
+        private static string PlayerKey(string campaign, int player) => campaign + ":" + player;
+
+        private static bool Marked(HashSet<string> set, string campaign, int player) =>
+            set != null && (set.Contains(PlayerKey(campaign, player)) || set.Contains(campaign));
+
         private static void ApplyPurse(RogueStats s)
         {
             var key = RunManager.Run?.CampaignKey;
@@ -491,55 +567,85 @@ namespace KingdomRogue.Systems
                 return;
             meta.HermesForcedCampaigns ??= new HashSet<string>();
             meta.HermesBoughtCampaigns ??= new HashSet<string>();
-            var forced = meta.HermesForcedCampaigns.Contains(key);
-            var bought = meta.HermesBoughtCampaigns.Contains(key);
-            // K17: a Hermes bag that no purse level and no vanilla purchase explains (left in the campaign save by an older build) goes back to the
-            // plain bag. Challenge islands (not ch0_) may start with another bag type and are left alone.
-            var strayCheck = !s.HermesPurse && !forced && !bought && key.StartsWith("ch0_", StringComparison.Ordinal);
-            if (!s.HermesPurse && !forced && !strayCheck)
-                return;
-            var player = GameAccess.MainPlayer();
-            var wallet = player != null ? player.wallet : null;
             var handler = GameAccess.FindAll<CurrencyBagHandler>().FirstOrDefault(h => h != null);
-            if (wallet == null || handler == null)
+            if (handler == null)
                 return;
-            if (strayCheck)
+            var players = GameAccess.ActivePlayers().ToList();
+            var joined = _seenPlayers > 0 && players.Count > _seenPlayers;
+            _seenPlayers = players.Count;
+            var shopBlocks = s.HermesPurse && GameAccess.FindAll<CurrencyBagPayable>(includeInactive: true).Any(p => p != null);
+            foreach (var player in players)
             {
-                var hermes = handler.GetCurrencyBagByType(CurrencyBagType.Hermes, 0);
-                if (hermes == null || wallet._currencyBag == null || wallet._currencyBag.Pointer != hermes.Pointer)
-                    return;
-                RogueLog.Info($"Purse: stray Hermes bag in {key} (purse level 0, not bought in the vanilla shop) -> plain bag");
-            }
-            var want = s.HermesPurse || bought ? CurrencyBagType.Hermes : CurrencyBagType.Bag;
-            if (s.HermesPurse && !forced && !bought)
-            {
-                if (GameAccess.FindAll<CurrencyBagPayable>(includeInactive: true).Any(p => p != null))
-                    return;
-                meta.HermesForcedCampaigns.Add(key);
-                RunStore.SaveMeta(meta);
-            }
-            else if (!s.HermesPurse && forced)
-            {
-                meta.HermesForcedCampaigns.Remove(key);
-                RunStore.SaveMeta(meta);
-            }
-            var target = handler.GetCurrencyBagByType(want, 0);
-            if (target == null || wallet._currencyBag == target)
-                return;
-            handler.ChangeCurrencyBag(want, 0);
-            if (want == CurrencyBagType.Bag)
-            {
-                // ChangeCurrencyBag also writes the campaign save; put it back so a reload does not bring Hermes back.
-                try
+                var index = GameAccess.PlayerIndex(player);
+                if (index < 0)
+                    continue;
+                var wallet = player.wallet;
+                if (wallet == null)
+                    continue;
+                var forced = Marked(meta.HermesForcedCampaigns, key, index);
+                var bought = Marked(meta.HermesBoughtCampaigns, key, index);
+                var stray = !s.HermesPurse && !forced && !bought && key.StartsWith("ch0_", StringComparison.Ordinal);
+                if (!s.HermesPurse && !forced && !bought && !stray)
+                    continue;
+                var current = BagName(wallet);
+                if (stray && current != "Hermes")
+                    continue;
+                if (shopBlocks && !forced && !bought)
                 {
-                    if (CampaignSaveData.current != null && CampaignSaveData.current.unlockedCurrencyBagType != CurrencyBagType.Bag)
-                        CampaignSaveData.current.unlockedCurrencyBagType = CurrencyBagType.Bag;
+                    if (_purseWaitLogged.Add(index))
+                        RogueLog.Info($"[purse] player={index} waiting: currency bag shop still present");
+                    continue;
                 }
-                catch (Exception ex) { RogueLog.Debug("reset unlockedCurrencyBagType: " + ex.Message); }
+                var want = s.HermesPurse || bought ? CurrencyBagType.Hermes : CurrencyBagType.Bag;
+                var wantName = want == CurrencyBagType.Hermes ? "Hermes" : "Bag";
+                if (s.HermesPurse && !forced && !bought)
+                {
+                    meta.HermesForcedCampaigns.Add(PlayerKey(key, index));
+                    RunStore.SaveMeta(meta);
+                    forced = true;
+                }
+                else if (!s.HermesPurse && !bought && forced)
+                {
+                    meta.HermesForcedCampaigns.Remove(PlayerKey(key, index));
+                    meta.HermesForcedCampaigns.Remove(key);
+                    RunStore.SaveMeta(meta);
+                }
+                if (current == wantName)
+                    continue;
+                var target = handler.GetCurrencyBagByType(want, index);
+                if (target == null)
+                {
+                    RogueLog.Warn($"[purse] player={index} bag {current}->{wantName} failed reason=no bag asset");
+                    continue;
+                }
+                handler.ChangeCurrencyBag(want, index);
+                if (want == CurrencyBagType.Bag && index == 0)
+                {
+                    try
+                    {
+                        if (CampaignSaveData.current != null && CampaignSaveData.current.unlockedCurrencyBagType != CurrencyBagType.Bag)
+                            CampaignSaveData.current.unlockedCurrencyBagType = CurrencyBagType.Bag;
+                    }
+                    catch (Exception ex) { RogueLog.Debug("reset unlockedCurrencyBagType: " + ex.Message); }
+                }
+                var reason = joined && index == 1 && s.HermesPurse ? "p2 joined"
+                    : bought && !s.HermesPurse ? "vanilla shop"
+                    : s.HermesPurse ? $"purse level {s.PurseLevel}"
+                    : "purse level 0";
+                RogueLog.Info($"[purse] player={index} bag {current}->{wantName} reason={reason}");
+                if (s.HermesPurse && index == 0)
+                    RunManager.Push("赫尔墨斯钱袋：钱袋扩容了", RunManager.SchoolColor(School.Treasury));
             }
-            RogueLog.Info($"Purse switched to {want} ({wallet._currencyBag?.name}), saved bag={CampaignSaveData.current?.unlockedCurrencyBagType}");
-            if (s.HermesPurse)
-                RunManager.Push("赫尔墨斯钱袋：钱袋扩容了", RunManager.SchoolColor(School.Treasury));
+        }
+
+        private static string BagName(Wallet wallet)
+        {
+            try
+            {
+                var n = wallet != null && wallet._currencyBag != null ? wallet._currencyBag.name : "";
+                return n.IndexOf("Hermes", StringComparison.OrdinalIgnoreCase) >= 0 ? "Hermes" : "Bag";
+            }
+            catch { return "Bag"; }
         }
 
         private static void BagPay_Postfix(CurrencyBagPayable __instance)
@@ -551,9 +657,18 @@ namespace KingdomRogue.Systems
                 if (__instance == null || key == null || meta == null || __instance.UnlocksCurrencyBagType != CurrencyBagType.Hermes)
                     return;
                 meta.HermesBoughtCampaigns ??= new HashSet<string>();
-                if (meta.HermesBoughtCampaigns.Add(key))
+                var index = 0;
+                try
+                {
+                    var nearest = GameAccess.Kingdom?.GetNearestPlayer(__instance.transform.position.x);
+                    var found = GameAccess.PlayerIndex(nearest);
+                    if (found >= 0)
+                        index = found;
+                }
+                catch { }
+                if (meta.HermesBoughtCampaigns.Add(key + ":" + index))
                     RunStore.SaveMeta(meta);
-                RogueLog.Info($"Purse: Hermes bag bought in the vanilla shop ({key})");
+                RogueLog.Info($"[purse] player={index} bag bought in the vanilla shop ({key})");
             }
             catch (Exception ex) { RogueLog.Debug("BagPay_Postfix: " + ex.Message); }
         }

@@ -78,7 +78,12 @@ namespace KingdomRogue.UI
                 if (RunManager.DetailsOpen && !_showDetails)
                     NegativeEffects.ClearNew();
                 RunManager.DetailsOpen = _showDetails;
-                try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.WantsPause); }
+                try
+                {
+                    var panel = Plugin.ModEnabled.Value && RunManager.WantsPause;
+                    ContractPause.Sync(panel);
+                    InputGate.Sync(panel);
+                }
                 catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
             }
         }
@@ -186,8 +191,11 @@ namespace KingdomRogue.UI
 
             var f6Ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             var f6Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && Input.GetKeyDown(KeyCode.F6))
+            var f6Alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && !f6Alt && Input.GetKeyDown(KeyCode.F6))
                 RunManager.DebugSimulateDrafts(200);
+            else if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Alt && !f6Shift && Input.GetKeyDown(KeyCode.F6))
+                RunManager.DebugSetStacks(Plugin.SetStacks != null ? Plugin.SetStacks.Value : "");
             else if (Input.GetKeyDown(KeyCode.F6))
             {
                 _showDetails = !_showDetails;
@@ -259,6 +267,15 @@ namespace KingdomRogue.UI
                 return;
             }
 
+            if (NegativeEffects.ConfirmOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space))
+                {
+                    NegativeEffects.DismissConfirm("keyboard");
+                    return;
+                }
+            }
+
             if (GamepadInput.Active)
                 HandlePadMain();
 
@@ -275,6 +292,7 @@ namespace KingdomRogue.UI
             // J3: every offer (draft, heirloom) is mandatory: it cannot be collapsed (F7 no longer does anything), skipped or saved for later.
             if (RunManager.OfferOpen)
             {
+                NudgeFocus(RunManager.Run.CurrentOffer.Count);
                 for (var i = 0; i < RunManager.Run.CurrentOffer.Count && i < RunManager.MaxOfferSize; i++)
                 {
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i))
@@ -284,18 +302,30 @@ namespace KingdomRogue.UI
                         return;
                     }
                 }
+                if (ConfirmKey() && !RunManager.OfferLocked)
+                {
+                    RunManager.Pick(Mathf.Clamp(GamepadInput.CardFocus, 0, RunManager.Run.CurrentOffer.Count - 1));
+                    StatApplier.ForceNextTick();
+                    return;
+                }
                 if (!RunManager.HeirloomOpen && Input.GetKeyDown(KeyCode.R))
                     RunManager.Reroll();
             }
             else if (NegativeEffects.ChoiceOpen && !ChoiceLocked)
             {
+                NudgeFocus(RunManager.Run.NegativeChoice.Count);
                 for (var i = 0; i < RunManager.Run.NegativeChoice.Count; i++)
                 {
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                     {
-                        NegativeEffects.Choose(i);
+                        NegativeEffects.Choose(i, "keyboard");
                         return;
                     }
+                }
+                if (ConfirmKey())
+                {
+                    NegativeEffects.Choose(Mathf.Clamp(GamepadInput.CardFocus, 0, RunManager.Run.NegativeChoice.Count - 1), "keyboard");
+                    return;
                 }
             }
 
@@ -306,7 +336,9 @@ namespace KingdomRogue.UI
                 {
                     var ctrlDown = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                     var altDown = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-                    if (ctrlDown && shiftDown)
+                    if (altDown && shiftDown && !ctrlDown)
+                        NegativeEffects.DebugGrant(Plugin.GiveNegative != null ? Plugin.GiveNegative.Value : "");
+                    else if (ctrlDown && shiftDown)
                     {
                         var p = GameAccess.MainPlayer();
                         var taken = p == null ? 0 : GameAccess.TakeCoins(p, GameAccess.Coins(p));
@@ -342,11 +374,13 @@ namespace KingdomRogue.UI
                 var alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
                 if (!ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F9))
                     RunManager.DebugOfferConfigured();
-                if (ctrl && shift && Input.GetKeyDown(KeyCode.F9))
+                if (ctrl && shift && !alt && Input.GetKeyDown(KeyCode.F9))
                 {
                     GameAccess.GiveCoins(GameAccess.MainPlayer(), 50);
                     RogueLog.Info("Debug: +50 coins");
                 }
+                if (ctrl && alt && !shift && Input.GetKeyDown(KeyCode.F9))
+                    ApplySetCoins();
                 if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F2))
                     VoyageEffects.DebugSail();
                 if (Input.GetKeyDown(KeyCode.F3))
@@ -380,7 +414,7 @@ namespace KingdomRogue.UI
                     HuntEffects.SpawnRabbits(RunManager.Stats, true);
                 if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
                     HuntEffects.SpawnDeer(RunManager.Stats, true);
-                if (ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
+                if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F9))
                 {
                     StructureManager.ResetForRunEnd();
                     RunManager.ResetRunManually();
@@ -392,8 +426,56 @@ namespace KingdomRogue.UI
         /// Gamepad actions for the draft / details / backpack while mod mode is on (see <see cref="GamepadInput"/>).
         /// Legacy shop and crown panels are handled by their own HandlePad.
         /// </summary>
+        private static bool ConfirmKey() =>
+            Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space);
+
+        private static void NudgeFocus(int count)
+        {
+            if (count <= 0)
+                return;
+            var left = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A);
+            var right = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D);
+            if (left)
+                GamepadInput.CardFocus = Math.Max(0, GamepadInput.CardFocus - 1);
+            if (right)
+                GamepadInput.CardFocus = Math.Min(count - 1, GamepadInput.CardFocus + 1);
+        }
+
+        private static void ApplySetCoins()
+        {
+            var spec = Plugin.SetCoins != null ? Plugin.SetCoins.Value : "";
+            var bits = (spec ?? "").Split(',');
+            int N(int i, int fallback) => bits.Length > i && int.TryParse(bits[i].Trim(), out var v) ? v : fallback;
+            if (bits.Length < 1 || spec.Length == 0)
+            {
+                RogueLog.Warn("Debug.SetCoins is empty");
+                return;
+            }
+            var p0 = GameAccess.PlayerAt(0);
+            var p1 = GameAccess.PlayerAt(1);
+            GameAccess.SetPurse(p0, N(0, GameAccess.Coins(p0)), bits.Length > 2 ? N(2, -1) : -1);
+            if (p1 != null && bits.Length > 1)
+                GameAccess.SetPurse(p1, N(1, GameAccess.Coins(p1)), bits.Length > 3 ? N(3, -1) : -1);
+            RogueLog.Info($"[debug] set coins {GameAccess.Coins(p0)}/{GameAccess.Coins(p1)} gems {GameAccess.Gems(p0)}/{GameAccess.Gems(p1)}");
+            RunManager.Push("调试：已按 SetCoins 改钱袋", Color.cyan);
+        }
+
+        private static string NavHint(int n, bool reroll)
+        {
+            var keys = $"←→ 或 A/D 选择，空格或回车确认，数字键 1-{n}，或点击";
+            if (GamepadInput.Active)
+                keys = "手柄 ←→ 选择，A 确认" + (reroll ? "，X 重抽" : "") + "；也可 " + keys;
+            return keys;
+        }
+
         private void HandlePadMain()
         {
+            if (NegativeEffects.ConfirmOpen)
+            {
+                if (GamepadInput.Confirm)
+                    NegativeEffects.DismissConfirm("pad");
+                return;
+            }
             var offerShown = RunManager.OfferOpen;
             // J3: a freshly shown offer ignores confirm/reroll for 0.6 s (the player may still be pressing A / ↓ to pay a vendor).
             var offerLocked = offerShown && RunManager.OfferLocked;
@@ -765,6 +847,11 @@ namespace KingdomRogue.UI
                     return;
                 }
                 // J3: every offer (and the 先见 choice) is mandatory; the details panel (Y / F6) never covers it.
+                if (NegativeEffects.ConfirmOpen)
+                {
+                    DrawConfirm();
+                    return;
+                }
                 var modal = RunManager.OfferOpen || NegativeEffects.ChoiceOpen;
                 if (_showDetails && modal)
                     DrawDetails();
@@ -939,6 +1026,23 @@ namespace KingdomRogue.UI
         private static float _choiceOpenedAt = -100f;
         private static bool ChoiceLocked => Time.realtimeSinceStartup < _choiceOpenedAt + RunManager.OfferLockSeconds;
 
+        private void DrawConfirm()
+        {
+            var w = Px(860);
+            var h = Px(260);
+            var rect = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
+            Fill(rect, _fillPanel);
+            GUI.Label(new Rect(rect.x + Px(28), rect.y + Px(28), w - Px(56), Px(40)), "<color=#FFEB3B>已生效</color>", _title);
+            GUI.Label(new Rect(rect.x + Px(28), rect.y + Px(78), w - Px(56), Px(110)), NegativeEffects.ConfirmText ?? "", _body);
+            GUI.Label(new Rect(rect.x + Px(28), rect.y + h - Px(52), w - Px(56), Px(36)), "<color=#BDBDBD>按 A、回车、空格或点击关闭（1P、2P 都可以）</color>", _smallCenter);
+            var ev = Event.current;
+            if (ev != null && ev.type == EventType.MouseDown && ev.button == 0)
+            {
+                NegativeEffects.DismissConfirm("mouse");
+                ev.Use();
+            }
+        }
+
         /// <summary>先见: two negative effects, the player must take one (keys 1/2, click, pad ←→ + confirm).</summary>
         private void DrawForesight()
         {
@@ -978,7 +1082,7 @@ namespace KingdomRogue.UI
             GUI.Label(new Rect(x0, Px(28), totalW, titleH),
                 $"<color=#FF8A65>先见：从两个负面效果中选一个承受</color>", _title);
             GUI.Label(new Rect(x0, Px(28) + titleH, totalW, hintH),
-                $"<color=#BDBDBD>游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}　｜　按 1-{n} 或点击卡片</color>", _smallCenter);
+                $"<color=#BDBDBD>游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}　｜　{NavHint(n, false)}</color>", _smallCenter);
 
             var ev = Event.current;
             for (var i = 0; i < n; i++)
@@ -988,7 +1092,7 @@ namespace KingdomRogue.UI
                     continue;
                 var rect = new Rect(cardsX0 + i * (cardW + gap), y0, cardW, cardH);
                 var hover = ev != null && Contains(rect, ev.mousePosition);
-                var padFocus = GamepadInput.Active && i == GamepadInput.CardFocus;
+                var padFocus = i == GamepadInput.CardFocus;
                 Fill(rect, hover || padFocus ? _fillCardHover : _fillCard);
                 if (padFocus)
                     GamepadInput.DrawFocusFrame(rect);
@@ -1035,7 +1139,7 @@ namespace KingdomRogue.UI
             string title;
             if (run.OfferIsHeirloom)
             {
-                title = $"<color=#FFD54F>传家宝：从 {n} 张基础卡中选 1 张</color>　｜　按 1-{n} 或点击卡片　｜　不能重抽";
+                title = $"<color=#FFD54F>传家宝：从 {n} 张基础卡中选 1 张</color>　｜　{NavHint(n, false)}　｜　不能重抽";
             }
             else
             {
@@ -1045,7 +1149,7 @@ namespace KingdomRogue.UI
                 else
                     rerollText = $"<color=#9E9E9E>R 重抽 ×{run.RerollCharges} · {RunManager.RerollCost} 金（{(run.RerollCharges <= 0 ? "没有次数" : "金币不足")}）</color>";
                 var left = run.PendingDrafts + run.PendingHeirloom;
-                title = $"选择一项强化（游戏已暂停{(left > 0 ? $"，之后还有 {left} 次选择" : "")}）：按 1-{n}　｜　{rerollText}";
+                title = $"选择一项强化（游戏已暂停{(left > 0 ? $"，之后还有 {left} 次选择" : "")}）：{NavHint(n, true)}　｜　{rerollText}";
             }
             GUI.Label(new Rect(x0, y0 - Px(44), totalW, Px(36)), title, _title);
 
@@ -1069,7 +1173,7 @@ namespace KingdomRogue.UI
         {
             var ev = Event.current;
             var hover = ev != null && Contains(rect, ev.mousePosition);
-            var padFocus = GamepadInput.Active && GamepadInput.UiOfferShown && index == GamepadInput.CardFocus;
+            var padFocus = GamepadInput.UiOfferShown && index == GamepadInput.CardFocus;
             Fill(rect, hover || padFocus ? _fillCardHover : _fillCard);
             if (padFocus)
                 GamepadInput.DrawFocusFrame(rect);

@@ -443,6 +443,106 @@ namespace KingdomRogue.Core
             Blocked.Clear();
         }
 
+        private static readonly Dictionary<IntPtr, ControllerMap> KeyBlocked = new();
+
+        /// <summary>Disables keyboard and mouse Rewired maps for every real player. Unity IMGUI input is not affected.</summary>
+        public static void SetKeyboardBlocked(bool on)
+        {
+            try
+            {
+                if (!on)
+                {
+                    foreach (var m in KeyBlocked.Values)
+                    {
+                        try { m.enabled = true; }
+                        catch (Exception ex) { RogueLog.Warn("[pad] restore key map: " + ex.Message); }
+                    }
+                    KeyBlocked.Clear();
+                    return;
+                }
+                if (!ReInput.isReady)
+                    return;
+                _tmp ??= new Il2CppSystem.Collections.Generic.List<ControllerMap>();
+                var all = ReInput.players.AllPlayers;
+                for (var pi = 0; pi < ReInput.players.allPlayerCount; pi++)
+                {
+                    var owner = all[pi];
+                    if (owner == null || owner.name == "System")
+                        continue;
+                    foreach (var kind in new[] { ControllerType.Keyboard, ControllerType.Mouse })
+                    {
+                        _tmp.Clear();
+                        owner.controllers.maps.GetAllMaps(kind, _tmp);
+                        for (var i = 0; i < _tmp.Count; i++)
+                        {
+                            var m = _tmp[i];
+                            if (m == null || !m.enabled || IsGameOwnedCategory(m.categoryId))
+                                continue;
+                            KeyBlocked[m.Pointer] = m;
+                            m.enabled = false;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) { RogueLog.Warn("[pad] SetKeyboardBlocked(" + on + "): " + ex.Message); }
+        }
+
+        /// <summary>P1:name, P2:name for the pads the mod is reading.</summary>
+        public static string FormatOwners()
+        {
+            if (Handles.Count == 0)
+                return "(none)";
+            var parts = new List<string>();
+            foreach (var h in Handles)
+            {
+                var who = h.OwnerIndex >= 0 ? h.OwnerIndex + 1 : 0;
+                parts.Add($"P{who}:{h.Name}");
+            }
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>Connected joysticks that Probe did not bind, with a reason.</summary>
+        public static void LogUncaptured()
+        {
+            try
+            {
+                if (!ReInput.isReady)
+                    return;
+                var bound = new HashSet<int>();
+                foreach (var h in Handles)
+                    bound.Add(h.JoyId);
+                var n = ReInput.controllers.joystickCount;
+                var all = ReInput.controllers.Joysticks;
+                for (var i = 0; i < n; i++)
+                {
+                    var joy = all[i];
+                    if (joy == null || bound.Contains(joy.id))
+                        continue;
+                    var owner = "?";
+                    try
+                    {
+                        var players = ReInput.players.AllPlayers;
+                        for (var pi = 0; pi < ReInput.players.allPlayerCount; pi++)
+                        {
+                            var rp = players[pi];
+                            if (rp == null)
+                                continue;
+                            for (var ji = 0; ji < rp.controllers.joystickCount; ji++)
+                            {
+                                var owned = rp.controllers.Joysticks[ji];
+                                if (owned != null && owned.id == joy.id)
+                                    owner = rp.id.ToString();
+                            }
+                        }
+                    }
+                    catch { }
+                    var reason = joy.isConnected ? "no Gamepad template or not assigned to a playing player" : "disconnected";
+                    RogueLog.Warn($"[pad] capture failed device={joy.hardwareName ?? joy.name} player={owner} reason={reason}");
+                }
+            }
+            catch (Exception ex) { RogueLog.Debug("LogUncaptured: " + ex.Message); }
+        }
+
         // ───────────── reserving the right stick (K24: backpack while the game keeps the pad) ─────────────
 
         /// <summary>Right-stick bindings the mod switched off (they were on); only these are switched back on.</summary>

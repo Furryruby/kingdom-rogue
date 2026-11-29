@@ -220,8 +220,7 @@ namespace KingdomRogue.Run
             var gold = 5 * Level(Gold);
             if (gold > 0)
             {
-                foreach (var p in GameAccess.ActivePlayers())
-                    GameAccess.GiveCoins(p, gold);
+                GameAccess.GiveSplit(gold, "legacy gold");
                 lines.Add($"+{gold} 金币");
             }
             var drafts = Level(Draft);

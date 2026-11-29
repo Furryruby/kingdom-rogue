@@ -102,10 +102,14 @@ namespace KingdomRogue.Systems
                 var tier = Tier;
                 if (tier < 1 || __instance == null || __instance.yieldCurrencyType != CurrencyType.Coins)
                     return;
+                var armor = ArmorChance;
+                var coin = CoinChance;
+                if (Plugin.DebugAllowed && Plugin.HarvestBondChance != null && Plugin.HarvestBondChance.Value >= 0f)
+                    armor = coin = Plugin.HarvestBondChance.Value;
                 var x = __instance.transform.position.x;
-                if (UnityEngine.Random.value < ArmorChance)
+                if (UnityEngine.Random.value < armor)
                     SpawnArmor(x, "farm");
-                if (tier >= 2 && UnityEngine.Random.value < CoinChance)
+                if (tier >= 2 && UnityEngine.Random.value < coin)
                     SpawnCoin(x, "farm");
             }
             catch (Exception ex) { RogueLog.Debug("Harvest DropCoins_Postfix: " + ex.Message); }

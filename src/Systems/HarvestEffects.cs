@@ -343,22 +343,36 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                var bonus = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
-                if (__instance == null || (bonus <= 0 && TreeBase.Count == 0))
+                var stacks = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
+                if (__instance == null || (stacks <= 0 && TreeBase.Count == 0))
                     return;
                 var ptr = __instance.Pointer;
                 var current = __instance.coinYield;
                 if (!TreeBase.TryGetValue(ptr, out var b))
                 {
-                    if (bonus <= 0)
+                    if (stacks <= 0)
                         return;
                     b = current;
                     TreeBase[ptr] = b;
                 }
-                if (current.min == b.min + bonus && current.max == b.max + bonus)
+                if (stacks <= 1)
+                {
+                    var roll = UnityEngine.Random.value;
+                    var extra = roll < 0.5f ? 1 : 0;
+                    if (current.min != b.min || current.max != b.max)
+                        __instance.coinYield = b;
+                    if (extra > 0)
+                        GameAccess.DropCoin(__instance.transform.position);
+                    RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} stacks=1 roll={roll:0.00} extra={extra} base={b.min}");
                     return;
-                __instance.coinYield = new IntRange { min = b.min + bonus, max = b.max + bonus };
-                RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} coinYield {current.min}-{current.max} -> {b.min + bonus}-{b.max + bonus} (base {b.min}-{b.max}, 伐木 +{bonus})");
+                }
+                if (current.min == b.min + 1 && current.max == b.max + 1)
+                {
+                    RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} stacks=2 roll=1.00 extra=1 base={b.min}");
+                    return;
+                }
+                __instance.coinYield = new IntRange { min = b.min + 1, max = b.max + 1 };
+                RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} stacks=2 roll=1.00 extra=1 base={b.min}");
             }
             catch (Exception ex) { RogueLog.Debug("TreeJobFinish_Prefix: " + ex.Message); }
         }

@@ -73,10 +73,16 @@ namespace KingdomRogue.Systems
             if (stats.InterestPct > 0f)
             {
                 // K26: both monarchs' purses (main + spare purse at level III+) earn one interest together, capped once, paid into the treasury.
-                var coins = 0;
-                foreach (var player in GameAccess.ActivePlayers())
-                    coins += SynergyEffects.InterestBase(player);
-                var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
+                GameAccess.SumWallets(out var c0, out var c1, out _, out _);
+                var coop = DifficultyManager.CoopNow;
+                var spare = RunManager.Run != null && stats.PurseLevel >= 3 ? RunManager.Run.SpareCoins : 0;
+                var sum = (coop ? c0 + c1 : c0) + spare;
+                var rate = coop ? stats.InterestPct * 0.5f : stats.InterestPct;
+                var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(sum * rate));
+                if (coop)
+                    RogueLog.Info($"[bank] interest coop base={(spare > 0 ? $"{c0}+{c1}+{spare}" : $"{c0}+{c1}")} rate={stats.InterestPct * 100f:0}%x0.5 -> {interest} (cap {stats.InterestCap})");
+                else
+                    RogueLog.Info($"[bank] interest base={sum} rate={stats.InterestPct * 100f:0}% -> {interest} (cap {stats.InterestCap})");
                 if (interest > 0)
                 {
                     TreasuryBank.AddInterest(interest);

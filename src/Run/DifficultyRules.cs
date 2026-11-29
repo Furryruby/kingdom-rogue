@@ -26,7 +26,11 @@ namespace KingdomRogue.Run
         public string Name;
         /// <summary>Effect lines that reach a new tier at this level.</summary>
         public CrownKind[] Adds;
-        public string Text => string.Join("；", Adds.Select(k => DifficultyManager.TierText(k, DifficultyRules.For(Level).Tier(k))));
+        /// <summary>Set when the line is not a tier of <see cref="CrownKind"/> (level 16).</summary>
+        public string CustomText;
+        public string Text => !string.IsNullOrEmpty(CustomText)
+            ? CustomText
+            : string.Join("；", Adds.Select(k => DifficultyManager.TierText(k, DifficultyRules.For(Level).Tier(k))));
     }
 
     /// <summary>Tiers of every effect line at one crown level. Cumulative, never decreasing; the numbers per tier come from cfg (<see cref="DifficultyConfig"/>).</summary>
@@ -49,7 +53,26 @@ namespace KingdomRogue.Run
 
     internal static class DifficultyRules
     {
-        public const int MaxLevel = 15;
+        public const int MaxLevel = 16;
+
+        /// <summary>Periodic negative interval. Crown 16 does not change this.</summary>
+        public static int NegativeEveryN => Math.Max(1, Plugin.DraftEveryNDawns != null ? Plugin.DraftEveryNDawns.Value : 4);
+
+        /// <summary>Periodic draft interval. Crown 16 adds one day on top of the cfg value.</summary>
+        public static int DraftEveryN
+        {
+            get
+            {
+                var n = NegativeEveryN;
+                try
+                {
+                    if (RunManager.HasRun && DifficultyManager.Level >= 16)
+                        n++;
+                }
+                catch { }
+                return Math.Max(1, n);
+            }
+        }
 
         public static readonly IReadOnlyList<CrownKindDef> Kinds = new List<CrownKindDef>
         {
@@ -72,9 +95,20 @@ namespace KingdomRogue.Run
 
         private static CrownRule BuildRule(int level)
         {
+            if (level >= 16)
+            {
+                return new CrownRule
+                {
+                    Level = level,
+                    Kind = RuleKind.Ultimate,
+                    Name = "疏筹 · 最终难度",
+                    Adds = Array.Empty<CrownKind>(),
+                    CustomText = "定期抽卡间隔 +1 天",
+                };
+            }
             var adds = Kinds.Where(d => d.Levels.Contains(level)).Select(d => d.Kind).ToArray();
             var name = string.Join(" + ", adds.Select(k => $"{Def(k).Name} {Roman(Array.IndexOf(Def(k).Levels, level) + 1)}"));
-            var kind = level == MaxLevel ? RuleKind.Ultimate : adds.Any(k => k is CrownKind.Price or CrownKind.EnemyHp) ? RuleKind.Major : RuleKind.Minor;
+            var kind = adds.Any(k => k is CrownKind.Price or CrownKind.EnemyHp) ? RuleKind.Major : RuleKind.Minor;
             return new CrownRule { Level = level, Kind = kind, Name = name, Adds = adds };
         }
 

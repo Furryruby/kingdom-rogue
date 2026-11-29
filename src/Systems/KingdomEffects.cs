@@ -135,15 +135,19 @@ namespace KingdomRogue.Systems
         {
             if (_loneKingUsed || !RunManager.IsNight)
                 return false;
-            var player = GameAccess.MainPlayer();
-            if (player == null)
-                return false;
-            var px = player.transform.position.x;
-            if (Mathf.Abs(px - victimX) > 8f)
-                return false;
-            _loneKingUsed = true;
-            AddZone(px, 8f, 5f, "孤王");
-            return true;
+            foreach (var player in GameAccess.ActivePlayers())
+            {
+                if (player == null)
+                    continue;
+                var px = player.transform.position.x;
+                if (Mathf.Abs(px - victimX) > 8f)
+                    continue;
+                _loneKingUsed = true;
+                AddZone(px, 8f, 5f, "孤王");
+                RogueLog.Info($"[loneking] player={GameAccess.PlayerIndex(player)} x={px:0}");
+                return true;
+            }
+            return false;
         }
 
         /// <summary>永恒城墙: a wall about to fall is restored to half health once per night.</summary>
@@ -224,15 +228,23 @@ namespace KingdomRogue.Systems
             }
 
             run.SacrificeActive = false;
-            if (s.SacrificeFire && player != null)
+            if (s.SacrificeFire)
             {
-                if (GameAccess.TakeCoins(player, 3) == 3)
+                var p0 = GameAccess.PlayerAt(0) ?? player;
+                var p1 = GameAccess.PlayerAt(1);
+                var from0 = GameAccess.TakeCoins(p0, 3);
+                var from1 = from0 < 3 && p1 != null && p1.Pointer != p0?.Pointer ? GameAccess.TakeCoins(p1, 3 - from0) : 0;
+                if (from0 + from1 == 3)
                 {
                     run.SacrificeActive = true;
+                    RogueLog.Info($"[sacrifice] paid {from0}+{from1}");
                     RunManager.Push("献祭之火：献出 3 金币，今晚弓箭 60% 概率造成双倍伤害", RunManager.SchoolColor(School.Blood));
                 }
                 else
                 {
+                    GameAccess.GiveCoins(p0, from0);
+                    GameAccess.GiveCoins(p1, from1);
+                    RogueLog.Info($"[sacrifice] refund {from0}+{from1} (not enough)");
                     RunManager.Push("献祭之火：金币不足，今晚没有加成", RunManager.SchoolColor(School.Blood));
                 }
             }

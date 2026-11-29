@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.5.6";
+        public const string Version = "0.6.0";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
@@ -42,6 +42,10 @@ namespace KingdomRogue
         internal static ConfigEntry<bool> LogDamage;
         internal static ConfigEntry<string> OfferCards;
         internal static ConfigEntry<float> TeleportX;
+        internal static ConfigEntry<float> HarvestBondChance;
+        internal static ConfigEntry<string> GiveNegative;
+        internal static ConfigEntry<string> SetCoins;
+        internal static ConfigEntry<string> SetStacks;
         // Purse (H2): the main purse has no capacity field in the game (it is physical), so these are tunable until measured in game.
         internal static ConfigEntry<int> PurseRefillTarget;
         internal static ConfigEntry<int> PurseRefillBelow;
@@ -82,6 +86,7 @@ namespace KingdomRogue
             else
             {
                 RunManager.Suspend();
+                try { ShopLimits.RestoreAll(); } catch { }
                 _instance.RemovePatches();
             }
             RogueLog.Info($"Mod switch: {(on ? "ON" : "OFF")}");
@@ -101,6 +106,9 @@ namespace KingdomRogue
             TryPatch("Harvest", () => HarvestEffects.Patch(_harmony));
             TryPatch("Synergy", () => SynergyEffects.Patch(_harmony));
             TryPatch("Difficulty", () => DifficultyHooks.Patch(_harmony));
+            TryPatch("ShopLimits", () => ShopLimits.Patch(_harmony));
+            TryPatch("PortalGuard", () => PortalGuard.Patch(_harmony));
+            TryPatch("StatueStack", () => StatueStack.Patch(_harmony));
             TryPatch("DraftTriggers", () => DraftTriggers.Patch(_harmony));
             TryPatch("SaveSlots", () => SaveSlotHooks.Patch(_harmony));
             _patched = true;
@@ -122,7 +130,7 @@ namespace KingdomRogue
             RogueLog.Init(Log);
             ModEnabled = Config.Bind("General", "ModEnabled", true, "mod 总开关：false 时 mod 完全不生效。可在游戏开始菜单左上角点击切换，或按 F4。");
             StartingDrafts = Config.Bind("Run", "StartingDrafts", 1, "新一局开始时获得的抽卡次数");
-            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 4, "每隔几个黎明获得一次定期抽卡（v3 起默认 4；融合卡「丰年」把这一次变成 2 次）");
+            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 4, "每隔几个黎明获得一次定期抽卡（默认 4；第 16 级王冠再 +1。定期负面仍用这个间隔，不加 1。丰年把这一次变成 2 次）");
             // v3: the old default was 1. A cfg written by an older version still says 1: move it to the new default once.
             var cfgRev = Config.Bind("Run", "ConfigRevision", 0, "内部标记，请勿修改（用于一次性迁移旧配置的默认值）");
             if (cfgRev.Value < 3)
@@ -143,6 +151,10 @@ namespace KingdomRogue
             LogDamage = BindDebug("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");
             OfferCards = BindDebug("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");
             TeleportX = BindDebug("Debug", "TeleportX", 0f, "按 Ctrl+F8 时重新读取本项，并把君主传送到该 x 坐标（Shift+F11 的价格日志里有各建筑的 x）");
+            HarvestBondChance = BindDebug("Debug", "HarvestBondChance", -1f, "丰收羁绊测试概率。-1 = 正式值（盔甲 0.5%、特殊金币 1%）。设为 1 则两者都是 100%。发布包不含此项。");
+            GiveNegative = BindDebug("Debug", "GiveNegative", "", "Alt+Shift+F8 读取。逗号分隔，如 N9:3,N10:1,N11:3。直接加上这些负面层数，不弹确认窗。");
+            SetCoins = BindDebug("Debug", "SetCoins", "", "Ctrl+Alt+F9 读取。coins1,coins2 或 coins1,coins2,gems1,gems2。把两位君主的钱袋设成这些数。");
+            SetStacks = BindDebug("Debug", "SetStacks", "", "Ctrl+Alt+F6 读取。如 voy_fleet:1。把列出的卡设成这个层数（0 = 移除）。");
             PurseCapBag = Config.Bind("Purse", "MainCapacityBag", 40, "普通钱袋的物理容量（金币数，超过会从袋口掉出）。没有字段可读，这是估计值；实测值见日志 [purse] overflow，游戏内第一次溢出后会自动校准");
             PurseCapHermes = Config.Bind("Purse", "MainCapacityHermes", 60, "赫尔墨斯钱袋的物理容量估计值（同上）");
             PurseRefillTarget = Config.Bind("Purse", "PurseRefillTarget", 0, "白天从备用钱袋补到主钱袋的目标金币数；0 = 自动（约为主钱袋容量的 90%）。补得太满会被物理挤出袋口");

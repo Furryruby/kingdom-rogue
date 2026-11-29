@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using KingdomRogue.Core;
 using KingdomRogue.Data;
@@ -177,6 +178,8 @@ namespace KingdomRogue.Systems
                 var kingdomTarget = IsKingdomTarget(go);
                 if (Plugin.LogDamage.Value && kingdomTarget && _depth == 0)
                     RogueLog.Info($"[dmg] {go.name} after hit hp={__instance.hitPoints} dead={__instance.isDead}");
+                if ((__2 & DamageSource.Arrow) != 0)
+                    AimNote(__instance);
                 if (!__instance.isDead || !RunManager.HasRun)
                     return;
                 var ptr = __instance.Pointer;
@@ -215,10 +218,24 @@ namespace KingdomRogue.Systems
                     RogueLog.Info($"[dmg] kill {go.name} src={__2} night={RunManager.IsNight} coinChance={chance:P0}");
                 if (chance > 0f && UnityEngine.Random.value < chance)
                 {
-                    GameAccess.DropCoin(__instance.transform.position);
-                    if (Plugin.LogDamage.Value)
-                        RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0})");
+                    var pos = __instance.transform.position;
+                    var inside = GameAccess.InsideWalls(pos.x);
+                    if (inside)
+                    {
+                        GameAccess.DropCoin(pos);
+                        RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0}) to=world x={pos.x:0}");
+                    }
+                    else
+                    {
+                        Player nearest = null;
+                        try { nearest = GameAccess.Kingdom?.GetNearestPlayer(pos.x); } catch { }
+                        nearest ??= GameAccess.MainPlayer();
+                        GameAccess.GiveCoins(nearest, 1);
+                        RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0}) to=purse player={GameAccess.PlayerIndex(nearest)} x={pos.x:0}");
+                    }
                 }
+                if ((__2 & DamageSource.Arrow) != 0)
+                    AimNote(__instance);
                 if (!wildlife)
                     BondEffects.OnEnemyKilled(go);
                 if (run != null && wildlife)
@@ -377,6 +394,7 @@ namespace KingdomRogue.Systems
             public float Mult;
             public float Reduce;
             public bool Crit;
+            public bool LastStand;
 
             /// <summary>Adds a "1 ± X" stat: the part above 1 is a bonus, the part below 1 a reduction.</summary>
             public void Add(float signedMult)
@@ -417,7 +435,8 @@ namespace KingdomRogue.Systems
             var origin = attacker != null ? attacker : damager;
             var player = GameAccess.MainPlayer();
             _lastKingDist = origin != null && player != null ? Mathf.Abs(origin.transform.position.x - player.transform.position.x) : -1f;
-            var nearKing = _lastKingDist >= 0f && _lastKingDist <= 8f;
+            var originX = origin != null ? origin.transform.position.x : float.NaN;
+            var nearKing = !float.IsNaN(originX) && GameAccess.NearAnyMonarch(originX, 8f);
 
             // Map-bound unit cards: no DamageSource exists for these units, so look at who is attacking (stars/arrows resolve to their shooter).
             if (origin != null)
@@ -480,8 +499,13 @@ namespace KingdomRogue.Systems
                 m.Mult *= s.RoyalArtilleryMult;
             if ((source & DamageSource.Fire) != 0)
                 m.Mult *= s.FireDamageMult;
-            if (s.LastStand && nearKing && GameAccess.Coins(player) == 0)
+            if (s.LastStand && nearKing && GameAccess.TotalCoins() == 0)
+            {
                 m.Bonus += 0.5f;
+                m.LastStand = true;
+            }
+            if ((source & DamageSource.Arrow) != 0)
+                LastArrowBonus = m.Bonus;
 
             if (origin != null && StructureManager.InBannerAura(origin.transform.position.x))
                 m.Bonus += elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.8f : 0.4f;
@@ -541,7 +565,7 @@ namespace KingdomRogue.Systems
             var k = RollMultiple(m.Bonus, out var r1);
             multiple = k;
             d *= k;
-            roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}" : "";
+            roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")}{(m.LastStand ? " laststand" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}" : "";
             if (m.Reduce > 0f)
             {
                 var r2 = UnityEngine.Random.value;
@@ -575,6 +599,28 @@ namespace KingdomRogue.Systems
                 roll += $" enemyBonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}";
             return false;
         }
+
+        public static float LastArrowBonus { get; private set; }
+
+        /// <summary>F6: the last arrow's double-damage bonus and the expected total multiplier (1 + bonus).</summary>
+        public static string ExpectationText()
+        {
+            var b = LastArrowBonus;
+            var whole = Mathf.FloorToInt(b + 1e-4f);
+            var frac = Mathf.Clamp01(b - whole);
+            var exp = 1f + b;
+            return $"<color=#BDBDBD>弓箭双倍伤害加成合计（最近一箭）{b * 100f:0}% ；总伤害倍率期望 ×{exp:0.##}（稳定 ×{1 + whole}，另有 {frac * 100f:0}% 概率再 +1 倍）。例：加成 150% → 50%×2 / 50%×3；加成 250% → 50%×3 / 50%×4。</color>";
+        }
+
+        private static readonly HashSet<int> AimHits = new();
+
+        internal static void AimNote(Damageable d)
+        {
+            if (d != null)
+                AimHits.Add(d.GetInstanceID());
+        }
+
+        internal static bool AimConsume(int id) => AimHits.Remove(id);
 
         /// <summary>1 + ⌊bonus⌋ sure multiples, plus one more with the chance of the remainder. <paramref name="r"/> = the roll, -1 when none was needed.</summary>
         private static int RollMultiple(float bonus, out float r)

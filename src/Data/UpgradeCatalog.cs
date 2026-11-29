@@ -127,11 +127,7 @@ namespace KingdomRogue.Data
                 Id = "eco_windfall", School = School.Treasury, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 99,
                 Name = "意外之财",
                 Desc = _ => "立即获得 10 枚金币",
-                OnAcquire = _ =>
-                {
-                    foreach (var p in Core.GameAccess.ActivePlayers())
-                        Core.GameAccess.GiveCoins(p, 10);
-                },
+                OnAcquire = _ => Core.GameAccess.GiveSplit(10, "windfall"),
             });
             Add(new UpgradeDef
             {
@@ -144,7 +140,7 @@ namespace KingdomRogue.Data
             {
                 Id = "eco_interest", School = School.Treasury, Tier = Tier.Advanced, Rarity = Rarity.Rare, MaxStacks = 3,
                 Name = "皇家银行",
-                Desc = n => $"每天黎明按钱袋金币的 {8 * n}% 计息（每次最多 {4 * n} 枚；双人时两位君主的钱袋合计算一次），利息不进钱袋，存进国库（城堡的银行家，按原版方式找他取回；还没有银行家时先记账，银行家出现后自动转入）",
+                Desc = n => $"每天黎明按钱袋金币的 {8 * n}% 计息（每次最多 {4 * n} 枚；双人时两人合计再 ×½，上限不变），利息不进钱袋，存进国库（城堡的银行家，按原版方式找他取回；还没有银行家时先记账，银行家出现后自动转入）{CoopHalf(BankNow())}",
                 Apply = (s, n) => { s.InterestPct += 0.08f * n; s.InterestCap += 4 * n; },
             });
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",
@@ -162,7 +158,13 @@ namespace KingdomRogue.Data
 
         private static string MoraleNow()
         {
-            try { return Run.RunManager.HasRun && Run.RunManager.Stats.TreasuryMorale ? $"。当前 +{StatApplier.MoraleBonus * 100f:0}%" : ""; }
+            try
+            {
+                if (!Run.RunManager.HasRun || !Run.RunManager.Stats.TreasuryMorale)
+                    return "";
+                var now = $"。当前 +{StatApplier.MoraleBonus * 100f:0}%";
+                return Run.DifficultyManager.CoopNow ? "。双人：两人合计 ×½" + now : now;
+            }
             catch { return ""; }
         }
 
@@ -190,9 +192,11 @@ namespace KingdomRogue.Data
                 Desc = n => $"农民与工人攻击力 +{n}，工人建造速度 +{20 * n}%",
                 Apply = (s, n) => { s.MilitiaAttackBonus += n; s.WorkerWorkTimeMult *= 1f / (1f + 0.2f * n); },
             });
-            AddCard("harvest_lumber", School.Harvest, Tier.Basic, Rarity.Common, 3, "伐木",
-                n => $"工人砍倒的每棵树多掉落 {n} 枚金币",
-                (s, n) => s.LumberCoins += n);
+            AddCard("harvest_lumber", School.Harvest, Tier.Basic, Rarity.Common, 2, "伐木",
+                n => n >= 2 ? "工人砍倒的每棵树必定多掉 1 枚金币" : "工人砍倒的每棵树 50% 概率多掉 1 枚金币",
+                (s, n) => s.LumberCoins = n);
+            AddCard("harvest_market", School.Harvest, Tier.Basic, Rarity.Common, 2, "丰收集市",
+                n => $"弓箭铺、锤子铺、镰刀铺、忍者铺、北欧盾牌摊和狂战士招募点的最大摆货 ×{(1 + 0.5 * n):0.#}（向下取整，不含枪兵铺）");
             AddBlessing("build_bless_farmer", School.Harvest, "神像祝福·农", "农民", s => s.BlessFarmer = true);
             AddCard("harvest_soil", School.Harvest, Tier.Advanced, Rarity.Rare, 2, "沃土",
                 n => $"每座农舍可开垦的农田 +{n}",
@@ -458,7 +462,7 @@ namespace KingdomRogue.Data
                 n => $"血月当晚全体友军 {40 * n}% 概率造成双倍伤害",
                 (s, n) => s.RedMoonDamageMult += 0.4f * n);
             AddCard("blood_laststand", School.Blood, Tier.Basic, Rarity.Rare, 1, "背水一战",
-                _ => "君主钱袋里没有金币时，君主附近 8 格内友军 50% 概率造成双倍伤害",
+                _ => "君主钱袋里没有金币时，君主附近 8 格内友军 50% 概率造成双倍伤害" + CoopHalf("（双人：两人钱袋合计为 0，任一君主附近 8 格）"),
                 (s, _) => s.LastStand = true);
             AddCard("blood_omen", School.Blood, Tier.Basic, Rarity.Rare, 1, "猩红预兆",
                 _ => "血月当晚获得 1 次王冠护符（抵挡 1 次对君主的攻击，不留到下一晚）",
@@ -467,7 +471,7 @@ namespace KingdomRogue.Data
                 _ => "每熬过一个血月，黎明时额外抽卡 1 次",
                 (s, _) => s.BloodGift = true);
             AddCard("blood_sacrifice", School.Blood, Tier.Advanced, Rarity.Epic, 1, "献祭之火",
-                _ => "每天黎明自动献出 3 枚金币；献祭成功后，到下个黎明前弓箭 60% 概率造成双倍伤害",
+                _ => "每天黎明自动献出 3 枚金币（双人时先扣 1P，不够再扣 2P）；献祭成功后，到下个黎明前弓箭 60% 概率造成双倍伤害",
                 (s, _) => s.SacrificeFire = true);
             AddCard("blood_pact", School.Blood, Tier.Advanced, Rarity.Epic, 1, "嗜血契约",
                 _ => "本局每存活一个血月，全体友军双倍伤害概率永久 +8%（拿卡前存活的也算）",
@@ -477,14 +481,14 @@ namespace KingdomRogue.Data
         // ───────────── 双色融合 ─────────────
         private static void AddVoyage()
         {
-            // J2: three cumulative levels. Peasants and special units cannot board (docs/调研/v3调研_单位.md), VoyageEffects turns those slots into archers.
+            // v0.6: only units the vanilla boat can carry. No peasant/special conversion.
             AddCard("voy_fleet", School.Voyage, Tier.Basic, Rarity.Rare, 3, "远洋舰队",
                 n => FleetDesc(n),
                 (s, n) =>
                 {
-                    s.BoatExtraArchers += 1; s.BoatExtraPeasants += 1;
+                    s.BoatExtraArchers += 2;
                     if (n >= 2) { s.BoatExtraFarmers += 1; s.BoatExtraWorkers += 1; }
-                    if (n >= 3) { s.BoatExtraSpecials += 1; s.BoatExtraKnights += 1; }
+                    if (n >= 3) s.BoatExtraKnights += 1;
                 });
             AddCard("voy_shipwright", School.Voyage, Tier.Basic, Rarity.Common, 2, "造船工坊",
                 n => $"造船每个部件的工时 -{25 * n}%；修好码头时额外送 {8 * n} 块船板",
@@ -503,7 +507,7 @@ namespace KingdomRogue.Data
                 _ => "登陆新岛的当晚，全体友军 30% 概率造成双倍伤害、30% 概率挡下伤害",
                 (s, _) => s.LandingBattle = true);
             AddCard("voy_searoute", School.Voyage, Tier.Advanced, Rarity.Rare, 1, "远洋商路",
-                _ => $"拿卡后每登陆一个新岛，每 4 天一次的定期抽卡永久多 1 个选项（最多 +{VoyageEffects.SeaRouteMax}）{SeaRouteNow()}",
+                _ => $"拿卡后每登陆一个新岛，每 {Run.DifficultyRules.DraftEveryN} 天一次的定期抽卡永久多 1 个选项（最多 +{VoyageEffects.SeaRouteMax}）{SeaRouteNow()}",
                 (s, _) => s.SeaRoute = true);
         }
 
@@ -528,7 +532,7 @@ namespace KingdomRogue.Data
                 "每名老兵骑士再使骑士挡下伤害概率 +2%（按人数累加，最多 15 名，合计每名 +5%）",
                 s => s.VeteranKnightPct += 0.02f);
             AddFusion("fus_seatrade", School.Voyage, School.Treasury, "海外贸易",
-                "登陆新岛时，额外获得钱袋金币 20% 的金币",
+                "登陆新岛时，额外获得钱袋金币 20% 的金币" + CoopHalf("（奇数时多出的 1 枚给 1P）"),
                 s => s.LandingTradePct += 0.2f);
             AddFusion("fus_navygun", School.Voyage, School.Siege, "海军炮手",
                 "每名老兵长枪兵再使攻城双倍伤害概率 +5%（按人数累加，最多 15 名，合计每名 +11%）",
@@ -587,7 +591,7 @@ namespace KingdomRogue.Data
                 "骑士阵亡时，周围 8 格内的友军 10 秒内无敌",
                 s => s.MartyrKnights = true);
             AddFusion("fus_artillery", School.Siege, School.Crown, "王室炮兵",
-                "君主附近 8 格内，投石机、弩炮与长矛兵伤害 ×1.5",
+                "任一君主附近 8 格内，投石机、弩炮与长矛兵伤害 ×1.5",
                 s => s.RoyalArtilleryMult *= 1.5f);
             AddFusion("fus_scorch", School.Siege, School.Blood, "焦土",
                 "火焰伤害 ×2（四舍五入），但夜间城墙 20% 概率受到双倍伤害",
@@ -639,19 +643,20 @@ namespace KingdomRogue.Data
                 "工人建造速度 ×2",
                 s => s.WorkerWorkTimeMult *= 0.5f);
             AddFusion("fus_loneking", School.Crown, School.Voyage, "孤王",
-                "每晚君主附近的友军第一次受击时，附近 8 格友军 5 秒无敌",
+                "每晚任一君主附近的友军第一次受击时，附近 8 格友军 5 秒无敌",
                 s => s.LoneKing = true);
             AddFusion("fus_usurp", School.Blood, School.Voyage, "篡位",
                 "立即获得 1 张随机王卡（无视前置，但受王卡上限限制）",
                 _ => { }, () => Run.RunManager.UsurpKing());
-            AddFusion("fus_plenty", School.Harvest, School.Hunt, "丰年",
-                "每 4 天一次的定期抽卡变成 2 次",
-                s => s.DraftsPerDawn = 2);
         }
 
         // ───────────── 王卡 ─────────────
         private static void AddKings()
         {
+            AddKing("fus_plenty", School.Harvest, Tier.King, "丰年",
+                "每 N 天一次的定期抽卡变成 2 次",
+                s => s.DraftsPerDawn = 2);
+            Get("fus_plenty").Desc = _ => $"每 {Run.DifficultyRules.DraftEveryN} 天一次的定期抽卡变成 2 次";
             AddKing("king_searuler", School.Voyage, Tier.King, "海上霸主",
                 "远洋舰队给的船位加成 ×2（原版船位不变）；登陆新岛时额外 2 次抽卡",
                 s => { s.BoatFleetMult *= 2f; s.LandingExtraDrafts += 2; });
@@ -732,18 +737,34 @@ namespace KingdomRogue.Data
         {
             string gain;
             if (n <= 1)
-                gain = "弓手 +1、村民 +1（村民上不了船，折算为弓手 +1）";
+                gain = "主船弓手槽 +2";
             else if (n == 2)
-                gain = "农民 +1、工人 +1";
+                gain = "再加工人槽 +1、农民槽 +1";
             else
+                gain = "再加骑士槽 +1（骑士或侍从都能坐）";
+            return $"第 {Math.Min(n, 3)} 级，累积：{gain}（共 3 级；1 级弓手 +2，2 级再加工人 +1 与农民 +1，3 级再加骑士 +1；海上霸主让这些加成 ×2。只加主船，不加舰队小船）";
+        }
+
+        private static string CoopHalf(string extra)
+        {
+            try
             {
-                var biome = MapUnits.Biome;
-                var special = MapUnits.SpecialUnit(biome);
-                gain = biome < 0 ? "特殊单位 +1（本图有特殊单位时；上不了船，折算为弓手 +1）、骑士 +1"
-                    : special == UnitKind.None ? "骑士 +1（本图没有特殊单位）"
-                    : $"特殊单位 +1（{MapUnits.UnitName(special)}上不了船，折算为弓手 +1）、骑士 +1";
+                if (Run.RunManager.HasRun && Run.DifficultyManager.CoopNow)
+                    return "。双人：两人合计 ×½" + extra;
             }
-            return $"第 {Math.Min(n, 3)} 级，船每级累积多载：{gain}（共 3 级；海上霸主让舰队加成 ×2）";
+            catch { }
+            return "";
+        }
+
+        private static string BankNow()
+        {
+            try
+            {
+                if (!Run.RunManager.HasRun || !Run.DifficultyManager.CoopNow)
+                    return "";
+                return "（当前按两人钱袋合计再减半）";
+            }
+            catch { return ""; }
         }
 
         private static void AddBlessing(string id, School school, string name, string role, Action<RogueStats> apply)

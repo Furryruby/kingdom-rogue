@@ -57,7 +57,7 @@ namespace KingdomRogue.Run
         /// the game is paused, the pad is switched into mod mode, F7 / B cannot collapse the panel and the backpack is locked until all are picked.
         /// Counting the queued ones keeps the pause (and the pad mode) from flickering between two consecutive choices.
         /// </summary>
-        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || NegativeEffects.ChoicePending);
+        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || NegativeEffects.ChoicePending || NegativeEffects.ConfirmOpen);
 
         /// <summary>Seconds (realtime) when the current offer appeared; pad confirm is ignored for <see cref="OfferLockSeconds"/> after it (anti mis-press).</summary>
         public static float OfferOpenedAt { get; private set; } = -100f;
@@ -128,6 +128,9 @@ namespace KingdomRogue.Run
             DetectLandChange();
             DetectDayPhase();
             DetectRedMoon();
+            Systems.DayWatch.Tick();
+            Systems.ShopLimits.Tick();
+            Systems.StatueStack.Tick();
 
             if (Run.CrownOpen && !Run.LegacyOpen)
                 DifficultyManager.PrepareCrownPanel(Run);
@@ -148,7 +151,7 @@ namespace KingdomRogue.Run
             _offerWasOpen = offerOpenNow;
 
             // No draft is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
-            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen && !NegativeEffects.ChoicePending)
+            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen && !NegativeEffects.ChoicePending && !NegativeEffects.ConfirmOpen)
             {
                 debugOfferOpen = false;
                 if (Run.PendingHeirloom > 0)
@@ -383,6 +386,19 @@ namespace KingdomRogue.Run
                 Run.VisitedLands.Add(Run.LastLand);
             var newLand = Run.VisitedLands.Add(land);
             RogueLog.Info($"Land changed {Run.LastLand} -> {land} (new={newLand}, visited=[{string.Join(",", Run.VisitedLands)}])");
+            if (Run.RedMoonTonight)
+                RogueLog.Info($"[moon] clear RedMoonTonight on land change {Run.LastLand}->{land} reason=previous island does not carry over");
+            Run.RedMoonTonight = false;
+            Run.RedMoonLand = -1;
+            if (NegativeEffects.Stacks("R6") > 0)
+            {
+                var day = 0;
+                try { day = GameAccess.Director?.CurrentDayForSpawning ?? 0; } catch { }
+                Run.BloodRushLand = land;
+                Run.BloodRushAnchor = day;
+                Systems.DifficultyHooks.OnLevelChanged();
+                RogueLog.Info($"[moon] R6 re-anchored on land {land} at spawn day {day} reason=do not shift the whole new island");
+            }
             Run.LastLand = land;
             Systems.CoinMarks.Clear("land changed");
             MapUnits.InvalidateCache();
@@ -432,6 +448,55 @@ namespace KingdomRogue.Run
         }
 
         private static bool _redMoonAnnounced;
+        private static string _moonLine;
+
+        private static void LogMoon(string why)
+        {
+            var dir = GameAccess.Director;
+            var dayType = "?";
+            var spawn = -1;
+            try
+            {
+                if (dir != null)
+                {
+                    spawn = dir.CurrentDayForSpawning;
+                    dayType = dir.GetDayTypeForDay(spawn).ToString();
+                }
+            }
+            catch { }
+            var line = $"[moon] {why} land={GameAccess.CurrentLand} spawnDay={spawn} dayType={dayType} isRedMoon={IsRedMoon} redMoonTonight={Run.RedMoonTonight} night={IsNight}";
+            if (line == _moonLine && why == "tick")
+                return;
+            _moonLine = line;
+            RogueLog.Info(line);
+        }
+
+        /// <summary>Debug: "id:stacks,id:stacks" sets owned stacks and rebuilds. Used to drop 远洋舰队 to 1.</summary>
+        public static void DebugSetStacks(string spec)
+        {
+            if (!HasRun || string.IsNullOrWhiteSpace(spec))
+                return;
+            foreach (var part in spec.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var bits = part.Split(':');
+                if (bits.Length < 2 || !int.TryParse(bits[1], out var n))
+                    continue;
+                var id = bits[0].Trim();
+                if (UpgradeCatalog.Get(id) == null)
+                {
+                    RogueLog.Warn("DebugSetStacks unknown " + id);
+                    continue;
+                }
+                if (n <= 0)
+                    Run.Picks.Remove(id);
+                else
+                    Run.Picks[id] = n;
+                RogueLog.Info($"[debug] stacks {id}={n}");
+            }
+            RebuildStats();
+            RunStore.SaveRun(Run);
+            Push("调试：已按 SetStacks 改层数", Color.cyan);
+        }
 
         private static void DetectRedMoon()
         {
@@ -444,10 +509,12 @@ namespace KingdomRogue.Run
                 Push("血月升起了！", new Color(0.9f, 0.2f, 0.25f), 6f);
             }
             IsRedMoon = red;
+            LogMoon("tick");
             if (red && IsNight && !Run.RedMoonTonight)
             {
                 Run.RedMoonTonight = true;
-                RogueLog.Info("Red moon detected tonight");
+                Run.RedMoonLand = GameAccess.CurrentLand;
+                RogueLog.Info($"Red moon detected tonight land={Run.RedMoonLand}");
                 try { Systems.SynergyEffects.OnRedMoonStart(Run, Stats); }
                 catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonStart: " + ex); }
                 MarkDirty();
@@ -476,18 +543,21 @@ namespace KingdomRogue.Run
 
             Run.DawnCount++;
             RogueLog.Info($"Dawn {Run.DawnCount}");
-            var every = Math.Max(1, Plugin.DraftEveryNDawns.Value);
+            var every = DifficultyRules.DraftEveryN;
             if (Run.DawnCount % every == 0)
             {
-                // J7: the periodic draft (every 4th dawn); 丰年 doubles exactly this one.
                 var periodic = Math.Max(1, Stats.DraftsPerDawn);
                 Run.PendingDrafts += periodic;
                 Run.PendingPeriodic += periodic;
                 Push($"第 {Run.DawnCount} 个黎明：定期抽卡 +{periodic}", new Color(1f, 0.85f, 0.4f));
                 RogueLog.Info($"Periodic draft +{periodic} at dawn {Run.DawnCount} (every {every})");
             }
-            var survivedRedMoon = Run.RedMoonTonight;
+            var survivedRedMoon = Run.RedMoonTonight && Run.RedMoonLand == GameAccess.CurrentLand;
+            if (Run.RedMoonTonight && !survivedRedMoon)
+                RogueLog.Info($"[moon] ignored carried RedMoonTonight land={Run.RedMoonLand} now={GameAccess.CurrentLand}");
             Run.RedMoonTonight = false;
+            Run.RedMoonLand = -1;
+            LogMoon("dawn");
             if (survivedRedMoon)
             {
                 Run.RedMoonsSurvived++;
@@ -816,7 +886,10 @@ namespace KingdomRogue.Run
             RogueLog.Info($"[stats] dawn={Run.DawnCount} picks={Run.PickOrder.Count} drafts={Run.PendingDrafts} " +
                           $"redMoons={Run.RedMoonsSurvived} loan={Run.LoanDawnsLeft} night={IsNight} redMoon={IsRedMoon} " +
                           $"econPoints={Stats.EconPoints} purseLevel={Stats.PurseLevel} spare={Run.SpareCoins} " +
-                          $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
+                          $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} " +
+                          $"coins1P={GameAccess.Coins(GameAccess.PlayerAt(0))} coins2P={GameAccess.Coins(GameAccess.PlayerAt(1))} " +
+                          $"gems1P={GameAccess.Gems(GameAccess.PlayerAt(0))} gems2P={GameAccess.Gems(GameAccess.PlayerAt(1))} " +
+                          $"walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
             RogueLog.Info("[stats] " + string.Join(" ", diffs));
             RogueLog.Info("[stats] picks: " + string.Join(",", Run.PickOrder));
             DumpLegacy();
