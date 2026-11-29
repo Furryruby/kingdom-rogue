@@ -81,6 +81,10 @@ namespace KingdomRogue.Run
         // ───────────── Spare purse (H2, economy bond level II+) ─────────────
         /// <summary>Coins in the spare purse (the only bond state that is saved: it is not derivable from the cards).</summary>
         public int SpareCoins { get; set; }
+        /// <summary>How much of <see cref="SpareCoins"/> came out of 1P. Old saves leave this 0 and the whole pool is treated as 1P's.</summary>
+        public int SpareFrom0 { get; set; }
+        /// <summary>How much of <see cref="SpareCoins"/> came out of 2P.</summary>
+        public int SpareFrom1 { get; set; }
         /// <summary>SpareCoins at the last game save (IslandSaveData.SerializeObjects); restored when the game loads from a save.</summary>
         public int SpareCoinsAtSave { get; set; }
 
@@ -187,8 +191,51 @@ namespace KingdomRogue.Run
         public int BestDawns { get; set; }
         public int BestPicks { get; set; }
         public HashSet<string> HermesForcedCampaigns { get; set; } = new();
-        /// <summary>Campaigns where the monarch bought the vanilla bag upgrade (CurrencyBagPayable): their Hermes bag is legitimate.</summary>
+        /// <summary>
+        /// Campaigns where a monarch bought the vanilla bag upgrade. A bare campaign key is player 0 (saves from before per-player keys).
+        /// New marks are "campaign#0" / "campaign#1".
+        /// </summary>
         public HashSet<string> HermesBoughtCampaigns { get; set; } = new();
+
+        public bool HermesBoughtFor(string campaign, int player)
+        {
+            if (string.IsNullOrEmpty(campaign))
+                return false;
+            HermesBoughtCampaigns ??= new HashSet<string>();
+            if (HermesBoughtCampaigns.Contains(campaign + "#" + player))
+                return true;
+            return player == 0 && HermesBoughtCampaigns.Contains(campaign);
+        }
+
+        public void MarkHermesBought(string campaign, int player)
+        {
+            HermesBoughtCampaigns ??= new HashSet<string>();
+            HermesBoughtCampaigns.Add(campaign + "#" + player);
+        }
+
+        public bool HermesForcedFor(string campaign, int player)
+        {
+            if (string.IsNullOrEmpty(campaign))
+                return false;
+            HermesForcedCampaigns ??= new HashSet<string>();
+            if (HermesForcedCampaigns.Contains(campaign + "#" + player))
+                return true;
+            return player == 0 && HermesForcedCampaigns.Contains(campaign);
+        }
+
+        public void MarkHermesForced(string campaign, int player)
+        {
+            HermesForcedCampaigns ??= new HashSet<string>();
+            HermesForcedCampaigns.Add(campaign + "#" + player);
+        }
+
+        public void ClearHermesForced(string campaign, int player)
+        {
+            HermesForcedCampaigns ??= new HashSet<string>();
+            HermesForcedCampaigns.Remove(campaign + "#" + player);
+            if (player == 0)
+                HermesForcedCampaigns.Remove(campaign);
+        }
 
         // ───────────── Difficulty manager (§4): highest unlocked crown level and wins per level ─────────────
         /// <summary>Highest unlocked crown level (0 = only the baseline). Missing in old meta.json = 0.</summary>

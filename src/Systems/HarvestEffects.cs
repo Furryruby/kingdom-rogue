@@ -343,22 +343,18 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                var bonus = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
-                if (__instance == null || (bonus <= 0 && TreeBase.Count == 0))
+                if (__instance == null)
                     return;
                 var ptr = __instance.Pointer;
                 var current = __instance.coinYield;
                 if (!TreeBase.TryGetValue(ptr, out var b))
                 {
-                    if (bonus <= 0)
-                        return;
-                    b = current;
-                    TreeBase[ptr] = b;
-                }
-                if (current.min == b.min + bonus && current.max == b.max + bonus)
+                    TreeBase[ptr] = current;
                     return;
-                __instance.coinYield = new IntRange { min = b.min + bonus, max = b.max + bonus };
-                RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} coinYield {current.min}-{current.max} -> {b.min + bonus}-{b.max + bonus} (base {b.min}-{b.max}, 伐木 +{bonus})");
+                }
+                // Older builds widened the yield range. Put the vanilla range back; the extra coin is a separate drop.
+                if (current.min != b.min || current.max != b.max)
+                    __instance.coinYield = b;
             }
             catch (Exception ex) { RogueLog.Debug("TreeJobFinish_Prefix: " + ex.Message); }
         }
@@ -367,10 +363,20 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (__instance != null && __instance._chopped)
-                    TreeBase.Remove(__instance.Pointer);
+                if (__instance == null || !__instance._chopped)
+                    return;
+                var stacks = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
+                TreeBase.TryGetValue(__instance.Pointer, out var b);
+                TreeBase.Remove(__instance.Pointer);
+                if (stacks <= 0)
+                    return;
+                var roll = UnityEngine.Random.value;
+                var extra = stacks >= 2 || roll < 0.5f ? 1 : 0;
+                if (extra > 0)
+                    GameAccess.DropCoin(__instance.transform.position, extra);
+                RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} stacks={stacks} roll={roll:0.00} extra={extra} base={b.min}-{b.max}");
             }
-            catch { }
+            catch (Exception ex) { RogueLog.Debug("TreeJobFinish_Postfix: " + ex.Message); }
         }
 
         // ───────────── 勤勉农夫: farmers keep farming at night and never flee ─────────────

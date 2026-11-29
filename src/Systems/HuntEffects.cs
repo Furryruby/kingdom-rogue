@@ -314,21 +314,45 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (!RunManager.HasRun || !RunManager.Stats.RabbitSnare || __instance == null)
+                if (!RunManager.HasRun || __instance == null)
+                    return;
+                var s = RunManager.Stats;
+                if (!s.RabbitSnare && !s.PerfectAim)
                     return;
                 var target = __instance._shootingTarget;
-                if (target == null || !IsRabbit(target))
+                var kind = AimKind(target);
+                var force = (s.RabbitSnare && kind == "Rabbit") || (s.PerfectAim && kind is "Rabbit" or "Deer" or "Portal" or "PortalGuard");
+                RogueLog.Info($"[aim] arrow target={kind} hit={(force ? 1 : 0)}");
+                if (!force || target == null)
                     return;
                 var d = target.GetComponent<Damageable>();
                 if (d == null || d.isDead)
                     return;
-                // The arrow still flies for the visuals; the hit lands shortly after (see Tick).
                 Pending.Add(new PendingHit { Target = d, Source = __instance.gameObject, At = Time.time + HitDelay });
             }
             catch (Exception ex)
             {
                 RogueLog.Debug("FireArrow_Postfix: " + ex.Message);
             }
+        }
+
+        private static string AimKind(GameObject go)
+        {
+            if (go == null)
+                return "none";
+            if (IsRabbit(go))
+                return "Rabbit";
+            if (go.GetComponent<Deer>() != null)
+                return "Deer";
+            if (go.GetComponent<Portal>() != null || go.GetComponentInParent<Portal>() != null)
+                return "Portal";
+            var id = go.GetInstanceID();
+            if (PortalGuard.IsRemembered(id))
+                return "PortalGuard";
+            var n = go.name ?? "";
+            if (n.IndexOf("Portal", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Portal";
+            return n;
         }
 
         public static void Tick()

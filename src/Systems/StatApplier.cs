@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using KingdomRogue.Core;
 using KingdomRogue.Data;
@@ -63,25 +64,38 @@ namespace KingdomRogue.Systems
         /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气, the bonds and the crown's 迟钝 cut are summed.</summary>
         private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, 1f + MoraleBonus + BondEffects.AttackSpeedBonus - DifficultyManager.AttackSpeedCut);
 
+        private static string _moraleSig = "";
+
         private static void UpdateMorale(RogueStats s)
         {
-            int coins = 0, gems = 0;
+            var players = GameAccess.ActivePlayers().Where(p => p != null).ToList();
+            var coop = players.Count >= 2;
+            var c0 = players.Count > 0 ? GameAccess.Coins(players[0]) : 0;
+            var c1 = players.Count > 1 ? GameAccess.Coins(players[1]) : 0;
+            var g0 = players.Count > 0 ? GameAccess.Gems(players[0]) : 0;
+            var g1 = players.Count > 1 ? GameAccess.Gems(players[1]) : 0;
             var bonus = 0f;
             if (s.TreasuryMorale)
             {
-                var w = GameAccess.MainPlayer()?.wallet;
-                if (w != null)
-                {
-                    coins = w.Coins;
-                    gems = w.Gems;
-                }
-                bonus = Mathf.Min(MoraleCap, coins * 0.01f + gems * 0.05f);
+                var raw = coop
+                    ? ((c0 + c1) * 0.01f + (g0 + g1) * 0.05f) * 0.5f
+                    : c0 * 0.01f + g0 * 0.05f;
+                bonus = Mathf.Min(MoraleCap, raw);
             }
             MoraleBonus = bonus;
-            if (Mathf.Abs(bonus - _loggedMorale) >= 0.05f || (bonus <= 0f && _loggedMorale > 0f))
+            if (coop && s.TreasuryMorale)
+            {
+                var sig = $"{c0}+{c1}/{g0}+{g1}/{bonus:0.###}";
+                if (sig != _moraleSig)
+                {
+                    _moraleSig = sig;
+                    RogueLog.Info($"[morale] coop coins={c0}+{c1} gems={g0}+{g1} -> +{bonus * 100f:0}%");
+                }
+            }
+            else if (Mathf.Abs(bonus - _loggedMorale) >= 0.05f || (bonus <= 0f && _loggedMorale > 0f))
             {
                 _loggedMorale = bonus;
-                RogueLog.Info($"[morale] coins={coins} gems={gems} -> attack speed +{bonus * 100f:0}% (cooldown x{AttackSpeedFactor:0.###})");
+                RogueLog.Info($"[morale] coins={c0} gems={g0} -> attack speed +{bonus * 100f:0}% (cooldown x{AttackSpeedFactor:0.###})");
             }
         }
 
@@ -94,6 +108,8 @@ namespace KingdomRogue.Systems
             var s = RunManager.Stats;
             Seen.Clear();
             try { UpdateMorale(s); } catch (Exception ex) { RogueLog.Debug("UpdateMorale: " + ex.Message); }
+            try { BlessingStack.LogState(s); } catch (Exception ex) { RogueLog.Debug("BlessingStack: " + ex.Message); }
+            try { ShopStock.Tick(s.ShopStockStacks); } catch (Exception ex) { RogueLog.Debug("ShopStock: " + ex.Message); }
             if (DifficultyManager.AttackSpeedCut > 0f)
                 DifficultyManager.NoteFirst(CrownKind.AttackSpeed, $"attack speed -{DifficultyManager.AttackSpeedCut:0.##} (morale +{MoraleBonus:0.##}) -> cooldown x{AttackSpeedFactor:0.###}");
             try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
@@ -175,6 +191,7 @@ namespace KingdomRogue.Systems
                 if (s.WallsideCooldownMult < 1f && KingdomEffects.NearWall(a.transform.position.x, 3f))
                     cd *= s.WallsideCooldownMult;
                 cd *= AttackSpeedFactor;
+                cd *= BlessingStack.TimeFactor(Statue.Deity.Archer, s);
                 cd = Mathf.Max(0.25f, cd);
                 var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
                 a.shootCooldownTime = b[0] * cd;
@@ -203,7 +220,7 @@ namespace KingdomRogue.Systems
         {
             var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage, k._attackDamage });
             var extra = HarvestBond.AttackBonus(k);
-            k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor;
+            k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor * BlessingStack.TimeFactor(Statue.Deity.Knight, s);
             k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult)) + extra;
             k._attackDamage = (int)b[2] + extra;
             ApplyPurse(k, clampCoins);
@@ -223,7 +240,7 @@ namespace KingdomRogue.Systems
             var w = k.Wallet;
             if (w == null)
                 return;
-            var vanilla = k.statueBuffActive ? k._statueBuffMaxCoins : k._statueBuffMaxCoins - StatueBuffCoins;
+            var vanilla = (k.statueBuffActive ? k._statueBuffMaxCoins : k._statueBuffMaxCoins - StatueBuffCoins) + BlessingStack.KnightCoinExtra(RunManager.Stats);
             if (vanilla <= 0)
                 return;
             var mult = DifficultyManager.WallHpMult;
@@ -331,17 +348,22 @@ namespace KingdomRogue.Systems
                 if (f == null)
                     continue;
                 farmers++;
-                var b = GetBase(f, () => new float[] { f._attackDamage });
+                var b = GetBase(f, () => new float[] { f._attackDamage, f._farmTime, f._forageTime });
                 f._attackDamage = (int)b[0] + s.MilitiaAttackBonus;
+                var farm = BlessingStack.TimeFactor(Statue.Deity.Farmer, s);
+                f._farmTime = b[1] * farm;
+                f._forageTime = b[2] * farm;
             }
             FarmerCount = farmers;
             foreach (var w in GameAccess.FindAll<Worker>())
             {
                 if (w == null)
                     continue;
-                var b = GetBase(w, () => new[] { w.attackDamage, w.workTime });
+                var b = GetBase(w, () => new[] { w.attackDamage, w.workTime, w.walkSpeed, w.runSpeed });
                 w.attackDamage = (int)b[0] + s.MilitiaAttackBonus;
-                w.workTime = b[1] * s.WorkerWorkTimeMult;
+                w.workTime = b[1] * s.WorkerWorkTimeMult * BlessingStack.TimeFactor(Statue.Deity.Worker, s);
+                w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s);
+                w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s);
             }
         }
 

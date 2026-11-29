@@ -207,7 +207,7 @@ namespace KingdomRogue.Core
                 var tpl = FindTemplate(joy);
                 if (tpl == null)
                 {
-                    RogueLog.Warn($"[pad] {joy.name}: no Gamepad template (hardware not recognised by Rewired); ignored");
+                    RogueLog.Warn($"[pad] takeover failed device={joy.hardwareName ?? joy.name} player={ownerIndex} reason=no Gamepad template");
                     return;
                 }
                 var h = new Handle { Joy = joy, JoyId = joy.id, Owner = owner, OwnerIndex = ownerIndex, Name = joy.hardwareName ?? joy.name ?? "?" };
@@ -408,22 +408,7 @@ namespace KingdomRogue.Core
                     Restore();
                     return;
                 }
-                _tmp ??= new Il2CppSystem.Collections.Generic.List<ControllerMap>();
-                foreach (var owner in Owners)
-                {
-                    _tmp.Clear();
-                    owner.controllers.maps.GetAllMaps(ControllerType.Joystick, _tmp);
-                    for (var i = 0; i < _tmp.Count; i++)
-                    {
-                        var m = _tmp[i];
-                        if (m == null || IsGameOwnedCategory(m.categoryId))
-                            continue;
-                        if (!m.enabled)
-                            continue;
-                        Blocked[m.Pointer] = m;
-                        m.enabled = false;
-                    }
-                }
+                BlockMaps(ControllerType.Joystick, ownersOnly: true);
             }
             catch (Exception ex)
             {
@@ -433,14 +418,162 @@ namespace KingdomRogue.Core
             }
         }
 
+        private static bool _keyboardBlocked;
+
+        /// <summary>
+        /// Gameplay keyboard maps (coin drop, move) while a mod panel is open. Menu maps stay so Esc still works.
+        /// Restoring waits until S / Down are up, otherwise a held drop key fires the moment the panel closes.
+        /// </summary>
+        public static void SetKeyboardBlocked(bool on)
+        {
+            try
+            {
+                if (!ReInput.isReady)
+                    return;
+                if (on)
+                {
+                    BlockMaps(ControllerType.Keyboard, ownersOnly: false);
+                    _keyboardBlocked = true;
+                    return;
+                }
+                if (!_keyboardBlocked)
+                    return;
+                if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
+                    return;
+                RestoreKeyboard();
+                _keyboardBlocked = false;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[pad] SetKeyboardBlocked(" + on + "): " + ex.Message);
+            }
+        }
+
+        /// <summary>Who can drive the open panel. Also logs a takeover failure for a connected pad we could not read.</summary>
+        public static void LogPanelOwners()
+        {
+            try
+            {
+                var allow = Plugin.GamepadAllowP2 == null || Plugin.GamepadAllowP2.Value;
+                Probe(allow);
+                if (ReInput.isReady)
+                {
+                    var all = ReInput.controllers.Joysticks;
+                    for (var i = 0; i < ReInput.controllers.joystickCount; i++)
+                    {
+                        var joy = all[i];
+                        if (joy == null || !joy.isConnected)
+                            continue;
+                        var known = false;
+                        foreach (var h in Handles)
+                            if (h.JoyId == joy.id)
+                                known = true;
+                        if (known)
+                            continue;
+                        RogueLog.Warn($"[pad] takeover failed device={joy.hardwareName ?? joy.name} player=-1 reason=not bound (no Gamepad template or probe skipped it)");
+                    }
+                }
+                var slots = new string[2];
+                foreach (var h in Handles)
+                {
+                    var slot = h.OwnerIndex >= 0 && h.OwnerIndex < 2 ? h.OwnerIndex : -1;
+                    if (slot < 0)
+                    {
+                        for (var i = 0; i < 2; i++)
+                            if (slots[i] == null)
+                            {
+                                slot = i;
+                                break;
+                            }
+                    }
+                    if (slot >= 0 && slots[slot] == null)
+                        slots[slot] = h.Name;
+                }
+                var parts = new List<string>();
+                for (var i = 0; i < 2; i++)
+                    if (slots[i] != null)
+                        parts.Add($"P{i + 1}:{slots[i]}");
+                if (parts.Count == 0)
+                    parts.Add("P1:keyboard");
+                RogueLog.Info("[pad] panel input owners=[" + string.Join(", ", parts) + "]");
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[pad] LogPanelOwners: " + ex.Message);
+            }
+        }
+
+        private static void BlockMaps(ControllerType type, bool ownersOnly)
+        {
+            _tmp ??= new Il2CppSystem.Collections.Generic.List<ControllerMap>();
+            if (ownersOnly)
+            {
+                foreach (var owner in Owners)
+                    BlockPlayer(owner, type);
+                return;
+            }
+            if (!ReInput.isReady)
+                return;
+            var players = ReInput.players.AllPlayers;
+            for (var pi = 0; pi < ReInput.players.allPlayerCount; pi++)
+            {
+                var p = players[pi];
+                if (p != null && p.id < 1000000 && p.name != "System")
+                    BlockPlayer(p, type);
+            }
+        }
+
+        private static void BlockPlayer(RwPlayer owner, ControllerType type)
+        {
+            _tmp.Clear();
+            owner.controllers.maps.GetAllMaps(type, _tmp);
+            for (var i = 0; i < _tmp.Count; i++)
+            {
+                var m = _tmp[i];
+                if (m == null || IsGameOwnedCategory(m.categoryId) || !m.enabled)
+                    continue;
+                Blocked[m.Pointer] = m;
+                m.enabled = false;
+            }
+        }
+
+        private static void RestoreKeyboard()
+        {
+            var drop = new List<IntPtr>();
+            foreach (var kv in Blocked)
+            {
+                try
+                {
+                    if (kv.Value != null && kv.Value.controllerType == ControllerType.Keyboard)
+                    {
+                        kv.Value.enabled = true;
+                        drop.Add(kv.Key);
+                    }
+                }
+                catch (Exception ex) { RogueLog.Warn("[pad] restore keyboard map: " + ex.Message); }
+            }
+            foreach (var k in drop)
+                Blocked.Remove(k);
+        }
+
         private static void Restore()
         {
-            foreach (var m in Blocked.Values)
+            var drop = new List<IntPtr>();
+            foreach (var kv in Blocked)
             {
-                try { m.enabled = true; }
+                try
+                {
+                    // Keyboard maps wait until the drop keys are up (SetKeyboardBlocked).
+                    if (kv.Value != null && kv.Value.controllerType == ControllerType.Keyboard)
+                        continue;
+                    if (kv.Value != null)
+                        kv.Value.enabled = true;
+                    drop.Add(kv.Key);
+                }
                 catch (Exception ex) { RogueLog.Warn("[pad] restore map: " + ex.Message); }
             }
-            Blocked.Clear();
+            foreach (var k in drop)
+                Blocked.Remove(k);
         }
 
         // ───────────── reserving the right stick (K24: backpack while the game keeps the pad) ─────────────

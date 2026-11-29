@@ -607,7 +607,7 @@ namespace KingdomRogue.Systems
                 case School.Hunt:
                     var v = HuntValue(run) * 100f;
                     return $"本局已累计：兔子 {run.BondHuntRabbits}、鹿 {run.BondHuntDeer} → 攻速 +{v:0.#}%" + (tier >= 2 ? $"、双倍伤害 +{v:0.#}%" : "") +
-                           (tier < 1 ? "（未达到 3 点，暂停累计）" : "");
+                           (tier < 1 ? "（未达到 5 点，暂停累计）" : "");
                 case School.Blood:
                     return tier < 1 ? null : BloodNight ? "今晚是血月夜，羁绊生效中" : "今晚不是血月夜";
                 case School.Voyage:

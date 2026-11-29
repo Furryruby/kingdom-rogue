@@ -26,8 +26,8 @@ namespace KingdomRogue.Systems
     internal static class SynergyEffects
     {
         public const string HermesCardId = "eco_hermes";
-        public const int Tier1Points = 3, Tier2Points = 6;
-        public static readonly int[] EconThresholds = { 4, 8, 12, 16 };
+        public const int Tier1Points = 5, Tier2Points = 11;
+        public static readonly int[] EconThresholds = { 8, 16, 24, 32 };
         public static readonly string[] Roman = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ" };
         public static readonly string[] PurseNames = { "", "大钱袋", "双钱袋", "三钱袋", "金库" };
         public static readonly string[] PurseDescs =
@@ -43,7 +43,7 @@ namespace KingdomRogue.Systems
         {
             new() { School = School.Knight, Name1 = "携剑扈从", Desc1 = "每支战争小队额外携带 1 名特殊单位（Norse 地图：狂战士）；没有可随队的特殊单位的地图（含 Shogun）改为每队 +2 名弓手",
                     Name2 = "百战之师", Desc2 = "每队携带 2 名特殊单位（无特殊单位的地图：每队 +4 名弓手）；这些额外单位享受骑士减伤与反伤的一半" },
-            new() { School = School.Hunt, Name1 = "猎获", Desc1 = $"达到 3 点后，每猎杀 1 只兔子（含北欧松鸡、松鼠）全局攻速 +0.1%，每头鹿 +0.3%（本局累计，最多 +{BondEffects.HuntCap * 100f:0}%）",
+            new() { School = School.Hunt, Name1 = "猎获", Desc1 = $"达到 5 点后，每猎杀 1 只兔子（含北欧松鸡、松鼠）全局攻速 +0.1%，每头鹿 +0.3%（本局累计，最多 +{BondEffects.HuntCap * 100f:0}%）",
                     Name2 = "猎手本色", Desc2 = "猎获累计的数值同样加到全体友军的双倍伤害概率上" },
             new() { School = School.Archery, Name1 = "火箭 Ⅰ", Desc1 = "弓手每次射击 10% 概率射出火箭（原版火箭：命中后灼烧）",
                     Name2 = "火箭 Ⅱ", Desc2 = "火箭概率提高到 25%（与「火焰箭雨」概率相加）" },
@@ -80,12 +80,16 @@ namespace KingdomRogue.Systems
                     continue;
                 if (def.IsKing)
                 {
-                    pts[(int)def.School] += 2 * kv.Value;
+                    pts[(int)def.School] += 4 * kv.Value;
                     continue;
                 }
-                pts[(int)def.School] += kv.Value;
                 if (def.School2.HasValue)
+                {
+                    pts[(int)def.School] += kv.Value;
                     pts[(int)def.School2.Value] += kv.Value;
+                    continue;
+                }
+                pts[(int)def.School] += 2 * kv.Value;
             }
             return pts;
         }
@@ -129,11 +133,11 @@ namespace KingdomRogue.Systems
                 return "";
             if (def.Id == HermesCardId)
                 return "钱袋等级 +1（不计点）";
-            var p = def.IsKing ? 2 : 1;
-            var text = $"+{p} {UpgradeCatalog.SchoolName(def.School)}";
+            if (def.IsKing)
+                return $"+4 {UpgradeCatalog.SchoolName(def.School)}";
             if (def.School2.HasValue)
-                text += $" +{p} {UpgradeCatalog.SchoolName(def.School2.Value)}";
-            return text;
+                return $"+1 {UpgradeCatalog.SchoolName(def.School)} +1 {UpgradeCatalog.SchoolName(def.School2.Value)}";
+            return $"+2 {UpgradeCatalog.SchoolName(def.School)}";
         }
 
         // ───────────── derived state ─────────────
@@ -419,29 +423,39 @@ namespace KingdomRogue.Systems
                     return true;
                 var run = RunManager.Run;
                 var s = RunManager.Stats;
-                var isMain = GameAccess.MainPlayer() != null && __instance.Pointer == GameAccess.MainPlayer().Pointer;
+                var idx = GameAccess.PlayerIndex(__instance);
+                var isMain = idx <= 0;
 
                 // Measure the physical capacity: the fallen coin has already been removed from the visual stack.
                 var key = BagKey(wallet);
                 var visual = -1;
                 try { visual = wallet._currencyBag != null ? wallet._currencyBag._currencyObjects.Count + 1 : -1; } catch { }
-                if (isMain && visual > 0 && !ObservedCap.ContainsKey(key))
+                if (visual > 0 && !ObservedCap.ContainsKey(key + idx))
                 {
-                    ObservedCap[key] = visual;
-                    RogueLog.Info($"[purse] main purse capacity measured: bag={key} capacity={visual} (wallet coins {wallet.Coins}) — estimate was {(key == "Hermes" ? Plugin.PurseCapHermes.Value : Plugin.PurseCapBag.Value)}");
+                    ObservedCap[key + idx] = visual;
+                    RogueLog.Info($"[purse] player={idx} purse capacity measured: bag={key} capacity={visual} (wallet coins {wallet.Coins})");
                 }
                 if (_overflowLogs++ < 40)
-                    RogueLog.Info($"[purse] overflow #{_overflowLogs}: main coins={wallet.Coins} visual={visual} bag={key} spare={run.SpareCoins} level={s.PurseLevel} isMain={isMain}");
+                    RogueLog.Info($"[purse] overflow #{_overflowLogs}: player={idx} coins={wallet.Coins} visual={visual} bag={key} spare={run.SpareCoins} level={s.PurseLevel} isMain={isMain}");
 
-                if (!isMain || s.PurseLevel < 2)
+                if (s.PurseLevel < 2 || idx < 0)
                     return true;
-                var cap = SpareCap(s, wallet);
+                SyncSpare(run);
+                var capWallet = GameAccess.MainPlayer()?.wallet ?? wallet;
+                var cap = SpareCap(s, capWallet);
                 if (run.SpareCoins >= cap)
-                    return true; // spare purse full too: vanilla drops the coin
-                // Without removing the coin the wallet would still hold it and the bag would re-drip it, falling out again forever.
+                {
+                    RogueLog.Info($"[purse] overflow player={idx} spare full -> vanilla");
+                    return true;
+                }
                 wallet.RemoveCurrency(CurrencyType.Coins, 1);
-                run.SpareCoins++;
+                if (idx <= 0)
+                    run.SpareFrom0++;
+                else
+                    run.SpareFrom1++;
+                run.SpareCoins = run.SpareFrom0 + run.SpareFrom1;
                 RunManager.MarkDirty();
+                RogueLog.Info($"[purse] overflow player={idx} -> spare {run.SpareCoins}/{cap}");
                 return false;
             }
             catch (Exception ex)
@@ -451,40 +465,66 @@ namespace KingdomRogue.Systems
             }
         }
 
+        private static void SyncSpare(RunState run)
+        {
+            if (run.SpareFrom0 + run.SpareFrom1 == run.SpareCoins)
+                return;
+            if (run.SpareFrom0 == 0 && run.SpareFrom1 == 0 && run.SpareCoins > 0)
+                run.SpareFrom0 = run.SpareCoins;
+            else
+                run.SpareCoins = run.SpareFrom0 + run.SpareFrom1;
+        }
+
         private static void PurseTick()
         {
             var run = RunManager.Run;
             var s = RunManager.Stats;
+            SyncSpare(run);
             if (s.PurseLevel < 2 || run.SpareCoins <= 0 || RunManager.IsNight)
             {
                 _refilling = false;
                 return;
             }
-            var w = GameAccess.MainPlayer()?.wallet;
-            if (w == null || Time.time < _nextRefill)
+            if (Time.time < _nextRefill)
                 return;
-            var coins = w.Coins;
-            var cap = MainCap(w);
-            var target = Plugin.PurseRefillTarget.Value > 0 ? Plugin.PurseRefillTarget.Value : (int)(cap * 0.9f);
-            var below = Plugin.PurseRefillBelow.Value > 0 ? Plugin.PurseRefillBelow.Value : cap / 2;
-            if (!_refilling && coins >= below)
-                return;
-            if (coins >= target)
+            var moved = 0;
+            foreach (var player in GameAccess.ActivePlayers())
+            {
+                if (player?.wallet == null)
+                    continue;
+                var idx = GameAccess.PlayerIndex(player);
+                var from = idx <= 0 ? run.SpareFrom0 : run.SpareFrom1;
+                if (from <= 0)
+                    continue;
+                var w = player.wallet;
+                var coins = w.Coins;
+                var cap = MainCap(w);
+                var target = Plugin.PurseRefillTarget.Value > 0 ? Plugin.PurseRefillTarget.Value : (int)(cap * 0.9f);
+                var below = Plugin.PurseRefillBelow.Value > 0 ? Plugin.PurseRefillBelow.Value : cap / 2;
+                if (coins >= below || coins >= target)
+                    continue;
+                var n = Math.Min(Math.Min(from, target - coins), 20);
+                if (n <= 0)
+                    continue;
+                w.AddCurrency(CurrencyType.Coins, n);
+                if (idx <= 0)
+                    run.SpareFrom0 -= n;
+                else
+                    run.SpareFrom1 -= n;
+                moved += n;
+                RogueLog.Info($"[purse] refill player={idx} +{n}: {coins} -> {coins + n} (target {target}, below {below}, cap {cap})");
+            }
+            if (moved <= 0)
             {
                 _refilling = false;
                 return;
             }
+            run.SpareCoins = run.SpareFrom0 + run.SpareFrom1;
             _refilling = true;
-            // Batches of at most 20: the bag drips one visual coin per 0.15s and too many at once get squeezed out of the opening.
-            var n = Math.Min(Math.Min(run.SpareCoins, target - coins), 20);
-            if (n <= 0)
-                return;
-            w.AddCurrency(CurrencyType.Coins, n);
-            run.SpareCoins -= n;
             RunManager.MarkDirty();
-            _nextRefill = Time.time + 0.6f + n * 0.15f;
+            _nextRefill = Time.time + 0.6f + moved * 0.15f;
             PlayChime();
-            RogueLog.Info($"[purse] refill +{n}: main {coins} -> {coins + n} (target {target}, below {below}, cap {cap}), spare now {run.SpareCoins}");
+            RogueLog.Info($"[purse] refill spare now {run.SpareCoins}");
         }
 
         /// <summary>After a level drop the spare purse may hold more than its new capacity: the excess falls at the monarch's feet.</summary>
@@ -507,6 +547,11 @@ namespace KingdomRogue.Systems
                 return;
             }
             run.SpareCoins = cap;
+            var over = run.SpareFrom0 + run.SpareFrom1 - cap;
+            var cut0 = Math.Min(run.SpareFrom0, Math.Max(0, over));
+            run.SpareFrom0 -= cut0;
+            over -= cut0;
+            run.SpareFrom1 = Math.Max(0, run.SpareFrom1 - over);
             GameAccess.DropCoin(player.transform.position, excess, selfDropped: true);
             RunManager.MarkDirty();
             RunManager.Push($"钱袋降级：{excess} 枚备用金币掉在脚下", RunManager.SchoolColor(School.Treasury), 7f);
@@ -1110,7 +1155,8 @@ namespace KingdomRogue.Systems
         {
             var sb = new StringBuilder();
             sb.AppendLine("<b><color=#FFD54F>流派羁绊</color></b>　<color=#9E9E9E>（Tab 下一页「负面效果」，Shift+Tab 上一页）</color>");
-            sb.AppendLine("<color=#9E9E9E>计点：每张卡每层给所属流派 1 点；融合卡两个流派各 1 点；王卡 / 进阶王卡各 2 点；「赫尔墨斯钱袋」不计点。点数随持有的卡实时变化。</color>");
+            sb.AppendLine(DamageHooks.ExpectationText());
+            sb.AppendLine("<color=#9E9E9E>计点：单流派每层 2 点；融合卡两个流派各 1 点；王卡 4 点；「赫尔墨斯钱袋」不计点。点数随持有的卡实时变化。</color>");
             sb.AppendLine();
             var pts = s.SchoolPoints;
 

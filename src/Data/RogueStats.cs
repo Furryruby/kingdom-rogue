@@ -99,6 +99,8 @@ namespace KingdomRogue.Data
         public int ExtraFarmlandsPerFarmhouse;
         /// <summary>伐木: extra coins on every tree a worker chops down.</summary>
         public int LumberCoins;
+        /// <summary>丰收集市 stacks (0–2). Shop caps are applied at runtime, not baked into the vanilla save.</summary>
+        public int ShopStockStacks;
         /// <summary>勤勉农夫: farmers keep farming at night and never flee.</summary>
         public bool TirelessFarmers;
         public float FarmYieldMult = 1f;

@@ -215,9 +215,21 @@ namespace KingdomRogue.Systems
                     RogueLog.Info($"[dmg] kill {go.name} src={__2} night={RunManager.IsNight} coinChance={chance:P0}");
                 if (chance > 0f && UnityEngine.Random.value < chance)
                 {
-                    GameAccess.DropCoin(__instance.transform.position);
-                    if (Plugin.LogDamage.Value)
-                        RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0})");
+                    var pos = __instance.transform.position;
+                    var inside = KingdomEffects.InsideWalls(pos.x);
+                    if (inside)
+                    {
+                        GameAccess.DropCoin(pos);
+                        RogueLog.Info($"[dmg] kill coin from {__instance.name} to=entity (chance {chance:P0})");
+                    }
+                    else
+                    {
+                        Player nearest = null;
+                        try { nearest = GameAccess.Kingdom?.GetNearestPlayer(pos.x); } catch { }
+                        nearest ??= GameAccess.MainPlayer();
+                        GameAccess.GiveCoins(nearest, 1);
+                        RogueLog.Info($"[dmg] kill coin from {__instance.name} to=purse player={GameAccess.PlayerIndex(nearest)} (chance {chance:P0})");
+                    }
                 }
                 if (!wildlife)
                     BondEffects.OnEnemyKilled(go);
@@ -362,6 +374,18 @@ namespace KingdomRogue.Systems
         }
 
         private static float _lastKingDist = -1f;
+        private static bool _lastStandHit;
+        public static float LastBonus { get; private set; }
+        public static bool HasLastBonus { get; private set; }
+
+        /// <summary>F6 line. Uses the last resolved outgoing bonus so it matches the combat log; before any hit, the standing global bonus.</summary>
+        public static string ExpectationText()
+        {
+            var s = RunManager.Stats;
+            var bonus = HasLastBonus ? LastBonus : Math.Max(0f, (s?.GlobalOutgoingMult ?? 1f) - 1f);
+            var note = HasLastBonus ? "" : "　<color=#9E9E9E>尚未打出伤害，这是常驻加成；打出后改为最近一次</color>";
+            return $"<b>加成合计</b> +{bonus * 100f:0}%　<b>总伤害倍率期望</b> ×{1f + bonus:0.##}（暴击另计）{note}";
+        }
 
         /// <summary>登陆战: the night after landing on a new island.</summary>
         private static bool LandingBattleNow => RunManager.Stats.LandingBattle && RunManager.IsNight && RunManager.Run is { LandingBattleTonight: true };
@@ -393,6 +417,7 @@ namespace KingdomRogue.Systems
 
         private static HitMods OutgoingMods(GameObject damager, DamageSource source, GameObject victim)
         {
+            _lastStandHit = false;
             var s = RunManager.Stats;
             var run = RunManager.Run;
             var m = new HitMods { Mult = 1f };
@@ -415,9 +440,28 @@ namespace KingdomRogue.Systems
             var attacker = ResolveAttacker(damager);
             var elite = EliteUnits.KindOf(attacker);
             var origin = attacker != null ? attacker : damager;
-            var player = GameAccess.MainPlayer();
-            _lastKingDist = origin != null && player != null ? Mathf.Abs(origin.transform.position.x - player.transform.position.x) : -1f;
-            var nearKing = _lastKingDist >= 0f && _lastKingDist <= 8f;
+            _lastKingDist = -1f;
+            var nearKing = false;
+            var allBroke = true;
+            var anyPlayer = false;
+            if (origin != null)
+            {
+                foreach (var p in GameAccess.ActivePlayers())
+                {
+                    if (p == null)
+                        continue;
+                    anyPlayer = true;
+                    if (GameAccess.Coins(p) > 0)
+                        allBroke = false;
+                    var dist = Mathf.Abs(origin.transform.position.x - p.transform.position.x);
+                    if (_lastKingDist < 0f || dist < _lastKingDist)
+                        _lastKingDist = dist;
+                    if (dist <= 8f)
+                        nearKing = true;
+                }
+            }
+            if (!anyPlayer)
+                allBroke = false;
 
             // Map-bound unit cards: no DamageSource exists for these units, so look at who is attacking (stars/arrows resolve to their shooter).
             if (origin != null)
@@ -480,8 +524,11 @@ namespace KingdomRogue.Systems
                 m.Mult *= s.RoyalArtilleryMult;
             if ((source & DamageSource.Fire) != 0)
                 m.Mult *= s.FireDamageMult;
-            if (s.LastStand && nearKing && GameAccess.Coins(player) == 0)
+            if (s.LastStand && nearKing && allBroke)
+            {
                 m.Bonus += 0.5f;
+                _lastStandHit = true;
+            }
 
             if (origin != null && StructureManager.InBannerAura(origin.transform.position.x))
                 m.Bonus += elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.8f : 0.4f;
@@ -541,7 +588,9 @@ namespace KingdomRogue.Systems
             var k = RollMultiple(m.Bonus, out var r1);
             multiple = k;
             d *= k;
-            roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}" : "";
+            LastBonus = m.Bonus;
+            HasLastBonus = true;
+            roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}{(_lastStandHit ? " laststand" : "")}" : "";
             if (m.Reduce > 0f)
             {
                 var r2 = UnityEngine.Random.value;

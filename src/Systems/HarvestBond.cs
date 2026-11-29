@@ -19,7 +19,18 @@ namespace KingdomRogue.Systems
     internal static class HarvestBond
     {
         public const int CapPerCoin = 6, AttackPerCoin = 2;
-        public const float ArmorChance = 0.005f, CoinChance = 0.01f;
+        public static float ArmorChance => BondChance(0.005f);
+        public static float CoinChance => BondChance(0.01f);
+
+        private static float BondChance(float formal)
+        {
+            var raw = Plugin.HarvestBondChance?.Value;
+            if (string.IsNullOrWhiteSpace(raw))
+                return formal;
+            if (float.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p) && p > 0f)
+                return p >= 1f ? 1f : p;
+            return formal;
+        }
         private const float TickInterval = 0.5f, PickRange = 1.2f, StallSeconds = 12f, RestoreDelay = 3f;
         private static readonly Color CoinTint = new(1f, 0.82f, 0.15f);
 

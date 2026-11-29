@@ -57,7 +57,7 @@ namespace KingdomRogue.Run
         /// the game is paused, the pad is switched into mod mode, F7 / B cannot collapse the panel and the backpack is locked until all are picked.
         /// Counting the queued ones keeps the pause (and the pad mode) from flickering between two consecutive choices.
         /// </summary>
-        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || NegativeEffects.ChoicePending);
+        public static bool DraftPending => HasRun && (Run.CurrentOffer.Count > 0 || Run.PendingDrafts > 0 || Run.PendingHeirloom > 0 || NegativeEffects.ChoicePending || NegativeEffects.NoticePending);
 
         /// <summary>Seconds (realtime) when the current offer appeared; pad confirm is ignored for <see cref="OfferLockSeconds"/> after it (anti mis-press).</summary>
         public static float OfferOpenedAt { get; private set; } = -100f;
@@ -65,6 +65,7 @@ namespace KingdomRogue.Run
         public static bool OfferLocked => Time.realtimeSinceStartup < OfferOpenedAt + OfferLockSeconds;
         private static bool _offerWasOpen;
         private static float _offerRemindAt;
+        private static int _offerDeferDawn = -1;
         private static string OfferKind => Run.OfferIsHeirloom ? "heirloom" : "draft";
 
         /// <summary>K16: the F6 / Y details panel (MOD 菜单) is on screen; written every frame by RogueDriver.</summary>
@@ -82,6 +83,8 @@ namespace KingdomRogue.Run
         {
             ContractPause.ForceRelease();
             DifficultyManager.Restore("mod switched off");
+            try { Systems.ShopStock.RestoreAll(); }
+            catch (Exception ex) { RogueLog.Warn("Suspend: shop caps: " + ex.Message); }
             try
             {
                 if (Run != null)
@@ -148,7 +151,12 @@ namespace KingdomRogue.Run
             _offerWasOpen = offerOpenNow;
 
             // No draft is generated while the legacy shop or the crown panel is open: the first draft comes after both are confirmed.
-            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen && !NegativeEffects.ChoicePending)
+            if ((NegativeEffects.ChoicePending || NegativeEffects.NoticePending) && Run.PendingDrafts > 0 && Run.CurrentOffer.Count == 0 && _offerDeferDawn != Run.DawnCount)
+            {
+                _offerDeferDawn = Run.DawnCount;
+                RogueLog.Info($"[offer] deferred: a 先见 choice or confirm popup is open, {Run.PendingDrafts} draft(s) waiting");
+            }
+            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen && !NegativeEffects.ChoicePending && !NegativeEffects.NoticePending)
             {
                 debugOfferOpen = false;
                 if (Run.PendingHeirloom > 0)
@@ -383,6 +391,18 @@ namespace KingdomRogue.Run
                 Run.VisitedLands.Add(Run.LastLand);
             var newLand = Run.VisitedLands.Add(land);
             RogueLog.Info($"Land changed {Run.LastLand} -> {land} (new={newLand}, visited=[{string.Join(",", Run.VisitedLands)}])");
+            try
+            {
+                var day = GameAccess.Director != null && GameAccess.Director.IsDaytime;
+                if (!first && day && Run.RedMoonTonight)
+                {
+                    Run.RedMoonTonight = false;
+                    RogueLog.Info($"[moon] land={land} phase=day cleared RedMoonTonight reason=land-change (previous island does not count)");
+                }
+                else if (!first)
+                    RogueLog.Info($"[moon] land={land} phase={(day ? "day" : "night")} isRedMoon={IsRedMoon} redTonight={Run.RedMoonTonight}");
+            }
+            catch (Exception ex) { RogueLog.Debug("[moon] land change: " + ex.Message); }
             Run.LastLand = land;
             Systems.CoinMarks.Clear("land changed");
             MapUnits.InvalidateCache();
@@ -476,7 +496,7 @@ namespace KingdomRogue.Run
 
             Run.DawnCount++;
             RogueLog.Info($"Dawn {Run.DawnCount}");
-            var every = Math.Max(1, Plugin.DraftEveryNDawns.Value);
+            var every = Intervals.DraftDays();
             if (Run.DawnCount % every == 0)
             {
                 // J7: the periodic draft (every 4th dawn); 丰年 doubles exactly this one.
@@ -732,6 +752,56 @@ namespace KingdomRogue.Run
         }
 
         /// <summary>Offers the card ids listed in the config, ignoring prerequisites, to test specific cards.</summary>
+        private static string CoinPair()
+        {
+            var players = GameAccess.ActivePlayers().ToList();
+            var c0 = players.Count > 0 ? GameAccess.Coins(players[0]) : 0;
+            var c1 = players.Count > 1 ? GameAccess.Coins(players[1]) : 0;
+            var g0 = players.Count > 0 ? GameAccess.Gems(players[0]) : 0;
+            var g1 = players.Count > 1 ? GameAccess.Gems(players[1]) : 0;
+            return $"coins1P={c0} coins2P={c1} gems1P={g0} gems2P={g1} ";
+        }
+
+        /// <summary>Ctrl+Alt+F6: set card stacks from Debug.SetCardStacks ("id:n,id:n") and rebuild.</summary>
+        public static void DebugSetCardStacks(string csv)
+        {
+            if (!HasRun || string.IsNullOrWhiteSpace(csv))
+                return;
+            foreach (var raw in csv.Split(','))
+            {
+                var part = raw.Trim();
+                var colon = part.IndexOf(':');
+                if (colon <= 0)
+                    continue;
+                var id = part.Substring(0, colon).Trim();
+                if (!int.TryParse(part.Substring(colon + 1).Trim(), out var n))
+                    continue;
+                var def = UpgradeCatalog.Get(id);
+                if (def == null)
+                {
+                    RogueLog.Warn("[debug] unknown card " + id);
+                    continue;
+                }
+                n = Math.Max(0, Math.Min(def.MaxStacks, n));
+                if (n <= 0)
+                {
+                    Run.Picks.Remove(id);
+                    Run.PickOrder.RemoveAll(x => x == id);
+                }
+                else
+                {
+                    Run.Picks[id] = n;
+                    if (!Run.PickOrder.Contains(id))
+                        Run.PickOrder.Add(id);
+                }
+                RogueLog.Info($"[debug] set {id}={n}");
+            }
+            RebuildStats();
+            Systems.StatApplier.ForceNextTick();
+            MarkDirty();
+            Push("调试：卡牌层数已设置", Color.cyan);
+        }
+
         public static void DebugOfferConfigured()
         {
             if (!HasRun)
@@ -816,7 +886,9 @@ namespace KingdomRogue.Run
             RogueLog.Info($"[stats] dawn={Run.DawnCount} picks={Run.PickOrder.Count} drafts={Run.PendingDrafts} " +
                           $"redMoons={Run.RedMoonsSurvived} loan={Run.LoanDawnsLeft} night={IsNight} redMoon={IsRedMoon} " +
                           $"econPoints={Stats.EconPoints} purseLevel={Stats.PurseLevel} spare={Run.SpareCoins} " +
-                          $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
+                          $"knightThornsDmg={DamageHooks.KnightThornsDamage(Stats)} land={GameAccess.CurrentLand} coins={GameAccess.Coins(GameAccess.MainPlayer())} " +
+                          CoinPair() +
+                          $" walls={Systems.KingdomEffects.WallCount} strongWalls={Systems.KingdomEffects.StrongWalls} farmlands={Systems.StatApplier.FarmlandCount} kingX={GameAccess.MainPlayer()?.transform.position.x:F1}");
             RogueLog.Info("[stats] " + string.Join(" ", diffs));
             RogueLog.Info("[stats] picks: " + string.Join(",", Run.PickOrder));
             DumpLegacy();
@@ -832,6 +904,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Warn("SynergyDump: " + ex.Message); }
             try { Systems.RogueDebug.DumpNear(); Systems.RogueDebug.DumpFarms(); Systems.RogueDebug.DumpUnits(); }
             catch (Exception ex) { RogueLog.Warn("DebugTools dump: " + ex.Message); }
+            try { Systems.ShopStock.Dump(); }
+            catch (Exception ex) { RogueLog.Warn("ShopDump: " + ex.Message); }
             Push("调试：属性已写入日志", Color.cyan);
         }
 

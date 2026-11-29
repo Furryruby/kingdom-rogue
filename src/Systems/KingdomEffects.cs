@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KingdomRogue.Core;
 using KingdomRogue.Data;
 using KingdomRogue.Run;
@@ -135,15 +136,43 @@ namespace KingdomRogue.Systems
         {
             if (_loneKingUsed || !RunManager.IsNight)
                 return false;
-            var player = GameAccess.MainPlayer();
-            if (player == null)
-                return false;
-            var px = player.transform.position.x;
-            if (Mathf.Abs(px - victimX) > 8f)
+            Player near = null;
+            foreach (var p in GameAccess.ActivePlayers())
+            {
+                if (p != null && Mathf.Abs(p.transform.position.x - victimX) <= 8f)
+                {
+                    near = p;
+                    break;
+                }
+            }
+            if (near == null)
                 return false;
             _loneKingUsed = true;
-            AddZone(px, 8f, 5f, "孤王");
+            AddZone(near.transform.position.x, 8f, 5f, "孤王");
             return true;
+        }
+
+        /// <summary>True when x is between the outermost walls. No walls counts as inside.</summary>
+        public static bool InsideWalls(float x)
+        {
+            var xs = new List<float>();
+            foreach (var w in GameAccess.FindAll<Wall>())
+            {
+                if (w == null || !w.gameObject.activeInHierarchy)
+                    continue;
+                xs.Add(w.transform.position.x);
+            }
+            if (xs.Count == 0)
+                return true;
+            var min = xs.Min();
+            var max = xs.Max();
+            if (Mathf.Abs(max - min) < 0.5f)
+            {
+                if (min < 0f)
+                    return x >= min && x <= 0f;
+                return x >= 0f && x <= max;
+            }
+            return x >= min && x <= max;
         }
 
         /// <summary>永恒城墙: a wall about to fall is restored to half health once per night.</summary>
@@ -224,16 +253,28 @@ namespace KingdomRogue.Systems
             }
 
             run.SacrificeActive = false;
-            if (s.SacrificeFire && player != null)
+            if (s.SacrificeFire)
             {
-                if (GameAccess.TakeCoins(player, 3) == 3)
+                var players = GameAccess.ActivePlayers().Where(p => p != null).ToList();
+                var p0 = players.Count > 0 ? players[0] : player;
+                var p1 = players.Count > 1 ? players[1] : null;
+                var c0 = GameAccess.Coins(p0);
+                var c1 = p1 != null ? GameAccess.Coins(p1) : 0;
+                if (p0 == null || c0 + c1 < 3)
                 {
-                    run.SacrificeActive = true;
-                    RunManager.Push("献祭之火：献出 3 金币，今晚弓箭 60% 概率造成双倍伤害", RunManager.SchoolColor(School.Blood));
+                    RogueLog.Info($"[sacrifice] skipped have={c0}+{c1}");
+                    RunManager.Push("献祭之火：金币不足，今晚没有加成", RunManager.SchoolColor(School.Blood));
                 }
                 else
                 {
-                    RunManager.Push("献祭之火：金币不足，今晚没有加成", RunManager.SchoolColor(School.Blood));
+                    var t0 = Math.Min(3, c0);
+                    var t1 = 3 - t0;
+                    GameAccess.TakeCoins(p0, t0);
+                    if (t1 > 0)
+                        GameAccess.TakeCoins(p1, t1);
+                    run.SacrificeActive = true;
+                    RogueLog.Info($"[sacrifice] took 1P={t0} 2P={t1}");
+                    RunManager.Push("献祭之火：献出 3 金币，今晚弓箭 60% 概率造成双倍伤害", RunManager.SchoolColor(School.Blood));
                 }
             }
 

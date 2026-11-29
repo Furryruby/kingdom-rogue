@@ -26,7 +26,8 @@ namespace KingdomRogue.Run
         public string Name;
         /// <summary>Effect lines that reach a new tier at this level.</summary>
         public CrownKind[] Adds;
-        public string Text => string.Join("；", Adds.Select(k => DifficultyManager.TierText(k, DifficultyRules.For(Level).Tier(k))));
+        public string CustomText;
+        public string Text => CustomText ?? string.Join("；", Adds.Select(k => DifficultyManager.TierText(k, DifficultyRules.For(Level).Tier(k))));
     }
 
     /// <summary>Tiers of every effect line at one crown level. Cumulative, never decreasing; the numbers per tier come from cfg (<see cref="DifficultyConfig"/>).</summary>
@@ -49,7 +50,7 @@ namespace KingdomRogue.Run
 
     internal static class DifficultyRules
     {
-        public const int MaxLevel = 15;
+        public const int MaxLevel = 16;
 
         public static readonly IReadOnlyList<CrownKindDef> Kinds = new List<CrownKindDef>
         {
@@ -72,15 +73,24 @@ namespace KingdomRogue.Run
 
         private static CrownRule BuildRule(int level)
         {
+            if (level == 16)
+                return new CrownRule
+                {
+                    Level = 16,
+                    Kind = RuleKind.Ultimate,
+                    Name = "疏期",
+                    Adds = Array.Empty<CrownKind>(),
+                    CustomText = "定期抽卡间隔 +1 天",
+                };
             var adds = Kinds.Where(d => d.Levels.Contains(level)).Select(d => d.Kind).ToArray();
             var name = string.Join(" + ", adds.Select(k => $"{Def(k).Name} {Roman(Array.IndexOf(Def(k).Levels, level) + 1)}"));
-            var kind = level == MaxLevel ? RuleKind.Ultimate : adds.Any(k => k is CrownKind.Price or CrownKind.EnemyHp) ? RuleKind.Major : RuleKind.Minor;
+            var kind = adds.Any(k => k is CrownKind.Price or CrownKind.EnemyHp) ? RuleKind.Major : RuleKind.Minor;
             return new CrownRule { Level = level, Kind = kind, Name = name, Adds = adds };
         }
 
         private static string Roman(int n) => n switch { 1 => "Ⅰ", 2 => "Ⅱ", 3 => "Ⅲ", _ => n.ToString() };
 
-        /// <summary>The paired big cuts (price +1/+2 next to small-enemy health +1/+2) and level 15, marked in the panel.</summary>
+        /// <summary>Price / enemy-health steps, and level 16 (疏期). Level 15 is a normal minor step.</summary>
         public static bool IsBigStep(int level) => Rule(level) is { } r && r.Kind != RuleKind.Minor;
 
         private static CrownKindDef K(CrownKind kind, string id, string name, params int[] levels) =>
@@ -116,7 +126,7 @@ namespace KingdomRogue.Run
 
         public static readonly IReadOnlyList<StartOption> Blessings = new List<StartOption>
         {
-            new() { Id = BGold, Name = "充盈国库", Desc = "开局 +15 金币" },
+            new() { Id = BGold, Name = "充盈国库", Desc = "开局合计 +15 金币（双人平分，余数给 1P）" },
             new() { Id = BGuard, Name = "老练卫队", Desc = "开局 +3 名弓手" },
             new() { Id = BProphet, Name = "先知", Desc = "开局多 1 次抽卡" },
             new() { Id = BCraft, Name = "工匠先行", Desc = "开局所有城墙 +1 级（受科技限制）" },

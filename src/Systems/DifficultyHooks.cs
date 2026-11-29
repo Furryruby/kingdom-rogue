@@ -42,8 +42,7 @@ namespace KingdomRogue.Systems
                     prefix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollApplyData_Prefix)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollApplyData_Postfix))));
             Try("Troll.HandleOnDeath", () =>
                 harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.HandleOnDeath)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(TrollDeath_Postfix))));
-            Try("Troll.ShouldRetreat", () =>
-                harmony.Patch(AccessTools.Method(typeof(Troll), nameof(Troll.ShouldRetreat)), postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(ShouldRetreat_Postfix))));
+            // Portal guard waves (N9–N11) are patched from Plugin via PortalGuard.Patch.
             Try("EnemyManager.SpawnWave", () =>
             {
                 var m = AccessTools.Method(typeof(EnemyManager), nameof(EnemyManager.SpawnWave));
@@ -184,9 +183,9 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (_noonSpawning)
+                if (PortalGuard.InWave && __0 != null && PortalGuard.IsGuardWave(__0.type))
                 {
-                    ShapeNoonWave(__result);
+                    PortalGuard.Scale(__result, __0);
                     return;
                 }
                 if (__result == null || __result.Count == 0 || __0 == null || !IsAttackWave(__0.type))
@@ -299,87 +298,6 @@ namespace KingdomRogue.Systems
                 Swallowed.Clear();
         }
 
-        private static readonly HashSet<int> LoggedRaiderHolds = new();
-
-        /// <summary>K8 N6 白日骚扰: the afternoon raiders keep attacking until nightfall instead of turning back because it is daytime (a raider carrying loot still leaves).</summary>
-        private static void ShouldRetreat_Postfix(Troll __instance, ref bool __result)
-        {
-            if (!__result || NegativeEffects.NoonRaiderIds.Count == 0 || __instance == null || RunManager.IsNight)
-                return;
-            try
-            {
-                var id = __instance.gameObject.GetInstanceID();
-                if (!NegativeEffects.NoonRaiderIds.Contains(id) || __instance.loot != null)
-                    return;
-                __result = false;
-                __instance.shouldRetreat = false;
-                if (LoggedRaiderHolds.Add(id))
-                    RogueLog.Info($"[negative] N6 raider {__instance.Type} @{__instance.transform.position.x:F0}: daytime retreat suppressed until nightfall");
-                if (LoggedRaiderHolds.Count > 64)
-                    LoggedRaiderHolds.Clear();
-            }
-            catch (Exception ex) { RogueLog.Debug("ShouldRetreat_Postfix: " + ex.Message); }
-        }
-
-        private static bool _noonSpawning;
-        private static int _noonCount;
-        private static Wave _noonWave;
-
-        /// <summary>
-        /// K8 N6: spawns <paramref name="count"/> small trolls as a vanilla wave from the portal on <paramref name="side"/>. Hand-made
-        /// enemies without a registered wave stand still, a wave from EnemyManager.SpawnWave marches on the walls. False when that
-        /// side has no portal able to spawn.
-        /// </summary>
-        public static bool SpawnNoonWave(Side side, int count)
-        {
-            var em = GameAccess.Mgr?.enemies;
-            var dir = GameAccess.Director;
-            if (em == null || dir == null || count <= 0)
-                return false;
-            if (_noonWave == null)
-            {
-                _noonWave = ScriptableObject.CreateInstance(Il2CppInterop.Runtime.Il2CppType.Of<Wave>()).Cast<Wave>();
-                _noonWave.name = "KingdomRogue_NoonRaid";
-                _noonWave.hideFlags = HideFlags.HideAndDontSave;
-                var none = AnimationCurve.Constant(0f, 10000f, 0f);
-                _noonWave.numBosses = none;
-                _noonWave.numBossWithStealers = none;
-                _noonWave.numCrushers = none;
-                _noonWave.numGauntletBosses = none;
-                _noonWave.numKillerBosses = none;
-                _noonWave.numKnights = none;
-                _noonWave.numSquids = none;
-                _noonWave.numStealers = none;
-                _noonWave.numToughTrolls = none;
-                _noonWave.numTrolls = AnimationCurve.Constant(0f, 10000f, 1f);
-                _noonWave.type = WaveType.Regular;
-                _noonWave.spawnOnBothSides = false;
-                _noonWave.SpawnDuration = 2f;
-            }
-            _noonSpawning = true;
-            _noonCount = count;
-            try
-            {
-                var day = dir.CurrentDayForSpawning;
-                return em.SpawnWave(_noonWave, day, day, dir.CurrentIslandDays, side, false);
-            }
-            finally { _noonSpawning = false; }
-        }
-
-        /// <summary>The noon wave's list is trimmed or padded to exactly the N6 count (difficulty multipliers would scale it) and gets no extras.</summary>
-        private static void ShapeNoonWave(Il2CppSystem.Collections.Generic.List<EnemyBlueprint> list)
-        {
-            if (list == null || list.Count == 0)
-                return;
-            var sample = list[0];
-            while (list.Count > _noonCount)
-                list.RemoveAt(list.Count - 1);
-            while (list.Count < _noonCount)
-                list.Add(new EnemyBlueprint(sample.type, sample.waveID) { waveType = sample.waveType, trollRetreatAtDawn = sample.trollRetreatAtDawn });
-            if (sample.waveID != 0)
-                NegativeEffects.NoonWaveIds.Add(sample.waveID);
-        }
-
         // ───────────── K9 R10 传送门增生: extra waves from the far side ─────────────
 
         private sealed class PendingWave
@@ -396,7 +314,7 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (!__result || _portalSpawning || _noonSpawning || __0 == null || __0.type != WaveType.Regular)
+                if (!__result || _portalSpawning || __0 == null || __0.type != WaveType.Regular)
                     return;
                 if (NegativeEffects.PortalWavesTonight != 0 || NegativeEffects.ExtraPortalWaves <= 0)
                     return;
@@ -416,7 +334,8 @@ namespace KingdomRogue.Systems
         /// <summary>Spawns due extra waves (game time, so a paused game waits).</summary>
         public static void Tick()
         {
-            NegativeEffects.Tick();
+            WorkWatch.Tick();
+            PortalGuard.TickCooldowns();
             if (Pending.Count == 0 || !GameAccess.IsPlaying)
                 return;
             var em = GameAccess.Mgr?.enemies;
@@ -488,7 +407,24 @@ namespace KingdomRogue.Systems
                 var rush = NegativeEffects.BloodMoonExtraDelta;
                 if (rush <= 0 || __0 < 0 || __0 >= TableDays || __instance == null)
                     return;
+                var before = __result;
                 __result = Rushed(__instance, rush, NegativeEffects.BloodRushAnchor)[__0];
+                if (before != __result && __0 == (GameAccess.Director?.CurrentDayForSpawning ?? -2))
+                {
+                    var visual = false;
+                    try { visual = GameAccess.Mgr?.enemies?.isRedMoon ?? false; } catch { }
+                    RogueLog.Info($"[moon] day={__0} dayType {before}->{__result} isRedMoon={visual} phase={(RunManager.IsNight ? "night" : "day")}");
+                    if (__result == Day.DayType.bossDay && RunManager.IsNight && !visual)
+                    {
+                        try
+                        {
+                            if (GameAccess.Mgr?.enemies != null)
+                                GameAccess.Mgr.enemies.isRedMoon = true;
+                            RogueLog.Info("[moon] synced isRedMoon=true to the shifted blood-moon day");
+                        }
+                        catch (Exception syncEx) { RogueLog.Debug("[moon] sync isRedMoon: " + syncEx.Message); }
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -719,8 +655,8 @@ namespace KingdomRogue.Systems
                 if (__result == null)
                     return;
                 ForgetSwallowed(__result);
-                if (NegativeEffects.NoonWaveIds.Count > 0 && __instance != null && NegativeEffects.NoonWaveIds.Contains(__instance.waveID))
-                    NegativeEffects.NoonRaiderIds.Add(__result.gameObject.GetInstanceID());
+                if (PortalGuard.InWave)
+                    PortalGuard.TryBonusHp(__result);
                 if (!IsSmallMinion(__result.Type))
                     return;
                 var crownBonus = DifficultyManager.HealthBonus;

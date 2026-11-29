@@ -530,9 +530,9 @@ namespace KingdomRogue.Run
             switch (id)
             {
                 case DifficultyRules.BGold:
-                    foreach (var p in GameAccess.ActivePlayers())
-                        GameAccess.GiveCoins(p, 15);
-                    lines.Add("祝福·充盈国库 +15 金币");
+                    var gold = Systems.CoopPayout.Give(15);
+                    lines.Add("祝福·充盈国库 合计 +15 金币");
+                    RogueLog.Info($"[bless] gold total=15 -> {gold.a}/{gold.b}");
                     break;
                 case DifficultyRules.BGuard:
                     UnitSpawner.SpawnNearPlayer("Archer", 3);

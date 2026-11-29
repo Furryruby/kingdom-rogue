@@ -186,6 +186,32 @@ namespace KingdomRogue.Core
             catch { return 0; }
         }
 
+        public static int Gems(Player player)
+        {
+            try { return player?.wallet?.Gems ?? 0; }
+            catch { return 0; }
+        }
+
+        /// <summary>0 = 1P, 1 = 2P. -1 when the player is null.</summary>
+        public static int PlayerIndex(Player player)
+        {
+            if (player == null)
+                return -1;
+            var kingdom = Kingdom;
+            if (kingdom == null)
+                return 0;
+            for (var i = 0; i < 2; i++)
+            {
+                try
+                {
+                    if (kingdom.GetPlayer(i) == player)
+                        return i;
+                }
+                catch { break; }
+            }
+            return 0;
+        }
+
         /// <summary>Spawns a physical coin in the world; falls back to the nearest wallet.</summary>
         /// <param name="selfDropped">The coins come out of a monarch's purse (J10): the pickup bonus is not rolled when they are collected again.</param>
         public static void DropCoin(Vector3 position, int amount = 1, bool selfDropped = false)
