@@ -23,8 +23,6 @@ namespace KingdomRogue.Systems
         private const float PaySpeed = 0.3f;
         public const int GuardRespawnDays = 4;
         private const float GuardOffset = 6f, GuardArcherRange = 12f;
-        private const float IslandSpeed = 0.04f, IslandCrit = 0.04f;
-        private const int SupplyDays = 3, SupplyCoins = 10;
 
         private static float _royalSpeed;
         /// <summary>Last speed we handed back for this mover. The game re-passes that value on the next SetGoal; multiplying again ramps speed and hitches every few steps.</summary>
@@ -106,8 +104,7 @@ namespace KingdomRogue.Systems
                     b += BloodSpeed;
                 if (TierOf(School.Treasury) >= 1 && PaidToday(run))
                     b += PaySpeed;
-                if (TierOf(School.Voyage) >= 1)
-                    b += IslandSpeed * run.BondVoyageIslands;
+                b += RunManager.Stats.IslandLogBonus;
                 return b;
             }
         }
@@ -123,8 +120,7 @@ namespace KingdomRogue.Systems
                 b += HuntValue(run);
             if (TierOf(School.Blood) >= 2 && BloodNight)
                 b += BloodCrit;
-            if (TierOf(School.Voyage) >= 2)
-                b += IslandCrit * run.BondVoyageCritIslands;
+            b += RunManager.Stats.IslandLogBonus;
             if (TierOf(School.Crown) >= 1 && origin != null && NearMonarch(origin.transform.position.x, RoyalRange))
                 b += RoyalCrit;
             return b;
@@ -534,33 +530,42 @@ namespace KingdomRogue.Systems
 
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
-            if (!newLand)
-                return;
             var tier = s.BondTiers[(int)School.Voyage];
             if (tier < 1)
                 return;
-            run.SupplyLand = GameAccess.CurrentLand;
-            run.SupplyUntilDawn = run.DawnCount + SupplyDays;
-            run.BondVoyageIslands++;
+            run.VoyageBroughtLands ??= new HashSet<int>();
+            var land = GameAccess.CurrentLand;
+            if (!run.VoyageBroughtLands.Add(land))
+                return;
+            var castle = GameAccess.Kingdom != null ? GameAccess.Kingdom.castle : null;
+            var x = castle != null ? castle.transform.position.x : 0f;
+            UnitSpawner.SpawnAt("Archer", x, 2);
+            UnitSpawner.SpawnAt("Worker", x, 2);
+            var msg = "航海羁绊：这座岛送来 2 名弓手、2 名工人";
             if (tier >= 2)
-                run.BondVoyageCritIslands++;
+            {
+                UnitSpawner.SpawnAt("Farmer", x, 2);
+                UnitSpawner.SpawnAt("Knight", x, 1, ch =>
+                {
+                    var k = ch != null ? ch.GetComponent<Knight>() : null;
+                    if (k == null)
+                        return;
+                    UnitSpawner.SpawnAt("Archer", x, 2, a =>
+                    {
+                        var ar = a != null ? a.GetComponent<Archer>() : null;
+                        if (ar != null)
+                            ar.SetKnight(k);
+                    });
+                });
+                msg += "，以及 2 名农民和 1 支骑士小队";
+            }
             RunManager.MarkDirty();
-            GameAccess.GiveCoins(GameAccess.MainPlayer(), SupplyCoins);
-            RogueLog.Info($"[bond] voyage landing on land {run.SupplyLand}: +{SupplyCoins} coins, prices -1 until dawn {run.SupplyUntilDawn}; " +
-                          $"islands={run.BondVoyageIslands} -> atkspd +{IslandSpeed * run.BondVoyageIslands * 100f:0}%" +
-                          (tier >= 2 ? $", crit islands={run.BondVoyageCritIslands} -> crit +{IslandCrit * run.BondVoyageCritIslands * 100f:0}%" : ""));
-            RunManager.Push($"远航补给：+{SupplyCoins} 金币，{SupplyDays} 天内建筑与招募价格 -1；航海攻速累计 +{IslandSpeed * run.BondVoyageIslands * 100f:0}%",
-                RunManager.SchoolColor(School.Voyage), 8f);
+            RogueLog.Info($"[bond] voyage crew on land {land} (new={newLand}) tier={tier}");
+            RunManager.Push(msg, RunManager.SchoolColor(School.Voyage), 8f);
         }
 
-        /// <summary>远航补给: coins taken off every building / upgrade / recruit price right now (StatApplier.ApplyDiscount).</summary>
-        public static int SupplyCut(RogueStats s)
-        {
-            var run = RunManager.Run;
-            if (!RunManager.HasRun || s.NoDiscounts || s.BondTiers[(int)School.Voyage] < 1)
-                return 0;
-            return run.SupplyLand >= 0 && run.SupplyLand == GameAccess.CurrentLand && run.DawnCount < run.SupplyUntilDawn ? 1 : 0;
-        }
+        /// <summary>远航补给的降价已经挪进卡牌，羁绊不再改价格。</summary>
+        public static int SupplyCut(RogueStats s) => 0;
 
         // ───────────── per second (from SynergyEffects.Tick) ─────────────
 
@@ -622,8 +627,8 @@ namespace KingdomRogue.Systems
                 case School.Blood:
                     return tier < 1 ? null : BloodNight ? "今晚是血月夜，羁绊生效中" : "今晚不是血月夜";
                 case School.Voyage:
-                    var supply = SupplyCut(RunManager.Stats) > 0 ? $"；远航补给降价中（第 {run.SupplyUntilDawn} 个黎明结束）" : "";
-                    return $"已计入新岛：攻速 {run.BondVoyageIslands} 座 → +{IslandSpeed * run.BondVoyageIslands * 100f:0}%，双倍伤害 {run.BondVoyageCritIslands} 座 → +{IslandCrit * run.BondVoyageCritIslands * 100f:0}%{supply}";
+                    var brought = run.VoyageBroughtLands != null ? run.VoyageBroughtLands.Count : 0;
+                    return tier < 1 ? null : $"已送过人的岛 {brought} 座（每座一次：2 弓手 + 2 工人" + (tier >= 2 ? "，另加 2 农民和 1 支骑士小队" : "") + "）";
                 case School.Treasury:
                     if (tier < 1)
                         return null;

@@ -17,7 +17,6 @@ namespace KingdomRogue.Systems
     {
         public const int MaxDeer = 24;
         public const int MaxRabbits = 30;
-        private const int DoublingCap = 10;
 
         public static bool IsRabbit(GameObject go) => go.GetComponent<Critter>() != null;
 
@@ -69,11 +68,14 @@ namespace KingdomRogue.Systems
         private static List<Critter> AliveRabbits() =>
             GameAccess.FindAll<Critter>().Where(c => c != null && (c._damageable == null || !c._damageable.isDead)).ToList();
 
-        /// <summary>Each contiguous grass patch (a linked run of <see cref="Grass"/>) gets <see cref="RogueStats.RabbitsPerDawn"/> rabbits. Skipped in winter.</summary>
+        /// <summary>每级每天最多 6 只，优先放在离城堡最近的草地上。森林之王把这个上限 ×2。全图仍不超过 30。冬天不生成。</summary>
         public static int SpawnRabbits(RogueStats stats, bool debug)
         {
-            var perPatch = stats.RabbitsPerDawn;
-            if (!debug && perPatch <= 0 && !stats.RabbitDoubling)
+            var stacks = stats.RabbitsPerDawn / 2;
+            var cap = 6 * Math.Max(0, stacks);
+            if (stats.RabbitDoubling)
+                cap *= 2;
+            if (!debug && cap <= 0)
                 return 0;
             if (IsWinter())
             {
@@ -85,33 +87,26 @@ namespace KingdomRogue.Systems
 
             var alive = AliveRabbits();
             var room = MaxRabbits - alive.Count;
-            if (stats.RabbitDoubling)
-                room = Math.Min(room, Math.Max(0, DoublingCap));
             if (!debug && room <= 0)
                 return 0;
 
+            var budget = debug ? Math.Max(2, cap) : cap;
+            budget = Math.Min(budget, Math.Max(0, room));
             var patches = GrassPatches();
-            var per = debug ? Math.Max(2, perPatch) : perPatch;
-            if (per <= 0)
-                per = 2;
             var spawned = 0;
             if (patches.Count == 0)
             {
-                var want = Math.Min(per, Math.Max(0, room));
-                spawned = alive.Count > 0 ? CloneRabbits(alive, want) : SpawnFromPrefab(want);
+                spawned = alive.Count > 0 ? CloneRabbits(alive, budget) : SpawnFromPrefab(budget);
             }
             else
             {
-                foreach (var patch in patches)
-                {
-                    if (room - spawned <= 0)
-                        break;
-                    var n = Math.Min(per, room - spawned);
-                    var x = patch.transform.position.x;
-                    spawned += alive.Count > 0
-                        ? CloneRabbits(alive, n, x)
-                        : SpawnFromPrefab(n, x);
-                }
+                var castle = GameAccess.Kingdom != null ? GameAccess.Kingdom.castle : null;
+                var cx = castle != null ? castle.transform.position.x : 0f;
+                var nearest = patches.OrderBy(p => Mathf.Abs(p.transform.position.x - cx)).First();
+                var x = nearest.transform.position.x;
+                spawned = alive.Count > 0
+                    ? CloneRabbits(alive, budget, x)
+                    : SpawnFromPrefab(budget, x);
             }
 
             if (spawned > 0)
@@ -284,6 +279,32 @@ namespace KingdomRogue.Systems
             return spawned;
         }
 
+        private static int _huntGoldDay = int.MinValue;
+        private static int _huntGoldUsed;
+
+        /// <summary>皮毛商人（以及同样加这个概率的融合）每天额外金币上限：每 33% 一层 8 枚。森林之王把上限 ×2。先扣上限，再乘金币倍率。</summary>
+        private static int TakeHuntGold(RogueStats stats, int want)
+        {
+            if (want <= 0 || stats == null)
+                return 0;
+            var day = RunManager.Run != null ? RunManager.Run.DawnCount : 0;
+            if (day != _huntGoldDay)
+            {
+                _huntGoldDay = day;
+                _huntGoldUsed = 0;
+            }
+            var stacks = stats.RabbitExtraCoinChance > 0.01f
+                ? Math.Max(1, Mathf.RoundToInt(stats.RabbitExtraCoinChance / 0.33f))
+                : 0;
+            var cap = 8 * stacks;
+            if (stats.RabbitDoubling)
+                cap *= 2;
+            var room = Math.Max(0, cap - _huntGoldUsed);
+            var give = Math.Min(want, room);
+            _huntGoldUsed += give;
+            return give;
+        }
+
         // ───────────── Kill rewards ─────────────
 
         public static void OnWildlifeKilled(Damageable victim, RunState run, RogueStats stats)
@@ -296,6 +317,7 @@ namespace KingdomRogue.Systems
                 var sure = Mathf.FloorToInt(chance + 1e-4f);
                 var frac = chance - sure;
                 var bonus = sure + (frac > 1e-4f && UnityEngine.Random.value < frac ? 1 : 0);
+                bonus = TakeHuntGold(stats, bonus);
                 var total = Mathf.RoundToInt((1 + bonus) * stats.RabbitCoinMult);
                 var extra = total - 1;
                 if (extra > 0)

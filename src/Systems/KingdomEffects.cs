@@ -108,6 +108,21 @@ namespace KingdomRogue.Systems
             return false;
         }
 
+        /// <summary>围猎：人在最左和最右城墙之外。没有城墙时不算城外。</summary>
+        public static bool OutsideWalls(float x)
+        {
+            if (WallXs.Count == 0)
+                return false;
+            var min = float.MaxValue;
+            var max = float.MinValue;
+            foreach (var wx in WallXs)
+            {
+                if (wx < min) min = wx;
+                if (wx > max) max = wx;
+            }
+            return x < min - 0.5f || x > max + 0.5f;
+        }
+
         // ───────────── Invulnerability zones ─────────────
 
         public static void AddZone(float x, float radius, float seconds, string reason)
@@ -237,6 +252,8 @@ namespace KingdomRogue.Systems
                 Income(s.RedMoonDawnCoinsPerFarmland * farms, "收获之月", School.Harvest);
             if (s.WinterCoinsPerFarmland > 0 && IsWinter())
                 Income(s.WinterCoinsPerFarmland * farms, "冬储粮仓", School.Harvest);
+            if (s.FarmFlatDaily > 0)
+                Income(s.FarmFlatDaily, "千仓万箱", School.Harvest);
 
             if (s.PeasantsPerDawn > 0)
             {
@@ -268,7 +285,7 @@ namespace KingdomRogue.Systems
                         GameAccess.TakeCoins(p1, t1);
                     run.SacrificeActive = true;
                     RogueLog.Info($"[sacrifice] took 1P={t0} 2P={t1}");
-                    RunManager.Push("献祭之火：献出 3 金币，今晚弓箭 60% 概率造成双倍伤害", RunManager.SchoolColor(School.Blood));
+                    RunManager.Push("献祭之火：献出 3 金币，到下个黎明前弓箭 25% 概率造成双倍伤害", RunManager.SchoolColor(School.Blood));
                 }
             }
 

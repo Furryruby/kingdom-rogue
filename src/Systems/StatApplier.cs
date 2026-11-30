@@ -154,7 +154,7 @@ namespace KingdomRogue.Systems
 
         private static bool _inRefresh;
 
-        public const float MoraleCap = 0.6f;
+        public const float MoraleCap = 0.2f;
 
         /// <summary>金库士气: attack-speed bonus (0..<see cref="MoraleCap"/>) from the coins and gems in the main purse, refreshed every tick.</summary>
         public static float MoraleBonus { get; private set; }
@@ -178,8 +178,8 @@ namespace KingdomRogue.Systems
             if (s.TreasuryMorale)
             {
                 var raw = coop
-                    ? ((c0 + c1) * 0.01f + (g0 + g1) * 0.05f) * 0.5f
-                    : c0 * 0.01f + g0 * 0.05f;
+                    ? ((c0 + c1) * 0.005f + (g0 + g1) * 0.05f) * 0.5f
+                    : c0 * 0.005f + g0 * 0.05f;
                 bonus = Mathf.Min(MoraleCap, raw);
             }
             MoraleBonus = bonus;
@@ -535,7 +535,11 @@ namespace KingdomRogue.Systems
                     continue;
                 var b = GetBase(w, () => new[] { w.attackDamage, w.workTime, w.walkSpeed, w.runSpeed });
                 w.attackDamage = (int)b[0] + s.MilitiaAttackBonus;
-                w.workTime = b[1] * s.WorkerWorkTimeMult * BlessingStack.TimeFactor(Statue.Deity.Worker, s);
+                // 其他工时减免合计最多 -30%（工时不低于原版的 70%）。协同施工在封顶之后再减 1/3。
+                var work = Mathf.Max(0.7f, s.WorkerWorkTimeMult);
+                if (s.WorkerCrew)
+                    work *= 2f / 3f;
+                w.workTime = b[1] * work * BlessingStack.TimeFactor(Statue.Deity.Worker, s);
                 w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s);
                 w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s);
             }
@@ -545,16 +549,36 @@ namespace KingdomRogue.Systems
         {
             if (part == 0)
             {
-            var lands = GameAccess.FindAll<Farmland>();
-            FarmlandCount = 0;
-            foreach (var f in lands)
+            var lands = GameAccess.FindAll<Farmland>().Where(f => f != null).ToList();
+            FarmlandCount = lands.Count;
+            // 丰收祭典等正向加产：每块田按加成轮流 +1，全图额外金币合计不超过 9。减产（饥荒）不走这个上限。
+            var bonus = s.FarmYieldBonus;
+            var extra = bonus > 0 ? new int[lands.Count] : null;
+            if (extra != null)
             {
-                if (f == null)
-                    continue;
-                FarmlandCount++;
+                var budget = 9;
+                for (var guard = 0; budget > 0 && guard < 12; guard++)
+                {
+                    var progressed = false;
+                    for (var i = 0; i < lands.Count && budget > 0; i++)
+                    {
+                        if (extra[i] >= bonus)
+                            continue;
+                        extra[i]++;
+                        budget--;
+                        progressed = true;
+                    }
+                    if (!progressed)
+                        break;
+                }
+            }
+            for (var i = 0; i < lands.Count; i++)
+            {
+                var f = lands[i];
                 var b = GetBase(f, () => new float[] { f.coinYield });
-                var yield = Mathf.RoundToInt(((int)b[0] + s.FarmYieldBonus) * s.FarmYieldMult);
-                if (s.FarmYieldBonus < 0)
+                var add = extra != null ? extra[i] : bonus;
+                var yield = Mathf.RoundToInt(((int)b[0] + add) * s.FarmYieldMult);
+                if (bonus < 0)
                     yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
                 f.coinYield = yield; // 薄田 is rolled per harvest in DifficultyHooks.Farm_Prefix
             }
@@ -576,15 +600,17 @@ namespace KingdomRogue.Systems
             }
             return;
             }
-            foreach (var h in GameAccess.FindAll<Farmhouse>())
+            // 沃土：第 1 层只给从左往右第一座农舍 +1 块田，第 2 层再给第二座。不会叠在同一座上。
+            var houses = GameAccess.FindAll<Farmhouse>().Where(h => h != null).OrderBy(h => h.transform.position.x).ToList();
+            for (var i = 0; i < houses.Count; i++)
             {
-                if (h == null)
-                    continue;
+                var h = houses[i];
                 var b = GetBase(h, () => new float[] { h.maxFarmlands });
-                var target = (int)b[0] + s.ExtraFarmlandsPerFarmhouse;
+                var add = i < s.ExtraFarmlandsPerFarmhouse ? 1 : 0;
+                var target = (int)b[0] + add;
                 if (h.maxFarmlands != target)
                 {
-                    RogueLog.Info($"Farmhouse {h.name} maxFarmlands {h.maxFarmlands} -> {target}");
+                    RogueLog.Info($"Farmhouse {h.name} maxFarmlands {h.maxFarmlands} -> {target} (house {i + 1}, soil {s.ExtraFarmlandsPerFarmhouse})");
                     h.maxFarmlands = target;
                 }
             }

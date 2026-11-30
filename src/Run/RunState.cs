@@ -159,6 +159,12 @@ namespace KingdomRogue.Run
         /// <summary>航海: new islands landed on with the bond at 3 points (attack speed) / 6 points (double-damage chance).</summary>
         public int BondVoyageIslands { get; set; }
         public int BondVoyageCritIslands { get; set; }
+        /// <summary>岛志已经记过的岛。每座岛只加一次，回到没记过的岛也算。</summary>
+        public HashSet<int> IslandLogLands { get; set; } = new();
+        /// <summary>航海羁绊已经送过人的岛。每座岛只送一次。</summary>
+        public HashSet<int> VoyageBroughtLands { get; set; } = new();
+        /// <summary>已经打开过的正式抽卡次数（重抽不加）。王室顾问在奇数次多 1 个选项。</summary>
+        public int DraftSerial { get; set; }
         /// <summary>国库 3 点: dawn count whose 5-coin pay succeeded (the bonus lasts until the next dawn).</summary>
         public int BondPayDawn { get; set; } = -1;
         /// <summary>远航补给: land and the dawn count at which the price cut ends.</summary>

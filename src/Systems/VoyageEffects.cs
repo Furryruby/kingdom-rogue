@@ -364,10 +364,27 @@ namespace KingdomRogue.Systems
         private static int Count(Dictionary<string, int> counts, string kind) =>
             counts != null && counts.TryGetValue(kind, out var n) ? n : 0;
 
-        public const int SeaRouteMax = 2;
+        public const int SeaRouteMax = 1;
+
+        /// <summary>岛志：每座岛只记一次。回到一座还没记过的岛也加。加成在随后的 RebuildStats 里写上。</summary>
+        private static void NoteIslandLog(RunState run, RogueStats s)
+        {
+            if (run == null || s == null || !s.IslandLog)
+                return;
+            run.IslandLogLands ??= new HashSet<int>();
+            var land = GameAccess.CurrentLand;
+            if (!run.IslandLogLands.Add(land))
+                return;
+            var n = run.IslandLogLands.Count;
+            RogueLog.Info($"[islandlog] land {land} recorded, count {n}");
+            if (n > 6)
+                return;
+            RunManager.Push($"岛志：这座岛记下了。攻速与双倍伤害概率 +5%（已记 {n} 座，最多 6 座）", RunManager.SchoolColor(School.Voyage), 8f);
+        }
 
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
+            NoteIslandLog(run, s);
             if (newLand && s.LandingBattle)
             {
                 run.LandingBattleTonight = true;
@@ -451,7 +468,9 @@ namespace KingdomRogue.Systems
             // Additive per head: total bonus = headcount x per-head value, added to the card percentages (K6 chances).
             s.ArrowDamageMult += ArcherMult(s, V(run, "Archer")) - 1f;
             s.KnightTakenMult -= 1f - KnightTakenFactor(s, V(run, "Knight"));
-            s.SiegeDamageMult += PikemanMult(s, V(run, "Pikeman")) - 1f;
+            s.PikeDamageMult += PikemanMult(s, V(run, "Pikeman")) - 1f;
+            if (s.IslandLog)
+                s.IslandLogBonus = 0.05f * Math.Min(6, run.IslandLogLands != null ? run.IslandLogLands.Count : 0);
             if (s.VeteranWorkerPct > 0f)
                 s.WorkerWorkTimeMult *= WorkerFactor(s, V(run, "Worker"));
             if (s.VeteranFarmers)
@@ -459,7 +478,7 @@ namespace KingdomRogue.Systems
         }
 
         private static int V(RunState run, string kind) => Math.Min(VeteranCap, Count(run.Veterans, kind));
-        private static float ArcherMult(RogueStats s, int n) => 1f + s.VeteranArcherPct * n;
+        private static float ArcherMult(RogueStats s, int n) => 1f + Mathf.Min(0.3f, s.VeteranArcherPct * n);
         private static float PikemanMult(RogueStats s, int n) => 1f + s.VeteranPikemanPct * n;
         private static float KnightTakenFactor(RogueStats s, int n) => Mathf.Max(0.2f, 1f - s.VeteranKnightPct * n);
         private static float WorkerFactor(RogueStats s, int n) => Mathf.Max(0.5f, 1f - s.VeteranWorkerPct * n);

@@ -76,6 +76,13 @@ namespace KingdomRogue.Systems
                         {
                             mods.Add(s.WildlifeDamageMult);
                             mods.Mult *= s.WildlifeDamageX;
+                            // 围猎：人在城墙外打野生动物时，再 +20% 双倍概率。没有城墙不算。
+                            if (s.HuntDrive)
+                            {
+                                var atk = ResolveAttacker(__1);
+                                if (atk != null && KingdomEffects.OutsideWalls(atk.transform.position.x))
+                                    mods.Bonus += 0.2f;
+                            }
                         }
                         __0 = ResolveOutgoing(__0, mods, out roll, out var multiple);
                         BondEffects.OnOutgoingHit(ResolveAttacker(__1), multiple);
@@ -127,6 +134,14 @@ namespace KingdomRogue.Systems
                 var raw = __0;
                 if (ResolveIncoming(ref __0, IncomingMods(victim, wall), out var hitRoll))
                     __0 = 0;
+                else if (__0 > 0 && BondEffects.BloodNight)
+                {
+                    var bs = RunManager.Stats;
+                    if (wall != null && bs.BloodRampart)
+                        __0 = Math.Max(1, Mathf.RoundToInt(__0 * 0.75f));
+                    else if (wall == null && bs.BloodMail)
+                        __0 = Math.Max(1, Mathf.RoundToInt(__0 / 1.4f));
+                }
                 if (Plugin.LogDamage.Value)
                     RogueLog.Info(wall != null
                         ? $"[dmg] wall {wall.name} L{wall.level} hp={__instance.hitPoints} hit {raw}->{__0} {hitRoll}"
@@ -423,7 +438,7 @@ namespace KingdomRogue.Systems
             var m = new HitMods { Mult = 1f };
             m.Add(s.GlobalOutgoingMult);
             if (s.BloodPact && run != null)
-                m.Bonus += 0.08f * run.RedMoonsSurvived;
+                m.Bonus += Mathf.Min(0.3f, 0.1f * run.RedMoonsSurvived);
             if (RunManager.IsNight)
             {
                 m.Add(s.NightOutgoingMult);
@@ -490,7 +505,7 @@ namespace KingdomRogue.Systems
                 if (elite == EliteKind.Marksman)
                     m.Mult *= s.MarksmanDamageMult;
                 if (run != null && run.SacrificeActive)
-                    m.Bonus += 0.6f;
+                    m.Bonus += 0.25f;
                 var squadArcher = s.KnightArcherDamageMult > 1f || s.SquadArcherPortalMult > 1f;
                 var archer = squadArcher && attacker != null ? attacker.GetComponent<Archer>() : null;
                 if (archer != null && archer.HasKnight())
@@ -500,7 +515,7 @@ namespace KingdomRogue.Systems
                     if (s.SquadArcherPortalMult > 1f && victim != null && IsPortal(victim))
                         m.Add(s.SquadArcherPortalMult);
                 }
-                var crit = s.CritChance + (s.PerfectAim && s.BlessArcher ? 0.15f : 0f);
+                var crit = s.CritChance;
                 if (crit > 0f && UnityEngine.Random.value < crit)
                 {
                     m.Mult *= s.CritMult;
@@ -509,11 +524,16 @@ namespace KingdomRogue.Systems
             }
             if ((source & DamageSource.Knight) != 0)
                 m.Add(s.KnightDamageMult);
-            if ((source & (DamageSource.Bolt | DamageSource.Pike)) != 0)
+            if ((source & DamageSource.Bolt) != 0)
             {
                 m.Add(s.SiegeDamageMult);
-                m.Bonus += s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3);
                 m.Mult *= s.EngineerDamageX;
+            }
+            if ((source & DamageSource.Pike) != 0)
+            {
+                m.Add(s.PikeDamageMult);
+                m.Bonus += Mathf.Min(0.5f, s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3));
+                m.Mult *= s.PikeArsenalX;
             }
             if ((source & DamageSource.BoulderFriendly) != 0)
             {
@@ -530,9 +550,12 @@ namespace KingdomRogue.Systems
                 _lastStandHit = true;
             }
 
+            // 战旗：人在任意一面旗的范围内只加一次，多面旗不叠加。圣骑士把这一次加成翻倍。
             if (origin != null && StructureManager.InBannerAura(origin.transform.position.x))
                 m.Bonus += elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.8f : 0.4f;
             m.Bonus += BondEffects.CritBonus(origin);
+            if (s.IronKingdomMult > 1f)
+                m.Mult *= s.IronKingdomMult;
             return m;
         }
 

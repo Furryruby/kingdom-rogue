@@ -171,7 +171,7 @@ namespace KingdomRogue.Run
                     Run.OfferIsPeriodic = Run.PendingPeriodic > 0;
                     if (Run.OfferIsPeriodic)
                         Run.PendingPeriodic--;
-                    GenerateOffer();
+                    GenerateOffer(true);
                     MarkDirty();
                 }
             }
@@ -968,7 +968,11 @@ namespace KingdomRogue.Run
         public const int MaxOfferSize = 6;
 
         /// <summary>3 + extra choices (never below 2).</summary>
-        public static int ChoiceCount => Math.Max(2, Math.Min(MaxOfferSize, 3 + Stats.ExtraDraftChoices));
+        /// <summary>王室顾问：奇数次正式抽卡多 1 个选项。重抽不另算一次。</summary>
+        private static int AdvisorExtra =>
+            Stats.ExtraDraftChoices > 0 && Run != null && (Run.DraftSerial % 2 == 1) ? Stats.ExtraDraftChoices : 0;
+
+        public static int ChoiceCount => Math.Max(2, Math.Min(MaxOfferSize, 3 + AdvisorExtra));
 
         public static bool IsAvailable(UpgradeDef def) => CardRules.IsAvailable(def, Run.Picks);
 
@@ -988,7 +992,8 @@ namespace KingdomRogue.Run
         private static bool IsEpic(UpgradeDef def) => def != null && def.Rarity == Rarity.Epic;
 
         /// <summary>远洋商路: extra choices of the open periodic draft.</summary>
-        private static int PeriodicExtraChoices => Run.OfferIsPeriodic && Stats.SeaRoute ? Run.SeaRouteBonus : 0;
+        private static int PeriodicExtraChoices =>
+            Run.OfferIsPeriodic && Stats.SeaRoute && AdvisorExtra <= 0 ? Run.SeaRouteBonus : 0;
 
         private static List<string> BuildOffer()
         {
@@ -1029,8 +1034,10 @@ namespace KingdomRogue.Run
             return offer;
         }
 
-        private static void GenerateOffer()
+        private static void GenerateOffer(bool advanceAdvisor)
         {
+            if (advanceAdvisor && Run != null)
+                Run.DraftSerial++;
             Run.CurrentOffer = BuildOffer();
             Run.OfferIsHeirloom = false;
             if (PeriodicExtraChoices > 0)
@@ -1199,7 +1206,7 @@ namespace KingdomRogue.Run
             player.wallet.RemoveCurrency(CurrencyType.Coins, cost);
             Run.RerollCharges--;
             Run.PaidRerolls++;
-            GenerateOffer();
+            GenerateOffer(false);
             MarkDirty();
         }
 

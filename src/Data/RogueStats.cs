@@ -58,6 +58,22 @@ namespace KingdomRogue.Data
         public float KnightDamageMult = 1f;
         public float KnightCooldownMult = 1f;
         public float SiegeDamageMult = 1f;
+        /// <summary>长矛兵双倍伤害层（重型弩矢、老兵长枪兵）。弩炮走 <see cref="SiegeDamageMult"/>。</summary>
+        public float PikeDamageMult = 1f;
+        /// <summary>兵工厂给长矛兵的独立伤害倍率。投石机和弩炮走 <see cref="EngineerDamageX"/>。</summary>
+        public float PikeArsenalX = 1f;
+        /// <summary>铁血王国：全体伤害的独立倍率区，与双倍概率、暴击相乘。</summary>
+        public float IronKingdomMult = 1f;
+        /// <summary>岛志：每座记过的岛 +5% 攻速，同时 +5% 双倍伤害概率。最多 6 座。</summary>
+        public bool IslandLog;
+        public float IslandLogBonus;
+        public bool BloodMail;
+        public bool BloodRampart;
+        public bool HuntDrive;
+        /// <summary>协同施工：其他工时减免封顶之后，再把工时乘 2/3。</summary>
+        public bool WorkerCrew;
+        /// <summary>千仓万箱：每个黎明直接给的金币，不进农田产量。</summary>
+        public int FarmFlatDaily;
         public float FireDamageMult = 1f;
         public float GlobalOutgoingMult = 1f;
         public float UnitDamageTakenMult = 1f;

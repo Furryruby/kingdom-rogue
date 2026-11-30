@@ -55,8 +55,8 @@ namespace KingdomRogue.Systems
                     Name2 = "御驾亲征", Desc2 = $"移速改为 +25%；君主 {BondEffects.RoyalHealRange:0} 格内的部队每次打出双倍伤害，25% 概率回复 1 点生命（骑士为钱袋 1 枚金币，不超过上限）" },
             new() { School = School.Blood, Name1 = "嗜血", Desc1 = "血月夜（含拆传送门后的复仇血月）全体友军攻速 +50%",
                     Name2 = "血祭", Desc2 = "血月夜全体友军双倍伤害概率 +50%；每击杀 1 只怪，离它最近的受损城墙回复 1% 最大生命（至少 1 点）" },
-            new() { School = School.Voyage, Name1 = "远航补给", Desc1 = "登陆新岛后的前 3 天，所有建筑、升级与招募价格 -1（最低 1），登岛时立即获得 10 枚金币；此后每登陆一个新岛，全局攻速永久 +4%",
-                    Name2 = "老兵名录", Desc2 = "老兵每种上限 15 → 25；此后每登陆一个新岛，全体友军双倍伤害概率永久 +4%" },
+            new() { School = School.Voyage, Name1 = "登岛增援", Desc1 = "每登上一个还没送过人的岛，在城堡旁出现 2 名弓手和 2 名工人（同一座岛只送一次）",
+                    Name2 = "骑士随行", Desc2 = "在上一档之外，再送 2 名农民和 1 支骑士小队（骑士 + 2 名随从弓手）" },
             new() { School = School.Treasury, Name1 = "军饷", Desc1 = $"每天黎明优先从国库扣 {BondEffects.PayCoins} 枚金币（国库不足时从君主钱袋扣，都不足则当天不生效）；付清的这一天全体战斗单位攻速 +30%",
                     Name2 = "王室卫队", Desc2 = $"城堡左右两侧各常驻 1 支骑士小队（骑士 + 随从弓手）；骑士阵亡后 {BondEffects.GuardRespawnDays} 天补齐" },
             new() { School = School.Harvest, Name1 = "铁剑", Desc1 = $"农田每次产出金币时 {HarvestBond.ArmorChance * 100f:0.#}% 概率掉落一件铁匠铺盔甲（侍从捡到晋升为骑士）",
@@ -195,7 +195,7 @@ namespace KingdomRogue.Systems
             s.EngineerBonus = siege >= 2 ? 0.5f : siege >= 1 ? 0.2f : 0f;
             s.FlameShot = siege >= 2;
 
-            s.VeteranCap = T(School.Voyage) >= 2 ? 25 : 15;
+            s.VeteranCap = 15;
             _veteranCap = s.VeteranCap;
             BondEffects.Apply(s);
 
