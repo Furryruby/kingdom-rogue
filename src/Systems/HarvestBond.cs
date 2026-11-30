@@ -77,9 +77,16 @@ namespace KingdomRogue.Systems
 
         // ───────────── patches ─────────────
 
+        /// <summary>Dedup when both <see cref="DropCoins_Postfix"/> and the ReceiveFarming rollover fire for one harvest.</summary>
+        private static IntPtr _lastFarmDrop;
+        private static float _lastFarmDropAt;
+
         public static void Patch(Harmony harmony)
         {
+            // DropCoins is an IEnumerator; on some IL2CPP builds the postfix never runs. ReceiveFarming is Void and
+            // fires every farming tick — detect point rollover (harvest) there, and keep DropCoins as a backup.
             P(harmony, typeof(Farmland), nameof(Farmland.DropCoins), postfix: nameof(DropCoins_Postfix));
+            P(harmony, typeof(Farmland), nameof(Farmland.ReceiveFarming), prefix: nameof(ReceiveFarming_Prefix), postfix: nameof(ReceiveFarming_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.OnTriggerEnter2D), prefix: nameof(Trigger_Prefix));
             P(harmony, typeof(Knight), nameof(Knight.CanPickupDroppable), postfix: nameof(CanPickup_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.OnEnable), postfix: nameof(Reapply_Postfix));
@@ -108,18 +115,54 @@ namespace KingdomRogue.Systems
 
         private static void DropCoins_Postfix(Farmland __instance)
         {
+            try { TryFarmDrop(__instance, "farm"); }
+            catch (Exception ex) { RogueLog.Debug("Harvest DropCoins_Postfix: " + ex.Message); }
+        }
+
+        /// <summary>Farm points before this tick; -1 = skip.</summary>
+        private static void ReceiveFarming_Prefix(Farmland __instance, out int __state)
+        {
+            __state = -1;
             try
             {
-                var tier = Tier;
-                if (tier < 1 || __instance == null || __instance.yieldCurrencyType != CurrencyType.Coins)
-                    return;
-                var x = __instance.transform.position.x;
-                if (UnityEngine.Random.value < ArmorChance)
-                    SpawnArmor(x, "farm");
-                if (tier >= 2 && UnityEngine.Random.value < CoinChance)
-                    SpawnCoin(x, "farm");
+                if (__instance != null)
+                    __state = __instance.currentFarmPoints;
             }
-            catch (Exception ex) { RogueLog.Debug("Harvest DropCoins_Postfix: " + ex.Message); }
+            catch { __state = -1; }
+        }
+
+        private static void ReceiveFarming_Postfix(Farmland __instance, int __state)
+        {
+            try
+            {
+                if (__instance == null || __state < 0)
+                    return;
+                // Harvest resets points (e.g. 4→0). Pure progress increases them; skipped ticks leave them unchanged.
+                if (__instance.currentFarmPoints >= __state)
+                    return;
+                TryFarmDrop(__instance, "farm");
+            }
+            catch (Exception ex) { RogueLog.Debug("Harvest ReceiveFarming_Postfix: " + ex.Message); }
+        }
+
+        private static void TryFarmDrop(Farmland farm, string why)
+        {
+            if (farm == null || farm.yieldCurrencyType != CurrencyType.Coins)
+                return;
+            var tier = Tier;
+            if (tier < 1)
+                return;
+            var now = Time.unscaledTime;
+            if (farm.Pointer == _lastFarmDrop && now - _lastFarmDropAt < 0.75f)
+                return;
+            _lastFarmDrop = farm.Pointer;
+            _lastFarmDropAt = now;
+
+            var x = farm.transform.position.x;
+            if (UnityEngine.Random.value < ArmorChance)
+                SpawnArmor(x, why);
+            if (tier >= 2 && UnityEngine.Random.value < CoinChance)
+                SpawnCoin(x, why);
         }
 
         private static Item Find(GameObject go)

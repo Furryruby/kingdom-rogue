@@ -9,14 +9,18 @@ using UnityEngine;
 
 namespace KingdomRogue.Systems
 {
-    /// <summary>
-    /// Periodically rewrites unit/building fields from cached vanilla values, so effects stack correctly,
-    /// follow newly spawned units and revert when a run ends.
-    /// </summary>
-    internal static class StatApplier
-    {
-        private const float Interval = 1.5f;
-        private static float _next;
+        /// <summary>
+        /// Periodically rewrites unit/building fields from cached vanilla values, so effects stack correctly,
+        /// follow newly spawned units and revert when a run ends.
+        /// Work is split across frames so a late-game full FindAll sweep does not hitch every ~1.5s.
+        /// </summary>
+        internal static class StatApplier
+        {
+            /// <summary>Delay between phases; 4 phases ≈ one full refresh every ~1.6s (same cadence as the old monolithic 1.5s tick).</summary>
+            private const float PhaseInterval = 0.4f;
+            private const int PhaseCount = 4;
+            private static float _next;
+            private static int _phase;
 
         private static readonly Dictionary<long, float[]> Base = new();
         private static readonly Dictionary<long, PriceEntry> Prices = new();
@@ -52,7 +56,11 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("PayableSelect_Prefix: " + ex.Message); }
         }
 
-        public static void ForceNextTick() => _next = 0f;
+        public static void ForceNextTick()
+        {
+            _next = 0f;
+            _phase = 0;
+        }
 
         public const float MoraleCap = 0.6f;
 
@@ -103,26 +111,38 @@ namespace KingdomRogue.Systems
         {
             if (!GameAccess.IsPlaying || Time.time < _next)
                 return;
-            _next = Time.time + Interval;
+            _next = Time.time + PhaseInterval;
 
             var s = RunManager.Stats;
-            Seen.Clear();
-            try { UpdateMorale(s); } catch (Exception ex) { RogueLog.Debug("UpdateMorale: " + ex.Message); }
-            try { BlessingStack.LogState(s); } catch (Exception ex) { RogueLog.Debug("BlessingStack: " + ex.Message); }
-            try { ShopStock.Tick(s.ShopStockStacks); } catch (Exception ex) { RogueLog.Debug("ShopStock: " + ex.Message); }
-            if (DifficultyManager.AttackSpeedCut > 0f)
-                DifficultyManager.NoteFirst(CrownKind.AttackSpeed, $"attack speed -{DifficultyManager.AttackSpeedCut:0.##} (morale +{MoraleBonus:0.##}) -> cooldown x{AttackSpeedFactor:0.###}");
-            try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
-            try { ApplyKnights(s); } catch (Exception ex) { RogueLog.Debug("ApplyKnights: " + ex.Message); }
-            try { ApplyWalls(); } catch (Exception ex) { RogueLog.Debug("ApplyWalls: " + ex.Message); }
-            try { ApplyFighters(s); } catch (Exception ex) { RogueLog.Debug("ApplyFighters: " + ex.Message); }
-            try { ApplyCivilians(s); } catch (Exception ex) { RogueLog.Debug("ApplyCivilians: " + ex.Message); }
-            try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
-            try { ApplySteeds(s); } catch (Exception ex) { RogueLog.Debug("ApplySteeds: " + ex.Message); }
-            try { ApplyWildlife(s); } catch (Exception ex) { RogueLog.Debug("ApplyWildlife: " + ex.Message); }
-            try { ApplyMapUnits(s); } catch (Exception ex) { RogueLog.Debug("ApplyMapUnits: " + ex.Message); }
-            try { ApplyPrices(s); } catch (Exception ex) { RogueLog.Debug("ApplyPrices: " + ex.Message); }
-            Prune();
+            switch (_phase)
+            {
+                case 0:
+                    Seen.Clear();
+                    try { UpdateMorale(s); } catch (Exception ex) { RogueLog.Debug("UpdateMorale: " + ex.Message); }
+                    try { BlessingStack.LogState(s); } catch (Exception ex) { RogueLog.Debug("BlessingStack: " + ex.Message); }
+                    try { ShopStock.Tick(s.ShopStockStacks); } catch (Exception ex) { RogueLog.Debug("ShopStock: " + ex.Message); }
+                    if (DifficultyManager.AttackSpeedCut > 0f)
+                        DifficultyManager.NoteFirst(CrownKind.AttackSpeed, $"attack speed -{DifficultyManager.AttackSpeedCut:0.##} (morale +{MoraleBonus:0.##}) -> cooldown x{AttackSpeedFactor:0.###}");
+                    try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
+                    try { ApplyKnights(s); } catch (Exception ex) { RogueLog.Debug("ApplyKnights: " + ex.Message); }
+                    break;
+                case 1:
+                    try { ApplyWalls(); } catch (Exception ex) { RogueLog.Debug("ApplyWalls: " + ex.Message); }
+                    try { ApplyFighters(s); } catch (Exception ex) { RogueLog.Debug("ApplyFighters: " + ex.Message); }
+                    try { ApplyCivilians(s); } catch (Exception ex) { RogueLog.Debug("ApplyCivilians: " + ex.Message); }
+                    break;
+                case 2:
+                    try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
+                    try { ApplySteeds(s); } catch (Exception ex) { RogueLog.Debug("ApplySteeds: " + ex.Message); }
+                    try { ApplyWildlife(s); } catch (Exception ex) { RogueLog.Debug("ApplyWildlife: " + ex.Message); }
+                    break;
+                default:
+                    try { ApplyMapUnits(s); } catch (Exception ex) { RogueLog.Debug("ApplyMapUnits: " + ex.Message); }
+                    try { ApplyPrices(s); } catch (Exception ex) { RogueLog.Debug("ApplyPrices: " + ex.Message); }
+                    Prune();
+                    break;
+            }
+            _phase = (_phase + 1) % PhaseCount;
         }
 
         /// <summary>Cache key that a destroyed object's successor never inherits: native pointers get reused after a land change or upgrade, instance ids do not.</summary>

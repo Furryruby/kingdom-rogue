@@ -147,6 +147,13 @@ namespace KingdomRogue.Data
                 "在城堡附近的空位自动建造铸币所：每天黎明产出 2 枚金币");
             AddCard("eco_hermes", School.Treasury, Tier.Basic, Rarity.Rare, 1, "赫尔墨斯钱袋",
                 _ => Systems.SynergyEffects.HermesDesc());
+            // Was Harvest; commerce / resource cash — counts as Treasury for school points & 钱袋经济点.
+            AddCard("harvest_lumber", School.Treasury, Tier.Basic, Rarity.Common, 2, "伐木",
+                n => n <= 1 ? "每棵树 50% 概率多掉 1 枚金币（不改变原掉落）" : "每棵树必定多掉 1 枚金币（不改变原掉落）",
+                (s, n) => s.LumberCoins = n);
+            AddCard("harvest_market", School.Treasury, Tier.Basic, Rarity.Common, 2, "丰收集市",
+                n => $"弓、锤、镰、忍者、维京盾与维京狂战士的货架上限 ×(1+0.5×{n})，向下取整（当前 ×{1 + 0.5 * n:0.#}）",
+                (s, n) => s.ShopStockStacks = n);
             AddCard("eco_compound", School.Treasury, Tier.Advanced, Rarity.Epic, 1, "复利契据",
                 _ => "利息比例 +5%，利息上限 ×3（需要已拥有皇家银行；皇家银行被夺走后失效）",
                 (s, _) => { s.InterestPct += 0.05f; s.InterestCapMult *= 3f; }, requires: "eco_interest");
@@ -186,12 +193,6 @@ namespace KingdomRogue.Data
                 Desc = n => $"农民与工人攻击力 +{n}，工人建造速度 +{20 * n}%",
                 Apply = (s, n) => { s.MilitiaAttackBonus += n; s.WorkerWorkTimeMult *= 1f / (1f + 0.2f * n); },
             });
-            AddCard("harvest_lumber", School.Harvest, Tier.Basic, Rarity.Common, 2, "伐木",
-                n => n <= 1 ? "每棵树 50% 概率多掉 1 枚金币（不改变原掉落）" : "每棵树必定多掉 1 枚金币（不改变原掉落）",
-                (s, n) => s.LumberCoins = n);
-            AddCard("harvest_market", School.Harvest, Tier.Basic, Rarity.Common, 2, "丰收集市",
-                n => $"弓、锤、镰、忍者、维京盾与维京狂战士的货架上限 ×(1+0.5×{n})，向下取整（当前 ×{1 + 0.5 * n:0.#}）",
-                (s, n) => s.ShopStockStacks = n);
             AddBlessing("build_bless_farmer", School.Harvest, "神像祝福·农", "农民", s => s.BlessFarmer = true);
             AddCard("harvest_soil", School.Harvest, Tier.Advanced, Rarity.Rare, 2, "沃土",
                 n => $"每座农舍可开垦的农田 +{n}",

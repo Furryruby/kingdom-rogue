@@ -376,8 +376,17 @@ namespace KingdomRogue.UI
                     RunManager.DebugOfferConfigured();
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F9))
                 {
-                    GameAccess.GiveCoins(GameAccess.MainPlayer(), 50);
-                    RogueLog.Info("Debug: +50 coins");
+                    if (alt)
+                    {
+                        GameAccess.GiveCoins(GameAccess.MainPlayer(), 3, CurrencyType.Gems);
+                        RogueLog.Info("Debug: +3 gems");
+                        RunManager.Push("调试：+3 宝石", new Color(0.6f, 1f, 0.9f));
+                    }
+                    else
+                    {
+                        GameAccess.GiveCoins(GameAccess.MainPlayer(), 50);
+                        RogueLog.Info("Debug: +50 coins");
+                    }
                 }
                 if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F2))
                     VoyageEffects.DebugSail();
