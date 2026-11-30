@@ -102,13 +102,20 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"[bank] interest +{amount} -> {(b != null ? "banker" : "pending")} (pending {Pending}, banker stash {StashNow()})");
         }
 
-        /// <summary>Once a second: keeps the banker reference fresh and moves pending interest to him as soon as he exists.</summary>
+        public static void Forget() => _banker = null;
+
+        /// <summary>Moves pending interest onto the banker. The scene is searched only until the first banker is found.</summary>
         public static void Tick()
         {
-            if (Time.time < _nextScan || !RunManager.HasRun || !GameAccess.IsPlaying)
+            if (!RunManager.HasRun || !GameAccess.IsPlaying)
                 return;
-            _nextScan = Time.time + 1f;
-            _banker = Find();
+            if (_banker == null)
+            {
+                if (Run.TreasuryPending <= 0 || Time.time < _nextScan)
+                    return;
+                _nextScan = Time.time + 10f;
+                _banker = Find();
+            }
             if (Run.TreasuryPending <= 0 || _banker == null || !GameAccess.HasAuthority)
                 return;
             var n = Run.TreasuryPending;

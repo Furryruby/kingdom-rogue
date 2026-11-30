@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using HarmonyLib;
 using KingdomRogue.Core;
@@ -16,11 +17,24 @@ namespace KingdomRogue.Systems
         /// </summary>
         internal static class StatApplier
         {
-            /// <summary>Delay between phases; 4 phases ≈ one full refresh every ~1.6s (same cadence as the old monolithic 1.5s tick).</summary>
-            private const float PhaseInterval = 0.4f;
-            private const int PhaseCount = 4;
-            private static float _next;
-            private static int _phase;
+        /// <summary>
+        /// Scene scans run when a unit spawns, a card is chosen, dawn or night falls, the boat lands, or a cliff portal drops.
+        /// They do not run on a timer. A spawned unit only re-scans its own type, and only once per frame.
+        /// </summary>
+        private const int PhaseCount = 15;
+        private static readonly string[] PhaseNames =
+        {
+            "archers", "knights", "walls",
+            "catapults", "ballistas", "ninjas", "pikemen",
+            "farmers", "workers",
+            "farmlands", "camps", "houses",
+            "deer", "shops", "berserkers",
+        };
+        private static bool _pending;
+        private static bool _spawnAny;
+        private static readonly bool[] _spawnPhase = new bool[PhaseCount];
+        private static int _priceCursor = -1;
+        private const float PriceBudgetMs = 1.5f;
 
         private static readonly Dictionary<long, float[]> Base = new();
         private static readonly Dictionary<long, PriceEntry> Prices = new();
@@ -48,7 +62,59 @@ namespace KingdomRogue.Systems
             var select = AccessTools.Method(typeof(Payable), nameof(Payable.Select));
             if (select != null)
                 harmony.Patch(select, prefix: new HarmonyMethod(typeof(StatApplier), nameof(PayableSelect_Prefix)));
+            var hooked = 0;
+            hooked += PatchSpawn(harmony, typeof(Archer), nameof(SpawnArcher));
+            hooked += PatchSpawn(harmony, typeof(Knight), nameof(SpawnKnight));
+            hooked += PatchSpawn(harmony, typeof(Wall), nameof(SpawnWall));
+            hooked += PatchSpawn(harmony, typeof(Catapult), nameof(SpawnCatapult));
+            hooked += PatchSpawn(harmony, typeof(Ballista), nameof(SpawnBallista));
+            hooked += PatchSpawn(harmony, typeof(Ninja), nameof(SpawnNinja));
+            hooked += PatchSpawn(harmony, typeof(Pikeman), nameof(SpawnPikeman));
+            hooked += PatchSpawn(harmony, typeof(Farmer), nameof(SpawnFarmer));
+            hooked += PatchSpawn(harmony, typeof(Worker), nameof(SpawnWorker));
+            hooked += PatchSpawn(harmony, typeof(Farmland), nameof(SpawnFarmland));
+            hooked += PatchSpawn(harmony, typeof(BeggarCamp), nameof(SpawnCamp));
+            hooked += PatchSpawn(harmony, typeof(Farmhouse), nameof(SpawnHouse));
+            hooked += PatchSpawn(harmony, typeof(Steed), nameof(SpawnSteed));
+            hooked += PatchSpawn(harmony, typeof(Deer), nameof(SpawnDeer));
+            hooked += PatchSpawn(harmony, typeof(PayableShop), nameof(SpawnShop));
+            hooked += PatchSpawn(harmony, typeof(Berserker), nameof(SpawnBerserker));
+            RogueLog.Info($"[stat] spawn hooks {hooked}");
         }
+
+        private static int PatchSpawn(Harmony harmony, Type type, string postfix)
+        {
+            var m = AccessTools.Method(type, "OnEnable");
+            if (m == null)
+                return 0;
+            harmony.Patch(m, postfix: new HarmonyMethod(typeof(StatApplier), postfix));
+            return 1;
+        }
+
+        private static void NoteSpawn(UnityEngine.Object obj, int phase)
+        {
+            if (obj == null || !RunManager.HasRun || _inRefresh)
+                return;
+            _spawnPhase[phase] = true;
+            _spawnAny = true;
+        }
+
+        private static void SpawnArcher(Archer __instance) => NoteSpawn(__instance, 0);
+        private static void SpawnKnight(Knight __instance) => NoteSpawn(__instance, 1);
+        private static void SpawnWall(Wall __instance) => NoteSpawn(__instance, 2);
+        private static void SpawnCatapult(Catapult __instance) => NoteSpawn(__instance, 3);
+        private static void SpawnBallista(Ballista __instance) => NoteSpawn(__instance, 4);
+        private static void SpawnNinja(Ninja __instance) => NoteSpawn(__instance, 5);
+        private static void SpawnPikeman(Pikeman __instance) => NoteSpawn(__instance, 6);
+        private static void SpawnFarmer(Farmer __instance) => NoteSpawn(__instance, 7);
+        private static void SpawnWorker(Worker __instance) => NoteSpawn(__instance, 8);
+        private static void SpawnFarmland(Farmland __instance) => NoteSpawn(__instance, 9);
+        private static void SpawnCamp(BeggarCamp __instance) => NoteSpawn(__instance, 10);
+        private static void SpawnHouse(Farmhouse __instance) => NoteSpawn(__instance, 11);
+        private static void SpawnSteed(Steed __instance) => NoteSpawn(__instance, 11);
+        private static void SpawnDeer(Deer __instance) => NoteSpawn(__instance, 12);
+        private static void SpawnShop(PayableShop __instance) => NoteSpawn(__instance, 13);
+        private static void SpawnBerserker(Berserker __instance) => NoteSpawn(__instance, 14);
 
         private static void PayableSelect_Prefix(Payable __instance)
         {
@@ -56,11 +122,37 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("PayableSelect_Prefix: " + ex.Message); }
         }
 
-        public static void ForceNextTick()
+        public static void ForceNextTick() => _pending = true;
+
+        /// <summary>One full pass, at dawn, nightfall, or the next frame after a card, landing, portal drop or load.</summary>
+        public static void RefreshNow()
         {
-            _next = 0f;
-            _phase = 0;
+            if (!RunManager.HasRun || !GameAccess.IsPlaying)
+            {
+                _pending = true;
+                return;
+            }
+            _pending = false;
+            _spawnAny = false;
+            Array.Clear(_spawnPhase, 0, _spawnPhase.Length);
+            BlessingStack.Invalidate();
+            _inRefresh = true;
+            var s = RunManager.Stats;
+            for (var i = 0; i < PhaseCount; i++)
+            {
+                HitchProbe.SetStep(PhaseNames[i]);
+                try { RunPhase(s, i); }
+                catch (Exception ex) { RogueLog.Debug($"StatApplier {PhaseNames[i]}: " + ex.Message); }
+            }
+            _inRefresh = false;
+            try { VoyageEffects.ApplyScene(s); }
+            catch (Exception ex) { RogueLog.Debug("VoyageEffects.ApplyScene: " + ex.Message); }
+            Prune();
+            _priceCursor = 0;
+            TreasuryBank.Forget();
         }
+
+        private static bool _inRefresh;
 
         public const float MoraleCap = 0.6f;
 
@@ -109,40 +201,84 @@ namespace KingdomRogue.Systems
 
         public static void Tick()
         {
-            if (!GameAccess.IsPlaying || Time.time < _next)
+            if (!GameAccess.IsPlaying || !RunManager.HasRun)
                 return;
-            _next = Time.time + PhaseInterval;
+            if (_pending)
+            {
+                RefreshNow();
+                return;
+            }
+            if (_spawnAny)
+            {
+                _spawnAny = false;
+                var s = RunManager.Stats;
+                for (var i = 0; i < PhaseCount; i++)
+                {
+                    if (!_spawnPhase[i])
+                        continue;
+                    _spawnPhase[i] = false;
+                    HitchProbe.SetStep(PhaseNames[i]);
+                    try { RunPhase(s, i); }
+                    catch (Exception ex) { RogueLog.Debug($"StatApplier spawn {PhaseNames[i]}: " + ex.Message); }
+                }
+            }
+            PriceSlice(RunManager.Stats);
+        }
 
-            var s = RunManager.Stats;
-            switch (_phase)
+        private static void RunPhase(RogueStats s, int phase)
+        {
+            switch (phase)
             {
                 case 0:
                     Seen.Clear();
                     try { UpdateMorale(s); } catch (Exception ex) { RogueLog.Debug("UpdateMorale: " + ex.Message); }
                     try { BlessingStack.LogState(s); } catch (Exception ex) { RogueLog.Debug("BlessingStack: " + ex.Message); }
-                    try { ShopStock.Tick(s.ShopStockStacks); } catch (Exception ex) { RogueLog.Debug("ShopStock: " + ex.Message); }
                     if (DifficultyManager.AttackSpeedCut > 0f)
                         DifficultyManager.NoteFirst(CrownKind.AttackSpeed, $"attack speed -{DifficultyManager.AttackSpeedCut:0.##} (morale +{MoraleBonus:0.##}) -> cooldown x{AttackSpeedFactor:0.###}");
-                    try { ApplyArchers(s); } catch (Exception ex) { RogueLog.Debug("ApplyArchers: " + ex.Message); }
-                    try { ApplyKnights(s); } catch (Exception ex) { RogueLog.Debug("ApplyKnights: " + ex.Message); }
+                    ApplyArchers(s);
                     break;
-                case 1:
-                    try { ApplyWalls(); } catch (Exception ex) { RogueLog.Debug("ApplyWalls: " + ex.Message); }
-                    try { ApplyFighters(s); } catch (Exception ex) { RogueLog.Debug("ApplyFighters: " + ex.Message); }
-                    try { ApplyCivilians(s); } catch (Exception ex) { RogueLog.Debug("ApplyCivilians: " + ex.Message); }
+                case 1: ApplyKnights(s); break;
+                case 2: ApplyWalls(); break;
+                case 3: ApplyFighters(s, 0); break;
+                case 4: ApplyFighters(s, 1); break;
+                case 5: ApplyFighters(s, 2); break;
+                case 6: ApplyFighters(s, 3); break;
+                case 7: ApplyCivilians(s, 0); break;
+                case 8: ApplyCivilians(s, 1); break;
+                case 9: ApplyFarmlands(s, 0); break;
+                case 10: ApplyFarmlands(s, 1); break;
+                case 11:
+                    ApplyFarmlands(s, 2);
+                    ApplySteeds(s);
                     break;
-                case 2:
-                    try { ApplyFarmlands(s); } catch (Exception ex) { RogueLog.Debug("ApplyFarmlands: " + ex.Message); }
-                    try { ApplySteeds(s); } catch (Exception ex) { RogueLog.Debug("ApplySteeds: " + ex.Message); }
-                    try { ApplyWildlife(s); } catch (Exception ex) { RogueLog.Debug("ApplyWildlife: " + ex.Message); }
-                    break;
-                default:
-                    try { ApplyMapUnits(s); } catch (Exception ex) { RogueLog.Debug("ApplyMapUnits: " + ex.Message); }
-                    try { ApplyPrices(s); } catch (Exception ex) { RogueLog.Debug("ApplyPrices: " + ex.Message); }
-                    Prune();
-                    break;
+                case 12: ApplyWildlife(s); break;
+                case 13: ShopStock.Tick(s.ShopStockStacks); break;
+                default: ApplyMapUnits(s); break;
             }
-            _phase = (_phase + 1) % PhaseCount;
+        }
+
+        /// <summary>Walks a few payables per frame. The full list used to land in one beat and stall that frame for most of a tenth of a second.</summary>
+        private static void PriceSlice(RogueStats s)
+        {
+            if (_priceCursor < 0)
+                return;
+            var all = GameAccess.Mgr?.payables?.AllPayables;
+            if (all == null || all.Length == 0)
+            {
+                _priceCursor = -1;
+                return;
+            }
+            HitchProbe.SetStep("prices");
+            var start = Stopwatch.GetTimestamp();
+            var budget = PriceBudgetMs * Stopwatch.Frequency / 1000.0;
+            while (_priceCursor < all.Length && Stopwatch.GetTimestamp() - start < budget)
+            {
+                var p = all[_priceCursor++];
+                if (p != null && p.interactingPlayer == null)
+                    ApplyDiscount(p, s);
+            }
+            if (_priceCursor >= all.Length)
+                _priceCursor = -1;
         }
 
         /// <summary>Cache key that a destroyed object's successor never inherits: native pointers get reused after a land change or upgrade, instance ids do not.</summary>
@@ -293,7 +429,9 @@ namespace KingdomRogue.Systems
         private static void ApplyWalls()
         {
             var hp = DifficultyManager.WallHpMult;
-            foreach (var w in GameAccess.FindAll<Wall>())
+            var walls = GameAccess.FindAll<Wall>();
+            KingdomEffects.Remember(walls);
+            foreach (var w in walls)
                 if (w != null)
                     ScaleMaxHp(w._damageable != null ? w._damageable : w.GetComponent<Damageable>(), hp, "Wall");
         }
@@ -324,9 +462,11 @@ namespace KingdomRogue.Systems
         /// Attack cooldowns of the other fighters (berserkers are handled with their health in <see cref="ApplyMapUnits"/>);
         /// catapult crank and ballista reload also take 守城工事.
         /// </summary>
-        private static void ApplyFighters(RogueStats s)
+        private static void ApplyFighters(RogueStats s, int part)
         {
             var reload = (1f + s.SiegeReloadPct) / AttackSpeedFactor;
+            if (part == 0)
+            {
             foreach (var c in GameAccess.FindAll<Catapult>())
             {
                 if (c == null)
@@ -334,6 +474,10 @@ namespace KingdomRogue.Systems
                 var b = GetBase(c, () => new[] { c.crankRate });
                 c.crankRate = b[0] * reload;
             }
+            return;
+            }
+            if (part == 1)
+            {
             foreach (var bal in GameAccess.FindAll<Ballista>())
             {
                 if (bal == null)
@@ -341,12 +485,18 @@ namespace KingdomRogue.Systems
                 var b = GetBase(bal, () => new float[] { bal.reloadWork });
                 bal.reloadWork = Mathf.Max(1, Mathf.RoundToInt(b[0] / reload));
             }
+            return;
+            }
+            if (part == 2)
+            {
             foreach (var n in GameAccess.FindAll<Ninja>())
             {
                 if (n == null)
                     continue;
                 var b = GetBase(n, () => new[] { n._strikeCooldown });
                 n._strikeCooldown = b[0] * AttackSpeedFactor;
+            }
+            return;
             }
             foreach (var p in GameAccess.FindAll<Pikeman>())
             {
@@ -360,8 +510,10 @@ namespace KingdomRogue.Systems
             }
         }
 
-        private static void ApplyCivilians(RogueStats s)
+        private static void ApplyCivilians(RogueStats s, int part)
         {
+            if (part == 0)
+            {
             var farmers = 0;
             foreach (var f in GameAccess.FindAll<Farmer>())
             {
@@ -375,6 +527,8 @@ namespace KingdomRogue.Systems
                 f._forageTime = b[2] * farm;
             }
             FarmerCount = farmers;
+            return;
+            }
             foreach (var w in GameAccess.FindAll<Worker>())
             {
                 if (w == null)
@@ -387,8 +541,10 @@ namespace KingdomRogue.Systems
             }
         }
 
-        private static void ApplyFarmlands(RogueStats s)
+        private static void ApplyFarmlands(RogueStats s, int part)
         {
+            if (part == 0)
+            {
             var lands = GameAccess.FindAll<Farmland>();
             FarmlandCount = 0;
             foreach (var f in lands)
@@ -402,6 +558,10 @@ namespace KingdomRogue.Systems
                     yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
                 f.coinYield = yield; // 薄田 is rolled per harvest in DifficultyHooks.Farm_Prefix
             }
+            return;
+            }
+            if (part == 1)
+            {
             foreach (var c in GameAccess.FindAll<BeggarCamp>())
             {
                 if (c == null)
@@ -413,6 +573,8 @@ namespace KingdomRogue.Systems
                     RogueLog.Info($"BeggarCamp {c.name} maxBeggars {c.maxBeggars} -> {target}");
                     c.maxBeggars = target;
                 }
+            }
+            return;
             }
             foreach (var h in GameAccess.FindAll<Farmhouse>())
             {
@@ -475,6 +637,30 @@ namespace KingdomRogue.Systems
             }
         }
 
+        private static void SetIfDiff(float current, float want, Action<float> set)
+        {
+            if (Mathf.Abs(current - want) > 0.001f)
+                set(want);
+        }
+
+        /// <summary>Prefab walk/run from the unit table, so a save that kept a trial speed (2.1 / 4.2) is put back.</summary>
+        private static bool PrefabSpeed(Steed steed, out float walk, out float run)
+        {
+            walk = run = 0f;
+            var n = steed != null ? steed.name : null;
+            if (string.IsNullOrEmpty(n))
+                return false;
+            if (n.IndexOf("Stamina", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 2f; run = 3.2f; return true; }
+            if (n.IndexOf("Burst", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 2f; run = 4.3f; return true; }
+            if (n.IndexOf("Fast", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 2f; run = 4f; return true; }
+            if (n.IndexOf("Warhorse", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 2f; run = 3f; return true; }
+            if (n.IndexOf("Reindeer", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 1.5f; run = 3.6f; return true; }
+            if (n.IndexOf("Sleipnir", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 2.2f; run = 4.4f; return true; }
+            if (n.IndexOf("Griffin", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 2f; run = 4.3f; return true; }
+            if (n.IndexOf("Horse", StringComparison.OrdinalIgnoreCase) >= 0) { walk = 2f; run = 3.6f; return true; }
+            return false;
+        }
+
         private static void ApplySteeds(RogueStats s)
         {
             foreach (var p in GameAccess.ActivePlayers())
@@ -482,32 +668,30 @@ namespace KingdomRogue.Systems
                 var steed = p.steed;
                 if (steed == null)
                     continue;
+                var speed = Mathf.Max(1f, s.SteedSpeedMult);
                 var b = GetBase(steed, () => new[]
                 {
                     steed.walkSpeed, steed.runSpeed, steed.walkStaminaRate, steed.runStaminaRate,
                     steed.forestSpeedMultiplier, steed.eatFullStaminaDelay,
                 });
-                steed.walkSpeed = b[0] * s.SteedSpeedMult;
-                steed.runSpeed = b[1] * s.SteedSpeedMult;
-                steed.walkStaminaRate = b[2] * s.SteedStaminaMult;
-                steed.runStaminaRate = b[3] * s.SteedStaminaMult;
-                steed.forestSpeedMultiplier = s.SteedForestBoost > 0f ? Mathf.Max(1f, b[4]) : b[4];
-                steed.eatFullStaminaDelay = b[5] * s.SteedRestMult;
-            }
-        }
-
-        private static void ApplyPrices(RogueStats s)
-        {
-            var mgr = GameAccess.Mgr?.payables;
-            var all = mgr?.AllPayables;
-            if (all == null)
-                return;
-            for (var i = 0; i < all.Length; i++)
-            {
-                var p = all[i];
-                if (p == null || p.interactingPlayer != null)
-                    continue;
-                ApplyDiscount(p, s);
+                var walkBase = b[0];
+                var runBase = b[1];
+                if (PrefabSpeed(steed, out var pw, out var pr))
+                {
+                    walkBase = pw;
+                    runBase = pr;
+                }
+                var walk = walkBase * speed;
+                var run = runBase * speed;
+                if (Mathf.Abs(steed.walkSpeed - walk) > 0.001f || Mathf.Abs(steed.runSpeed - run) > 0.001f)
+                    RogueLog.Info($"[steed] {steed.name} walk {steed.walkSpeed:0.00}->{walk:0.00} run {steed.runSpeed:0.00}->{run:0.00} (x{speed:0.00})");
+                SetIfDiff(steed.walkSpeed, walk, v => steed.walkSpeed = v);
+                SetIfDiff(steed.runSpeed, run, v => steed.runSpeed = v);
+                SetIfDiff(steed.walkStaminaRate, b[2] * s.SteedStaminaMult, v => steed.walkStaminaRate = v);
+                SetIfDiff(steed.runStaminaRate, b[3] * s.SteedStaminaMult, v => steed.runStaminaRate = v);
+                var forest = s.SteedForestBoost > 0f ? Mathf.Max(1f, b[4]) : b[4];
+                SetIfDiff(steed.forestSpeedMultiplier, forest, v => steed.forestSpeedMultiplier = v);
+                SetIfDiff(steed.eatFullStaminaDelay, b[5] * s.SteedRestMult, v => steed.eatFullStaminaDelay = v);
             }
         }
 

@@ -27,6 +27,8 @@ namespace KingdomRogue.Systems
         private const int SupplyDays = 3, SupplyCoins = 10;
 
         private static float _royalSpeed;
+        /// <summary>Last speed we handed back for this mover. The game re-passes that value on the next SetGoal; multiplying again ramps speed and hitches every few steps.</summary>
+        private static readonly Dictionary<int, float> RoyalScaled = new();
         /// <summary>A retaliation wave (复仇血月) was spawned; counts as a blood-moon night until the next dawn.</summary>
         private static bool _retaliation;
         private static bool _bloodOn, _supplyOn;
@@ -36,6 +38,7 @@ namespace KingdomRogue.Systems
         public static void Reset()
         {
             _royalSpeed = 0f;
+            RoyalScaled.Clear();
             _retaliation = false;
             _bloodOn = _supplyOn = false;
             _loggedSpeed = -1f;
@@ -160,7 +163,7 @@ namespace KingdomRogue.Systems
                 RoyalSpeed(__instance, ref __1);
         }
 
-        // The bonus is taken when the game sets a speed, so a unit keeps it until its next speed change.
+        // Apply once per move order. Repeating SetGoal must not multiply the already-scaled speed.
         private static void RoyalSpeed(Mover m, ref float speed)
         {
             if (m == null || speed == 0f || !RunManager.HasRun)
@@ -169,7 +172,15 @@ namespace KingdomRogue.Systems
             {
                 if (!DifficultyHooks.IsFighter(m) || !NearMonarch(m.transform.position.x, RoyalRange))
                     return;
+                if (m.GetComponentInParent<Steed>() != null || m.GetComponentInParent<Player>() != null)
+                    return;
+                var id = m.GetInstanceID();
+                if (RoyalScaled.TryGetValue(id, out var prev) && Mathf.Abs(speed - prev) < 0.05f)
+                    return;
                 var to = speed * (1f + _royalSpeed);
+                if (RoyalScaled.Count > 4096)
+                    RoyalScaled.Clear();
+                RoyalScaled[id] = to;
                 if (_speedLogs++ < 10)
                     RogueLog.Info($"[bond] crown speed {m.name} {speed:0.###} -> {to:0.###} (+{_royalSpeed * 100f:0}%, within {RoyalRange:0} of a monarch)");
                 speed = to;

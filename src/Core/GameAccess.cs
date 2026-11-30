@@ -244,11 +244,9 @@ namespace KingdomRogue.Core
         {
             try
             {
-                var arr = UnityEngine.Object.FindObjectsByType<T>(includeInactive ? FindObjectsInactive.Include : FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-                var result = new T[arr.Length];
-                for (var i = 0; i < arr.Length; i++)
-                    result[i] = arr[i];
-                return result;
+                // Return the engine array as-is. Copying it every scan allocated a second array and the GC
+                // pause showed up as one dropped frame, then the camera jumping ahead to catch up.
+                return UnityEngine.Object.FindObjectsByType<T>(includeInactive ? FindObjectsInactive.Include : FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             }
             catch (Exception ex)
             {

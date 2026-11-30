@@ -11,7 +11,6 @@ namespace KingdomRogue.Systems
     /// <summary>Dawn income/costs, night-only wall effects and temporary invulnerability zones.</summary>
     internal static class KingdomEffects
     {
-        private const float WallScanInterval = 2f;
         private const float WallRegenInterval = 10f;
 
         private sealed class Zone
@@ -25,8 +24,8 @@ namespace KingdomRogue.Systems
         private static readonly HashSet<IntPtr> UndyingUsed = new();
         private static readonly HashSet<IntPtr> KnightUndyingUsed = new();
         private static readonly List<float> WallXs = new();
+        private static Wall[] _walls = Array.Empty<Wall>();
         public static int WallCount => WallXs.Count;
-        private static float _nextWallScan;
         private static float _nextRegen;
         private static bool _loneKingUsed;
 
@@ -39,13 +38,6 @@ namespace KingdomRogue.Systems
             var now = Time.time;
             Zones.RemoveAll(z => z.Until < now);
 
-            if (now >= _nextWallScan)
-            {
-                _nextWallScan = now + WallScanInterval;
-                try { ScanWalls(); }
-                catch (Exception ex) { RogueLog.Debug("ScanWalls: " + ex.Message); }
-            }
-
             var regen = RunManager.HasRun ? RunManager.Stats.WallRegenPerTick : 0;
             if (regen > 0 && RunManager.IsNight && now >= _nextRegen)
             {
@@ -55,11 +47,13 @@ namespace KingdomRogue.Systems
             }
         }
 
-        private static void ScanWalls()
+        /// <summary>Called from the stat refresh, which already found the walls. Keeps dawn tax and night regen off a timer.</summary>
+        public static void Remember(Wall[] walls)
         {
+            _walls = walls ?? Array.Empty<Wall>();
             WallXs.Clear();
             var strong = 0;
-            foreach (var w in GameAccess.FindAll<Wall>())
+            foreach (var w in _walls)
             {
                 var d = w != null ? w._damageable : null;
                 if (w == null || d == null || d.isDead)
@@ -91,7 +85,7 @@ namespace KingdomRogue.Systems
         private static void RegenWalls(int amount)
         {
             var healed = 0;
-            foreach (var w in GameAccess.FindAll<Wall>())
+            foreach (var w in _walls)
             {
                 var d = w != null ? w._damageable : null;
                 if (d == null || d.isDead)

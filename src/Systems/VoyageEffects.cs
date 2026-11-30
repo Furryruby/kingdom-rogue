@@ -15,11 +15,9 @@ namespace KingdomRogue.Systems
     {
         internal static int VeteranCap => SynergyEffects.VeteranCap; // 15; 25 with the voyage bond II
         internal static readonly string[] VeteranKinds = { "Archer", "Knight", "Worker", "Pikeman", "Farmer" };
-        private const float TickInterval = 2f;
 
         private static readonly Dictionary<IntPtr, int[]> BoatBase = new();
         private static readonly Dictionary<IntPtr, int> WharfBase = new();
-        private static float _nextTick;
         private static int _savedFreeParts = -1;
 
         public static void Patch(Harmony harmony)
@@ -62,27 +60,19 @@ namespace KingdomRogue.Systems
                 try { ApplyPurse(RunManager.Stats); }
                 catch (Exception ex) { RogueLog.Debug("ApplyPurse: " + ex.Message); }
             }
-            if (Time.time < _nextTick)
+        }
+
+        /// <summary>Boat and wharf numbers, from the same moments as the other stat refresh. Not on a timer.</summary>
+        public static void ApplyScene(RogueStats s)
+        {
+            if (s == null || !GameAccess.IsPlaying)
                 return;
-            _nextTick = Time.time + TickInterval;
-            // Between a campaign switch and RunManager reloading, Run/Stats still belong to the previous campaign; ChangeCurrencyBag would
-            // write that campaign's Hermes bag into the new campaign's save.
-            if (!GameAccess.IsPlaying || RunManager.Run.CampaignKey != GameAccess.CampaignKey)
-                return;
-            var s = RunManager.Stats;
-            try
-            {
-                foreach (var b in GameAccess.FindAll<Boat>())
-                    if (b != null)
-                        ApplyCapacity(b, s);
-                foreach (var w in GameAccess.FindAll<Wharf>())
-                    if (w != null)
-                        ApplyWharfWork(w, s);
-            }
-            catch (Exception ex)
-            {
-                RogueLog.Debug("VoyageEffects.Tick: " + ex.Message);
-            }
+            foreach (var b in GameAccess.FindAll<Boat>())
+                if (b != null)
+                    ApplyCapacity(b, s);
+            foreach (var w in GameAccess.FindAll<Wharf>())
+                if (w != null)
+                    ApplyWharfWork(w, s);
         }
 
         // ───────────── Boat capacity ─────────────
@@ -548,6 +538,7 @@ namespace KingdomRogue.Systems
         // ───────────── Purse ─────────────
 
         private static readonly bool[] _purseSeen = new bool[2];
+        private static CurrencyBagHandler _purseHandler;
 
         private static void ApplyPurse(RogueStats s)
         {
@@ -556,7 +547,9 @@ namespace KingdomRogue.Systems
             var kingdom = GameAccess.Kingdom;
             if (key == null || meta == null || kingdom == null)
                 return;
-            var handler = GameAccess.FindAll<CurrencyBagHandler>().FirstOrDefault(h => h != null);
+            if (_purseHandler == null)
+                _purseHandler = GameAccess.FindAll<CurrencyBagHandler>().FirstOrDefault(h => h != null);
+            var handler = _purseHandler;
             if (handler == null)
                 return;
             var anyHermes = false;

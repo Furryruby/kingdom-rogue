@@ -181,6 +181,8 @@ namespace KingdomRogue.Systems
 
         private static void GetEnemies_Postfix(Wave __0, Il2CppSystem.Collections.Generic.List<EnemyBlueprint> __result)
         {
+            if (HitchProbe.On)
+                HitchProbe.EnemyCalls++;
             try
             {
                 if (PortalGuard.InWave && __0 != null && PortalGuard.IsGuardWave(__0.type))
@@ -686,7 +688,7 @@ namespace KingdomRogue.Systems
 
         // ───────────── walking speed: R1 血潮加速 (enemies) and 疲兵 (friendly fighters) ─────────────
 
-        private enum MoverKind : byte { Other, Enemy, Fighter }
+        private enum MoverKind : byte { Other, Enemy, Fighter, Mount }
 
         private static float _speedMult = 1f, _unitSpeedMult = 1f;
         private static readonly Dictionary<int, MoverKind> MoverKinds = new();
@@ -699,7 +701,9 @@ namespace KingdomRogue.Systems
                 return kind;
             if (MoverKinds.Count > 8192)
                 MoverKinds.Clear();
-            kind = m.GetComponent<Enemy>() != null ? MoverKind.Enemy
+            // The monarch and the steed call SetSpeed on each hoof fall. Touching that argument snaps the camera back one step.
+            kind = m.GetComponentInParent<Steed>() != null || m.GetComponentInParent<Player>() != null ? MoverKind.Mount
+                : m.GetComponent<Enemy>() != null ? MoverKind.Enemy
                 : m.GetComponent<Archer>() != null || m.GetComponent<Knight>() != null || m.GetComponent<Pikeman>() != null
                   || m.GetComponent<Ninja>() != null || m.GetComponent<Berserker>() != null ? MoverKind.Fighter
                 : MoverKind.Other;
@@ -727,6 +731,8 @@ namespace KingdomRogue.Systems
             try
             {
                 var kind = KindOf(m);
+                if (kind == MoverKind.Mount)
+                    return;
                 var mult = kind == MoverKind.Enemy ? _speedMult : kind == MoverKind.Fighter ? _unitSpeedMult : 1f;
                 if (Mathf.Abs(mult - 1f) < 0.0001f)
                     return;
@@ -743,6 +749,8 @@ namespace KingdomRogue.Systems
         /// <summary>Speed is the first argument (SetSpeed / SetGoalSpeed).</summary>
         private static void Speed0_Prefix(Mover __instance, ref float __0)
         {
+            if (HitchProbe.On)
+                HitchProbe.MoverCalls++;
             if (AnySpeedChange)
                 ScaleSpeed(__instance, ref __0);
         }
@@ -750,6 +758,8 @@ namespace KingdomRogue.Systems
         /// <summary>Speed is the second argument (SetGoal / SetGoalNoHaglet).</summary>
         private static void Speed1_Prefix(Mover __instance, ref float __1)
         {
+            if (HitchProbe.On)
+                HitchProbe.MoverCalls++;
             if (AnySpeedChange)
                 ScaleSpeed(__instance, ref __1);
         }
@@ -759,6 +769,8 @@ namespace KingdomRogue.Systems
         /// <summary>Each call is one farming action: 缓耕 drops it with its chance (the farm makes no progress); the yield is rolled per call and restored in the postfix.</summary>
         private static bool Farm_Prefix(Farmland __instance, out int __state)
         {
+            if (HitchProbe.On)
+                HitchProbe.FarmCalls++;
             __state = -1;
             try
             {

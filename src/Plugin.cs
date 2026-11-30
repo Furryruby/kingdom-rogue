@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.6.1";
+        public const string Version = "0.6.2";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
@@ -63,6 +63,7 @@ namespace KingdomRogue
         internal static ConfigEntry<bool> ModEnabled;
         internal static ConfigEntry<bool> GamepadEnabled, GamepadAllowP2, GamepadRumble;
         internal static ConfigEntry<string> GamepadModeButton;
+        internal static ConfigEntry<bool> HitchLog;
 
         private static Plugin _instance;
         private Harmony _harmony;
@@ -189,6 +190,7 @@ namespace KingdomRogue
             EnemyDamageMult = Config.Bind("Difficulty", "EnemyDamageMult", 1f, "全局：敌人对城墙/单位的伤害倍率（叠加在王冠等级之上）");
             WinOnAnyGreedDefeat = Config.Bind("Difficulty", "WinOnAnyGreedDefeat", false, "通关判定：false = 只有在最后一座岛击败贪婪（Game.DefeatGreed）才算通关并解锁下一级；true = 任何一座岛击败贪婪都算（最后一座岛的判定不准时用）");
             DifficultyConfig.Bind(Config);
+            HitchLog = Config.Bind("Diagnostics", "HitchLog", false, "卡顿诊断：true 时记录每个超过约 35ms 的帧里 mod 各部分的耗时、内存回收次数和移速钩子调用次数，并每 10 秒写一行汇总（[hitch]）。正常游玩请保持 false");
             LogDifficulty = BindDebug("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收", releaseValue: false);
             RogueLog.Verbose = BindDebug("Debug", "VerboseLogging", false, "输出详细日志").Value;
 #if ROGUE_RELEASE

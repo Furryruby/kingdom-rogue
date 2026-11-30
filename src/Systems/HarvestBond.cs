@@ -31,7 +31,7 @@ namespace KingdomRogue.Systems
                 return p >= 1f ? 1f : p;
             return formal;
         }
-        private const float TickInterval = 0.5f, PickRange = 1.2f, StallSeconds = 12f, RestoreDelay = 3f;
+        private const float TickInterval = 10f, PickRange = 1.2f, StallSeconds = 12f, RestoreDelay = 3f;
         private static readonly Color CoinTint = new(1f, 0.82f, 0.15f);
 
         /// <summary>Special coins held per knight / squire (by object pointer). Not in the game save: see <see cref="RestoreHeld"/>.</summary>

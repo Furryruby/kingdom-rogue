@@ -69,11 +69,11 @@ namespace KingdomRogue.Systems
         private static List<Critter> AliveRabbits() =>
             GameAccess.FindAll<Critter>().Where(c => c != null && (c._damageable == null || !c._damageable.isDead)).ToList();
 
-        /// <summary>Clones living rabbits; with none on the map, spawns from the critter prefab near a beggar camp. Skipped in winter.</summary>
+        /// <summary>Each contiguous grass patch (a linked run of <see cref="Grass"/>) gets <see cref="RogueStats.RabbitsPerDawn"/> rabbits. Skipped in winter.</summary>
         public static int SpawnRabbits(RogueStats stats, bool debug)
         {
-            var perDawn = stats.RabbitsPerDawn;
-            if (!debug && perDawn <= 0 && !stats.RabbitDoubling)
+            var perPatch = stats.RabbitsPerDawn;
+            if (!debug && perPatch <= 0 && !stats.RabbitDoubling)
                 return 0;
             if (IsWinter())
             {
@@ -84,46 +84,83 @@ namespace KingdomRogue.Systems
             }
 
             var alive = AliveRabbits();
-            var want = debug ? Math.Max(2, perDawn) : perDawn;
+            var room = MaxRabbits - alive.Count;
             if (stats.RabbitDoubling)
-                want = Math.Max(want, Math.Min(DoublingCap, alive.Count));
-            want = Math.Min(want, MaxRabbits - alive.Count);
-            if (want <= 0)
+                room = Math.Min(room, Math.Max(0, DoublingCap));
+            if (!debug && room <= 0)
                 return 0;
 
+            var patches = GrassPatches();
+            var per = debug ? Math.Max(2, perPatch) : perPatch;
+            if (per <= 0)
+                per = 2;
             var spawned = 0;
-            if (alive.Count > 0)
+            if (patches.Count == 0)
             {
-                for (var i = 0; i < want; i++)
-                {
-                    var source = alive[UnityEngine.Random.Range(0, alive.Count)];
-                    try
-                    {
-                        var t = source.transform;
-                        var pos = t.position + new Vector3(UnityEngine.Random.Range(-3f, 3f), 0f, 0f);
-                        UnityEngine.Object.Instantiate(source.gameObject, pos, t.rotation, t.parent);
-                        spawned++;
-                    }
-                    catch (Exception ex)
-                    {
-                        RogueLog.Warn("Clone rabbit failed: " + ex.Message);
-                        break;
-                    }
-                }
+                var want = Math.Min(per, Math.Max(0, room));
+                spawned = alive.Count > 0 ? CloneRabbits(alive, want) : SpawnFromPrefab(want);
             }
             else
             {
-                spawned = SpawnFromPrefab(want);
+                foreach (var patch in patches)
+                {
+                    if (room - spawned <= 0)
+                        break;
+                    var n = Math.Min(per, room - spawned);
+                    var x = patch.transform.position.x;
+                    spawned += alive.Count > 0
+                        ? CloneRabbits(alive, n, x)
+                        : SpawnFromPrefab(n, x);
+                }
             }
 
             if (spawned > 0)
             {
                 RunManager.Push($"兔群繁衍：{spawned} 只兔子出现在草地上", RunManager.SchoolColor(School.Hunt));
-                RogueLog.Info($"Rabbits spawned +{spawned} (total {alive.Count + spawned}, x={string.Join(",", AliveRabbits().Take(6).Select(c => Mathf.RoundToInt(c.transform.position.x)))})");
+                RogueLog.Info($"Rabbits spawned +{spawned} on {patches.Count} grass patches (total {alive.Count + spawned})");
             }
             else if (debug)
             {
                 RunManager.Push("调试：没有活兔子，也找不到兔子预制体/流民营地", Color.cyan);
+            }
+            return spawned;
+        }
+
+        /// <summary>Leftmost blade of each linked grass run. One meadow, not one sprite.</summary>
+        private static List<Grass> GrassPatches()
+        {
+            var all = GameAccess.FindAll<Grass>().Where(g => g != null).ToList();
+            var ids = new HashSet<int>(all.Select(g => g.GetInstanceID()));
+            var roots = new List<Grass>();
+            foreach (var g in all)
+            {
+                var left = g._leftPatch;
+                if (left != null && ids.Contains(left.GetInstanceID()))
+                    continue;
+                roots.Add(g);
+            }
+            return roots;
+        }
+
+        private static int CloneRabbits(List<Critter> alive, int want, float nearX = float.NaN)
+        {
+            var spawned = 0;
+            for (var i = 0; i < want && alive.Count > 0; i++)
+            {
+                var source = alive[UnityEngine.Random.Range(0, alive.Count)];
+                try
+                {
+                    var t = source.transform;
+                    var x = float.IsNaN(nearX) ? t.position.x : nearX;
+                    var pos = new Vector3(x + UnityEngine.Random.Range(-2f, 2f), t.position.y, t.position.z);
+                    UnityEngine.Object.Instantiate(source.gameObject, pos, t.rotation, t.parent);
+                    spawned++;
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Warn("Clone rabbit failed: " + ex.Message);
+                    break;
+                }
             }
             return spawned;
         }
@@ -148,7 +185,7 @@ namespace KingdomRogue.Systems
         }
 
         /// <summary>No rabbit alive: instantiate the critter prefab on the grass around the beggar camps.</summary>
-        private static int SpawnFromPrefab(int want)
+        private static int SpawnFromPrefab(int want, float nearX = float.NaN)
         {
             var prefab = FindCritterPrefab();
             if (prefab == null)
@@ -156,21 +193,24 @@ namespace KingdomRogue.Systems
                 RogueLog.Warn("Rabbit spawn: no critter prefab found");
                 return 0;
             }
-            var camps = GameAccess.FindAll<BeggarCamp>().Where(c => c != null).ToList();
-            if (camps.Count == 0)
-            {
-                RogueLog.Warn("Rabbit spawn: no beggar camp to spawn near");
-                return 0;
-            }
             var parent = GameAccess.GameLayer();
+            var anchor = nearX;
+            if (float.IsNaN(anchor))
+            {
+                var camps = GameAccess.FindAll<BeggarCamp>().Where(c => c != null).ToList();
+                if (camps.Count == 0)
+                {
+                    RogueLog.Warn("Rabbit spawn: no beggar camp to spawn near");
+                    return 0;
+                }
+                anchor = camps[UnityEngine.Random.Range(0, camps.Count)].transform.position.x;
+            }
             var spawned = 0;
             for (var i = 0; i < want; i++)
             {
                 try
                 {
-                    var camp = camps[UnityEngine.Random.Range(0, camps.Count)];
-                    var cp = camp.transform.position;
-                    var pos = new Vector3(cp.x + UnityEngine.Random.Range(-6f, 6f), cp.y, cp.z);
+                    var pos = new Vector3(anchor + UnityEngine.Random.Range(-2f, 2f), 0f, 0f);
                     UnityEngine.Object.Instantiate(prefab, pos, Quaternion.identity, parent);
                     spawned++;
                 }

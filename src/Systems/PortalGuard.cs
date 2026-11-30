@@ -116,11 +116,30 @@ namespace KingdomRogue.Systems
             return true;
         }
 
+        private static float _nextCooldownScan;
+        private static float _scanGap = 10f;
+        private static int _idleScans;
+
         public static void TickCooldowns()
         {
-            if (!RunManager.HasRun || !GameAccess.IsPlaying)
+            if (!RunManager.HasRun || !GameAccess.IsPlaying || Time.time < _nextCooldownScan)
                 return;
-            var n = NegativeEffects.Stacks("N10");
+            var n = Mathf.Min(NegativeEffects.Stacks("N10"), 2);
+            if (n > 0)
+            {
+                _idleScans = 0;
+                _scanGap = 1f;
+            }
+            else if (_scanGap <= 1f)
+            {
+                _idleScans++;
+                if (_idleScans >= 10)
+                {
+                    _idleScans = 0;
+                    _scanGap = 10f;
+                }
+            }
+            _nextCooldownScan = Time.time + _scanGap;
             foreach (var p in GameAccess.FindAll<Portal>())
             {
                 if (!GuardPortal(p) || p.defenseSpawnCooldown <= 0f)
@@ -132,7 +151,7 @@ namespace KingdomRogue.Systems
                     VanillaCooldown[id] = b;
                     RogueLog.Info($"[negative] portal baseline wave=cooldown count=0 cooldown={b:0.##} portal={p.type}@{p.transform.position.x:0}");
                 }
-                var want = n <= 0 ? b : b * Mathf.Max(0.1f, 1f - 0.15f * n);
+                var want = n <= 0 ? b : b * (1f - 0.15f * n);
                 if (Mathf.Abs(p.defenseSpawnCooldown - want) < 0.01f)
                     continue;
                 RogueLog.Info($"[negative] N10 cooldown {b:0.##}->{want:0.##}");

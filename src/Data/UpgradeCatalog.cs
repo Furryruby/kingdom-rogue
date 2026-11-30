@@ -229,7 +229,7 @@ namespace KingdomRogue.Data
             {
                 Id = "hunt_migration", School = School.Hunt, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 2,
                 Name = "兔群繁衍",
-                Desc = n => $"每天黎明，草地上多出现 {2 * n} 只兔子（全图上限 30 只，冬天不生成）",
+                Desc = n => $"每天黎明，每块草地多出现 {2 * n} 只兔子（全图上限 30 只，冬天不生成）",
                 Apply = (s, n) => s.RabbitsPerDawn += 2 * n,
             });
             AddCard("hunt_training", School.Hunt, Tier.Basic, Rarity.Common, 2, "猎手训练",

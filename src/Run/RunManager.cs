@@ -485,6 +485,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Error("SynergyEffects.OnNightfall: " + ex); }
             try { NegativeEffects.OnNightfall(); }
             catch (Exception ex) { RogueLog.Error("NegativeEffects.OnNightfall: " + ex); }
+            try { Systems.StatApplier.RefreshNow(); }
+            catch (Exception ex) { RogueLog.Error("StatApplier.RefreshNow: " + ex); }
         }
 
         private static void OnDawn()
@@ -525,6 +527,9 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Error("DifficultyManager.OnDawn: " + ex); }
             try { NegativeEffects.OnDawn(Run.DawnCount, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("NegativeEffects.OnDawn: " + ex); }
+
+            try { Systems.StatApplier.RefreshNow(); }
+            catch (Exception ex) { RogueLog.Error("StatApplier.RefreshNow: " + ex); }
 
             try { KingdomEffects.OnDawn(Run, Stats, survivedRedMoon); }
             catch (Exception ex) { RogueLog.Error("KingdomEffects.OnDawn: " + ex); }
@@ -1130,6 +1135,7 @@ namespace KingdomRogue.Run
             Push($"{what}！获得 1 次额外抽卡", new Color(0.5f, 0.9f, 1f), 6f);
             RogueLog.Info($"[draft] +1 ({what})");
             MarkDirty();
+            Systems.StatApplier.ForceNextTick();
         }
 
         private static UpgradeDef WeightedPick(List<UpgradeDef> candidates)
@@ -1268,6 +1274,7 @@ namespace KingdomRogue.Run
             stats.KnightCooldownMult = Mathf.Max(0.4f, stats.KnightCooldownMult);
             Stats = stats;
             StatsChanged?.Invoke();
+            Systems.StatApplier.ForceNextTick();
         }
 
         public static void SaveNow()

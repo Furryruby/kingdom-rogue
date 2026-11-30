@@ -23,6 +23,10 @@ namespace KingdomRogue.Systems
         private static readonly Dictionary<string, string> LoggedState = new();
 
         private static float _a0, _a1, _w0, _w1, _w2, _f0, _f1, _k0;
+        private static bool _statuesKnown, _statueArcher, _statueWorker, _statueFarmer, _statueKnight;
+
+        /// <summary>Next dawn, night, landing, card or portal drop looks the statues up again. Until then every unit shares this answer.</summary>
+        public static void Invalidate() => _statuesKnown = false;
 
         public static void Patch(Harmony harmony)
         {
@@ -67,10 +71,31 @@ namespace KingdomRogue.Systems
 
         public static bool StatueOn(Statue.Deity d)
         {
-            foreach (var s in GameAccess.FindAll<Statue>())
-                if (s != null && s.deity == d && s.deityStatus == Statue.DeityStatus.Activated)
-                    return true;
-            return false;
+            if (!_statuesKnown)
+            {
+                _statuesKnown = true;
+                _statueArcher = _statueWorker = _statueFarmer = _statueKnight = false;
+                foreach (var s in GameAccess.FindAll<Statue>())
+                {
+                    if (s == null || s.deityStatus != Statue.DeityStatus.Activated)
+                        continue;
+                    switch (s.deity)
+                    {
+                        case Statue.Deity.Archer: _statueArcher = true; break;
+                        case Statue.Deity.Worker: _statueWorker = true; break;
+                        case Statue.Deity.Farmer: _statueFarmer = true; break;
+                        case Statue.Deity.Knight: _statueKnight = true; break;
+                    }
+                }
+            }
+            return d switch
+            {
+                Statue.Deity.Archer => _statueArcher,
+                Statue.Deity.Worker => _statueWorker,
+                Statue.Deity.Farmer => _statueFarmer,
+                Statue.Deity.Knight => _statueKnight,
+                _ => false,
+            };
         }
 
         /// <summary>0, 1, or 1.5.</summary>

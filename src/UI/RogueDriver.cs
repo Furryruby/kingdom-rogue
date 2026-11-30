@@ -51,20 +51,35 @@ namespace KingdomRogue.UI
                     return;
                 }
 
+                HitchProbe.BeginFrame();
                 RunManager.Tick();
+                HitchProbe.Mark(HitchProbe.RunMgr);
                 StatApplier.Tick();
+                HitchProbe.Mark(HitchProbe.Stat);
                 TechUnlocker.Tick();
+                HitchProbe.Mark(HitchProbe.Tech);
                 StructureManager.Tick();
+                HitchProbe.Mark(HitchProbe.Struct);
                 UnitSpawner.Tick();
+                HitchProbe.Mark(HitchProbe.Spawn);
                 KingdomEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Kingdom);
                 VoyageEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Voyage);
                 HuntEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Hunt);
                 HarvestEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Harvest);
                 SynergyEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Synergy);
                 TreasuryBank.Tick();
+                HitchProbe.Mark(HitchProbe.Treasury);
                 DifficultyManager.Tick();
+                HitchProbe.Mark(HitchProbe.DiffMgr);
                 DifficultyHooks.Tick();
+                HitchProbe.Mark(HitchProbe.DiffHooks);
                 HandleInput();
+                HitchProbe.Mark(HitchProbe.Input);
             }
             catch (Exception ex)
             {
@@ -99,8 +114,11 @@ namespace KingdomRogue.UI
 
         private void LateUpdate()
         {
-            if (Plugin.ModEnabled.Value)
-                DamageHooks.EndFrame();
+            if (!Plugin.ModEnabled.Value)
+                return;
+            HitchProbe.Start();
+            DamageHooks.EndFrame();
+            HitchProbe.Mark(HitchProbe.Late);
         }
 
         private static void ToggleMod() => Plugin.SetModEnabled(!Plugin.ModEnabled.Value);
@@ -806,7 +824,9 @@ namespace KingdomRogue.UI
 
         private void OnGUI()
         {
+            HitchProbe.Start();
             OnGuiMain();
+            HitchProbe.Mark(HitchProbe.Gui);
             try
             {
                 if (GamepadInput.Active)
