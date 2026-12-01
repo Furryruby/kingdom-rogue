@@ -13,6 +13,8 @@ namespace KingdomRogue.Systems
     /// </summary>
     internal static class FeasibilityProbe
     {
+        private static float _nextSlotTry;
+        private static bool _slotRequested;
         private static int _extraDepth;
         private static int _extraLogs;
         private static int _embarkLogs;
@@ -92,6 +94,36 @@ namespace KingdomRogue.Systems
             var same = promoted.gameObject.GetInstanceID() == beforeId;
             RogueLog.Info($"[KingdomRogue][probe] Promote {typeof(T).Name} -> {tag}: {before.name}#{beforeId} -> {promoted.name}#{promoted.gameObject.GetInstanceID()} sameObject={same}");
             RunManager.Push($"探针：{typeof(T).Name}→{tag}，{(same ? "仍是同一个对象" : "换成了新对象")}", Color.cyan);
+        }
+
+        /// <summary>只在 <see cref="Plugin.LoadTestSlot"/> 打开时，每秒尝试把存档菜单切到槽位 3。关着就立刻返回。</summary>
+        public static void Tick()
+        {
+            if (Plugin.LoadTestSlot == null || !Plugin.LoadTestSlot.Value || _slotRequested)
+                return;
+            if (GameAccess.CampaignKey == "ch0_c2")
+            {
+                _slotRequested = true;
+                RogueLog.Info("[KingdomRogue][probe] already on slot 3 (ch0_c2)");
+                return;
+            }
+            if (Time.unscaledTime < _nextSlotTry)
+                return;
+            _nextSlotTry = Time.unscaledTime + 1f;
+            try
+            {
+                var menus = GameAccess.FindAll<global::UI.SaveSlotsMenu>(true);
+                var menu = menus != null && menus.Length > 0 ? menus[0] : null;
+                if (menu == null)
+                    return;
+                _slotRequested = true;
+                RogueLog.Info($"[KingdomRogue][probe] LoadCampaign(2) from {GameAccess.CampaignKey ?? "menu"}");
+                menu.LoadCampaign(2);
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[KingdomRogue][probe] LoadCampaign(2) failed: " + ex.Message);
+            }
         }
 
         public static void Patch(Harmony harmony)

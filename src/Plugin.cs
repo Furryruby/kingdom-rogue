@@ -68,6 +68,8 @@ namespace KingdomRogue
         internal static ConfigEntry<bool> ProbeExtraArrow;
         /// <summary>可行性探针：摇铃分配乘客时按特殊金币和铁剑加分。默认关。</summary>
         internal static ConfigEntry<bool> ProbeEmbarkRank;
+        /// <summary>可行性探针：进入游戏后改读槽位 3（ch0_c2）。默认关。</summary>
+        internal static ConfigEntry<bool> LoadTestSlot;
 
         private static Plugin _instance;
         private Harmony _harmony;
@@ -198,6 +200,7 @@ namespace KingdomRogue
             HitchLog = Config.Bind("Diagnostics", "HitchLog", false, "卡顿诊断：true 时记录每个超过约 35ms 的帧里 mod 各部分的耗时、内存回收次数和移速钩子调用次数，并每 10 秒写一行汇总（[hitch]）。正常游玩请保持 false");
             ProbeExtraArrow = BindDebug("Debug", "ProbeExtraArrow", false, "可行性探针：弓手每次射击后再立刻射一支。正常游玩保持 false");
             ProbeEmbarkRank = BindDebug("Debug", "ProbeEmbarkRank", false, "可行性探针：摇铃登船时特殊金币多的骑士、吃过铁剑的骑士加分。正常游玩保持 false");
+            LoadTestSlot = BindDebug("Debug", "LoadTestSlot", false, "可行性探针：若当前不是槽位 3（ch0_c2），调用存档菜单 LoadCampaign(2)。正常游玩保持 false");
             LogDifficulty = BindDebug("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收", releaseValue: false);
             RogueLog.Verbose = BindDebug("Debug", "VerboseLogging", false, "输出详细日志").Value;
 #if ROGUE_RELEASE

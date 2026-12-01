@@ -52,6 +52,7 @@ namespace KingdomRogue.UI
                 }
 
                 HitchProbe.BeginFrame();
+                FeasibilityProbe.Tick();
                 RunManager.Tick();
                 HitchProbe.Mark(HitchProbe.RunMgr);
                 StatApplier.Tick();
