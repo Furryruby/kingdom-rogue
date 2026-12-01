@@ -18,6 +18,8 @@ namespace KingdomRogue.Systems
         private static int _logs;
         private static bool _restored;
         private static int _restoreWait;
+        private static string _runId;
+        private static int _land = int.MinValue;
 
         public static void MarkVeteran(Knight knight, bool veteran)
         {
@@ -34,6 +36,49 @@ namespace KingdomRogue.Systems
 
         public static bool IsVeteran(Knight knight) => knight != null && Veterans.Contains(knight.Pointer);
 
+        /// <summary>出航时把船上的骑士记成老兵，写进本局存档。</summary>
+        public static void MarkEmbarkedKnights()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var marked = 0;
+            foreach (var emb in GameAccess.FindAll<Embarkable>())
+            {
+                if (emb == null || emb._slots == null || emb.GetComponent<Boat>() == null)
+                    continue;
+                foreach (var kv in emb._slots)
+                {
+                    var list = kv.Value;
+                    for (var i = 0; list != null && i < list.Count; i++)
+                    {
+                        var slot = list[i];
+                        if (slot == null || !slot.IsOccupied)
+                            continue;
+                        var embarkee = slot._embarkee;
+                        var go = embarkee != null ? embarkee.gameObject : null;
+                        var knight = go != null ? go.GetComponent<Knight>() : null;
+                        if (knight == null)
+                            continue;
+                        MarkVeteran(knight, true);
+                        marked++;
+                    }
+                }
+            }
+            if (marked > 0)
+                RogueLog.Info($"[boarding] marked {marked} embarked knight(s) as veterans");
+        }
+
+        /// <summary>换局 / 换岛时清掉内存标记，等 Tick 再从存档认人。</summary>
+        public static void ResetMemory()
+        {
+            Veterans.Clear();
+            _restored = false;
+            _restoreWait = 0;
+            _logs = 0;
+            _runId = RunManager.Run?.RunId;
+            _land = GameAccess.CurrentLand;
+        }
+
         public static void Patch(Harmony harmony)
         {
             var score = AccessTools.Method(typeof(EmbarkableRegistrar), "CalculateEmbarkeeScore");
@@ -43,10 +88,16 @@ namespace KingdomRogue.Systems
                 RogueLog.Warn("[boarding] CalculateEmbarkeeScore not found");
         }
 
-        /// <summary>读档后认人。每种单位只搜一次。</summary>
+        /// <summary>读档后认人。每种单位只搜一次；换局或换岛会重新认。</summary>
         public static void Tick()
         {
-            if (_restored || !RunManager.HasRun || !GameAccess.IsPlaying)
+            if (!RunManager.HasRun || !GameAccess.IsPlaying)
+                return;
+            var runId = RunManager.Run?.RunId;
+            var land = GameAccess.CurrentLand;
+            if (runId != _runId || land != _land)
+                ResetMemory();
+            if (_restored)
                 return;
             if (++_restoreWait < 180)
                 return;

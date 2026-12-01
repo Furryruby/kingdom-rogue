@@ -931,7 +931,7 @@ namespace KingdomRogue.Systems
             string pocket = null;
             var mainBefore = 0;
             var mainAfter = 0;
-            if (paidCard || probe)
+            if (paidCard || (probe && !freeCard))
             {
                 var main = GameAccess.MainPlayer();
                 mainBefore = GameAccess.Coins(main);
@@ -939,10 +939,10 @@ namespace KingdomRogue.Systems
                 mainAfter = GameAccess.Coins(main);
                 if (pocket == null && !freeCard)
                 {
-                    if (_extraLogs < 8)
+                    if (_extraLogs < 16)
                     {
                         _extraLogs++;
-                        RogueLog.Info($"[KingdomRogue][probe] no extra arrow, no coin in archer/treasury/spare, main {mainBefore}->{mainAfter}");
+                        RogueLog.Info($"[probe] no extra arrow, no coin in archer/treasury/spare, main {mainBefore}->{mainAfter}");
                     }
                     return;
                 }
@@ -951,15 +951,18 @@ namespace KingdomRogue.Systems
             try
             {
                 attack.FireArrow(__instance.gameObject, target, false, false, false);
-                if (_extraLogs < 12)
+                if (_extraLogs < 24)
                 {
                     _extraLogs++;
-                    RogueLog.Info($"[KingdomRogue][probe] extra arrow from {__instance.name} -> {target.name} paid={pocket} main {mainBefore}->{mainAfter}");
+                    if (paidCard || pocket != null)
+                        RogueLog.Info($"[probe] extra arrow from {__instance.name} -> {target.name} paid={pocket ?? "free"} main {mainBefore}->{mainAfter}");
+                    else
+                        RogueLog.Info($"[probe] extra arrow from {__instance.name} -> {target.name} paid=free main {mainBefore}->{mainAfter}");
                 }
             }
             catch (Exception ex)
             {
-                RogueLog.Warn("[KingdomRogue][probe] extra arrow failed: " + ex.Message);
+                RogueLog.Warn("[probe] extra arrow failed: " + ex.Message);
             }
             finally
             {
@@ -973,7 +976,8 @@ namespace KingdomRogue.Systems
         private static string TakeShotCoin(Archer archer)
         {
             var wallet = archer.Wallet;
-            if (!_seededArcher && wallet != null && wallet.Coins <= 0)
+            // 探针才塞 1 枚方便测扣款；正式金矢卡（PaidExtraArrow）不能自动塞钱，否则 T7「没钱不多射」会测不出来。
+            if (ProbeArrowOn() && !_seededArcher && wallet != null && wallet.Coins <= 0)
             {
                 wallet.AddCurrency(CurrencyType.Coins, 1);
                 _seededArcher = true;

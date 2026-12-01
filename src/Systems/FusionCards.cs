@@ -40,7 +40,7 @@ namespace KingdomRogue.Systems
             }
             catch (Exception ex)
             {
-                RogueLog.Warn("[KingdomRogue] camp roll failed: " + ex.Message);
+                RogueLog.Warn("[KingdomRogue] camp beggar roll failed: " + ex.Message);
             }
         }
 

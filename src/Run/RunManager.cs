@@ -188,6 +188,7 @@ namespace KingdomRogue.Run
             Meta ??= RunStore.LoadMeta();
             RogueKeys.Resolve();
             Run = RunStore.LoadRun(key);
+            Systems.BoardingPriority.ResetMemory();
             MigrateContracts(Run);
             SkipUnknownCards(Run);
             DifficultyManager.MigratePenalties(Run);
@@ -1038,6 +1039,8 @@ namespace KingdomRogue.Run
         private static void ForceFusionKing(List<string> offer, List<UpgradeDef> pool)
         {
             var kings = pool.Where(u => u.FusionKing).ToList();
+            var ownedFusion = Run?.Picks != null && UpgradeCatalog.All.Any(u => u.FusionKing && Run.Picks.TryGetValue(u.Id, out var n) && n > 0);
+            RogueLog.Info($"[offer] fusion kings available=[{string.Join(",", kings.Select(k => k.Id))}] wait={Run?.FusionKingWait ?? 0} ownedFusion={ownedFusion}");
             if (kings.Count == 0)
             {
                 if (Run != null)

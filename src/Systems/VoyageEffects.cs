@@ -319,6 +319,7 @@ namespace KingdomRogue.Systems
                 var counts = CountPassengers();
                 var run = RunManager.Run;
                 run.LastVoyage = counts;
+                BoardingPriority.MarkEmbarkedKnights();
                 RunManager.MarkDirty();
                 RogueLog.Info("Sail away with " + Describe(counts));
                 DumpEmbarkables();
