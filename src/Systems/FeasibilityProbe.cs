@@ -130,6 +130,8 @@ namespace KingdomRogue.Systems
 
         public static void Tick()
         {
+            BoardingPriority.Tick();
+            Promotions.Tick();
             ImplantTick();
             if (!ProbeEmbarkOn() || _embarkPhase >= 3 || !RunManager.HasRun || !GameAccess.IsPlaying)
                 return;
@@ -164,6 +166,7 @@ namespace KingdomRogue.Systems
                     RunManager.DebugSetCardStacks(Plugin.SetCardStacks.Value);
                     RunManager.DebugDumpStats();
                 }
+                Promotions.Exercise();
                 MarkBoarders();
                 LimitKnightSlots(3);
                 foreach (var boat in GameAccess.FindAll<Boat>(true))
@@ -232,6 +235,7 @@ namespace KingdomRogue.Systems
                 _probeVeterans.Add(list[2].Pointer);
                 BoardingPriority.MarkVeteran(list[2], true);
             }
+            BoardingPriority.SaveMarkedKnights();
             RogueLog.Info($"[KingdomRogue][probe] marked knights={list.Count} coin={NameOf(list, 0)} iron={NameOf(list, 1)} veteran={NameOf(list, 2)}");
         }
 
@@ -887,11 +891,34 @@ namespace KingdomRogue.Systems
                 RogueLog.Warn("[KingdomRogue][probe] CalculateEmbarkeeScore not found");
         }
 
+        private static void FireExtra(Archer archer, int count, string why)
+        {
+            var attack = archer.ActiveArrowAttack;
+            var target = archer._shootingTarget;
+            if (attack == null || target == null || count <= 0)
+                return;
+            for (var i = 0; i < count; i++)
+            {
+                _extraDepth++;
+                try { attack.FireArrow(archer.gameObject, target, false, false, false); }
+                catch (Exception ex) { RogueLog.Warn("[elite] extra shot failed: " + ex.Message); }
+                finally { _extraDepth--; }
+            }
+            RogueLog.Info($"[elite] {archer.name} extra shots={count} ({why})");
+        }
+
         private static void PlayerShoot_Postfix(Archer __instance)
         {
             if (_extraDepth > 0 || __instance == null)
                 return;
+            if (_extraDepth == 0)
+                Promotions.OnArrow(__instance);
+            var eliteShots = Promotions.EliteExtraShots(__instance);
+            if (eliteShots > 0)
+                FireExtra(__instance, eliteShots, "elite");
             var stats = RunManager.HasRun ? RunManager.Stats : null;
+            if (eliteShots >= 0)
+                return;
             var probe = ProbeArrowOn() && OnTestSlot();
             var paidCard = stats != null && stats.PaidExtraArrow;
             var freeCard = stats != null && stats.ExtraArrowChance > 0f && UnityEngine.Random.value < stats.ExtraArrowChance;

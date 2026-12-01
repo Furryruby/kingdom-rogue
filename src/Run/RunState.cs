@@ -30,6 +30,13 @@ namespace KingdomRogue.Run
         public float X { get; set; }
     }
 
+    internal sealed class VeteranPerson
+    {
+        public int Land { get; set; }
+        public string Kind { get; set; }
+        public float X { get; set; }
+    }
+
     internal sealed class RunState
     {
         public int Version { get; set; } = 1;
@@ -70,6 +77,8 @@ namespace KingdomRogue.Run
         public bool Ended { get; set; }
         public Dictionary<string, int> LastVoyage { get; set; } = new();
         public Dictionary<string, int> Veterans { get; set; } = new();
+        /// <summary>Which people are veterans for boarding. Saved in the mod run file. Pointers do not survive a reload, so each record is the land, the unit kind and the x when they were marked.</summary>
+        public List<VeteranPerson> VeteranPeople { get; set; } = new();
         public int Voyages { get; set; }
         public HashSet<int> VisitedLands { get; set; } = new();
         /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
@@ -286,6 +295,7 @@ namespace KingdomRogue.Run
                         run.BlessingOffer ??= new List<string>();
                         run.PenaltyPool ??= new List<string>();
                         run.BlessingId ??= "";
+                        run.VeteranPeople ??= new List<VeteranPerson>();
                         run.CrownLevel = DifficultyRules.Clamp(run.CrownLevel);
                         return run;
                     }

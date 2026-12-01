@@ -202,6 +202,8 @@ namespace KingdomRogue.Systems
                 var run = RunManager.Run;
                 var s = RunManager.Stats;
 
+                if (kingdomTarget)
+                    Promotions.OnDied(go);
                 if (!kingdomTarget)
                 {
                     if (s.MartyrKnights && go.GetComponent<Knight>() != null)
@@ -254,6 +256,7 @@ namespace KingdomRogue.Systems
                     BondEffects.OnWildlifeKilled(go, run);
                     if ((__2 & DamageSource.Arrow) != 0)
                         HuntEffects.OnArcherHunt(ResolveAttacker(__1), s);
+                    Promotions.OnHuntKill(ResolveAttacker(__1));
                 }
             }
             catch (Exception ex)
@@ -343,6 +346,8 @@ namespace KingdomRogue.Systems
             if (d == null || d.isDead)
                 return;
             var dmg = KnightThornsDamage(RunManager.Stats);
+            if (Promotions.IsPromoted(knight))
+                dmg += 1;
             if (half && dmg > 0)
                 dmg = Math.Max(1, (int)Math.Round(dmg / 2.0, MidpointRounding.AwayFromZero));
             if (dmg <= 0)

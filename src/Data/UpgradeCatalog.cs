@@ -76,10 +76,33 @@ namespace KingdomRogue.Data
             AddVoyage();
             AddFusions();
             AddKings();
+            AddElites();
             AddMapRules();
         }
 
         /// <summary>I3: tags the engineering cards with the units they act on and makes their text list only the units present on the map.</summary>
+        private static void AddElites()
+        {
+            AddCard("hunt_promote", School.Hunt, Tier.Advanced, Rarity.Epic, 2, "猎手",
+                n => $"单个弓手累计猎杀 30 只动物后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停，有人阵亡立刻补位，阵亡者不再保留晋升。晋升后 50% 再射一支，持有连珠时改为必发三连",
+                (s, n) => s.HuntElite = n, tag: "★特殊单位");
+            AddCard("work_promote", School.Bulwark, Tier.Advanced, Rarity.Epic, 2, "巧匠",
+                n => $"单个工匠累计有效锤击 50 次（约 50 枚金币的工程）后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停。晋升后工作速度 +30%，移动速度 +30%",
+                (s, n) => s.WorkerElite = n, tag: "★特殊单位");
+            AddCard("farm_promote", School.Harvest, Tier.Advanced, Rarity.Epic, 2, "丰农",
+                n => $"单个农民累计收获 50 枚金币后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停。晋升后这块田的金币 ×1.5，挖出铁剑和特殊金币的概率 ×2",
+                (s, n) => s.FarmerElite = n, tag: "★特殊单位");
+            AddCard("knight_promote", School.Knight, Tier.Advanced, Rarity.Epic, 2, "金甲",
+                n => $"单个骑士累计吃下 30 枚金币后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停。晋升后钱袋上限 +30%（与其他加上限加法叠加），攻击 +1，反伤 +1",
+                (s, n) => s.KnightElite = n, tag: "★特殊单位");
+            AddCard("crown_dog", School.Crown, Tier.Advanced, Rarity.Rare, 1, "无敌小狗",
+                _ => "小狗不会被怪物抱走",
+                (s, _) => s.InvincibleDog = true);
+            AddCard("crown_hermit", School.Crown, Tier.Advanced, Rarity.Rare, 1, "无敌隐者",
+                _ => "隐者不会被怪物抱走",
+                (s, _) => s.InvincibleHermit = true);
+        }
+
         private static void AddMapRules()
         {
             const UnitKind bp = UnitKind.Ballista | UnitKind.Pikeman;
@@ -294,9 +317,9 @@ namespace KingdomRogue.Data
             Add(new UpgradeDef
             {
                 Id = "unit_marksman", School = School.Archery, Tier = Tier.Advanced, Rarity = Rarity.Epic, MaxStacks = 2, Tag = "★特殊单位",
-                Name = "神射手",
-                Desc = n => $"每 {MarksmanEvery(n)} 名弓手中有 1 名成为神射手：头顶金星，伤害 ×2，射速 +30%，射程 +20%",
-                Apply = (s, n) => s.MarksmanEvery = MarksmanEvery(n),
+                Name = "小队精锐",
+                Desc = n => $"骑士小队里的弓手累计射出 30 支箭后晋升。每级每座岛最多 {4 * n} 人，每个小队每级最多 1 人。满员后计数不停；有人阵亡就立刻补上，阵亡者再拿起弓也是普通人。晋升后 50% 再射一支，持有连珠时改为必发三连",
+                Apply = (s, n) => s.ArcherElite = n,
             });
             AddBlessing("build_bless_archer", School.Archery, "神像祝福·弓", "弓手", s => s.BlessArcher = true);
             AddStructure("struct_barracks", School.Archery, StructureKind.Barracks, Rarity.Epic, "兵营",
@@ -645,8 +668,8 @@ namespace KingdomRogue.Data
                 "弓手每次射击有 30% 概率射出火箭（原版火箭：命中后灼烧，吃火油桶、焦土加成）；与箭雨流派羁绊的火箭概率相加，同一支箭只算一次",
                 s => s.FireArrowChance += 0.3f);
             AddFusion("fus_sniper", School.Archery, School.Crown, "狙击小队",
-                "神射手伤害 ×3，射程再 +30%；若还没有神射手，每 4 名弓手中有 1 名成为神射手",
-                s => { s.MarksmanDamageMult = 3f; s.MarksmanRangeMult *= 1.3f; s.SniperSquad = true; });
+                "神射手已取消。小队弓手的晋升见「小队精锐」",
+                s => { });
             AddFusion("fus_fortress", School.Bulwark, School.Knight, "不落要塞",
                 "城墙挡下伤害概率再 +25%",
                 s => s.WallDamageTakenMult -= 0.25f);

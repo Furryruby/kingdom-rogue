@@ -183,9 +183,10 @@ namespace KingdomRogue.Systems
             _lastFarmDropAt = now;
 
             var x = farm.transform.position.x;
-            if (UnityEngine.Random.value < ArmorChance)
+            var dropBoost = Promotions.FarmBonusNear(x) ? 2f : 1f;
+            if (UnityEngine.Random.value < ArmorChance * dropBoost)
                 SpawnArmor(x, why);
-            if (tier >= 2 && UnityEngine.Random.value < CoinChance)
+            if (tier >= 2 && UnityEngine.Random.value < CoinChance * dropBoost)
                 SpawnCoin(x, why);
         }
 

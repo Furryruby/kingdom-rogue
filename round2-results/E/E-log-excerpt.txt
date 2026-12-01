@@ -1,0 +1,63 @@
+﻿=== Hermes both players ===
+[Info   :KingdomRogue] [synergy] EconPoints=2 PurseLevel=0 (economy level 0 + 赫尔墨斯卡 0) SpareCoins=0/0 SpareCoinsAtSave=0 mainCoins=48 bag=Bag mainCap=40 observedCap=[Bag0=54] refilling=False
+[Info   :KingdomRogue] [synergy] EconPoints=2 PurseLevel=0 (economy level 0 + 赫尔墨斯卡 0) SpareCoins=0/0 SpareCoinsAtSave=0 mainCoins=48 bag=Bag mainCap=40 observedCap=[Bag0=54] refilling=False
+[Info   :KingdomRogue] [synergy] EconPoints=0 PurseLevel=0 (economy level 0 + 赫尔墨斯卡 0) SpareCoins=0/0 SpareCoinsAtSave=0 mainCoins=57 bag=Bag mainCap=40 observedCap=[Bag0=54] refilling=False
+[Info   :KingdomRogue] [synergy] EconPoints=2 PurseLevel=0 (economy level 0 + 赫尔墨斯卡 0) SpareCoins=0/0 SpareCoinsAtSave=0 mainCoins=50 bag=Bag mainCap=40 observedCap=[Bag0=54] refilling=False
+[Info   :KingdomRogue] [synergy] EconPoints=2 PurseLevel=0 (economy level 0 + 赫尔墨斯卡 0) SpareCoins=0/0 SpareCoinsAtSave=0 mainCoins=50 bag=Bag mainCap=40 observedCap=[Bag0=54] refilling=False
+[Info   :KingdomRogue] [synergy] EconPoints=2 PurseLevel=0 (economy level 0 + 赫尔墨斯卡 0) SpareCoins=0/0 SpareCoinsAtSave=0 mainCoins=50 bag=Bag mainCap=40 observedCap=[Bag0=54] refilling=False
+[Info   :KingdomRogue] [synergy] EconPoints=2 PurseLevel=0 (economy level 0 + 赫尔墨斯卡 0) SpareCoins=0/0 SpareCoinsAtSave=0 mainCoins=50 bag=Bag mainCap=40 observedCap=[Bag0=54] refilling=False
+[Info   :KingdomRogue] [purse] player=0 bag Bag->Hermes reason=purse level 1
+[Info   :KingdomRogue] [toast] 赫尔墨斯钱袋：钱袋扩容了
+[Info   :KingdomRogue] [purse] player=1 bag Bag->Hermes reason=purse level 1
+=== G9 morale/bank ===
+[Info   :KingdomRogue] [morale] coop coins=67+0 gems=0+0 -> +34%
+[Info   :KingdomRogue] [morale] coop coins=66+0 gems=0+0 -> +33%
+[Info   :KingdomRogue] [morale] coop coins=65+0 gems=0+0 -> +33%
+[Info   :KingdomRogue] [difficulty] equiv day +1.3 (coop ×1.3, crown ×1.00, R2 ×1.0) -> 18.3 (reign day 19)
+[Info   :KingdomRogue] [bank] interest coop base=65+0 rate=8%x0.5 -> 2 (cap 4)
+[Info   :KingdomRogue] [morale] coop coins=60+0 gems=0+0 -> +30%
+[Info   :KingdomRogue] [morale] coop coins=51+0 gems=0+0 -> +26%
+[Info   :KingdomRogue] [morale] coop coins=60+0 gems=0+0 -> +30%
+[Info   :KingdomRogue] [morale] coop coins=59+0 gems=0+0 -> +30%
+[Info   :KingdomRogue] [morale] coop coins=58+0 gems=0+0 -> +29%
+[Info   :KingdomRogue] [morale] coop coins=55+0 gems=0+0 -> +28%
+[Info   :KingdomRogue] [morale] coop coins=54+0 gems=0+0 -> +27%
+[Info   :KingdomRogue] [morale] coop coins=58+0 gems=0+0 -> +29%
+[Info   :KingdomRogue] [morale] coop coins=57+0 gems=0+0 -> +29%
+[Info   :KingdomRogue] [morale] coop coins=55+0 gems=0+0 -> +28%
+=== spare overflow ===
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 31/60
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 32/60
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 33/60
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 34/60
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 35/60
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 36/60
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 37/60
+[Info   :KingdomRogue] [purse] overflow player=0 -> spare 38/60
+=== B2/B3 panels ===
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=hunt_migration,eco_dice,knight_squire (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=struct_banner,unit_militia,hunt_fur (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=war_wall,war_arrow,harvest_lumber (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] [offer] WAITING kind=draft for 20s cards=war_wall,war_arrow,harvest_lumber
+[Info   :KingdomRogue] [negative] 先见 panel OPEN options=N8,N1 (game paused until picked: keys 1-2)
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [negative] 先见 picked N8 via=keyboard (declined N1)
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=war_wall,voy_shipwright,war_siege (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] [offer] WAITING kind=draft for 20s cards=war_wall,voy_shipwright,war_siege
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=eco_compound,siege_berserker,build_bless_farmer (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] [offer] WAITING kind=draft for 20s cards=eco_guild,siege_oil,hunt_fur
+[Info   :KingdomRogue] Picked eco_guild (国库/基础) via=keyboard unlocked=[]
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [negative] 先见 panel OPEN options=R5,R6 (game paused until picked: keys 1-2)
+[Info   :KingdomRogue] [negative] 先见 picked R6 via=keyboard (declined R5)
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+=== stacks ===
+[Info   :KingdomRogue] [debug] set eco_hermes=1
+[Info   :KingdomRogue] [debug] set eco_interest=1
+[Info   :KingdomRogue] [debug] set eco_morale=1
+[Info   :KingdomRogue] [debug] set eco_windfall=1
+[Info   :KingdomRogue] [synergy] points: 骑士=2(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=0(Ⅰ·Ⅱ·) 铁壁=4(Ⅰ·Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航海=0(Ⅰ·Ⅱ·) 国库=6(Ⅰ✔Ⅱ·) 丰收=2(Ⅰ·Ⅱ·) 国库=6 丰收=2 econ=8 purseLevel=2

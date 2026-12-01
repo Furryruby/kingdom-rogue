@@ -382,7 +382,7 @@ namespace KingdomRogue.Systems
             var extra = HarvestBond.AttackBonus(k);
             k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor * BlessingStack.TimeFactor(Statue.Deity.Knight, s) / Mathf.Max(0.1f, 1f + s.SquadAtkPct);
             k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult)) + extra;
-            k._attackDamage = (int)b[2] + extra;
+            k._attackDamage = (int)b[2] + extra + (Promotions.IsPromoted(k.gameObject) ? 1 : 0);
             ApplyPurse(k, clampCoins);
         }
 
@@ -417,7 +417,7 @@ namespace KingdomRogue.Systems
                 return;
             var mult = DifficultyManager.WallHpMult;
             var scaled = mult < 0.999f ? Mathf.Max(MinKnightPurse, Mathf.RoundToInt(vanilla * mult)) : vanilla;
-            var life = RunManager.Stats.KnightLifeMult;
+            var life = RunManager.Stats.KnightLifeMult + (Promotions.IsPromoted(k.gameObject) ? 0.3f : 0f);
             if (life > 1.001f)
                 scaled = Mathf.Max(MinKnightPurse, Mathf.RoundToInt(scaled * life));
             var cap = scaled + HarvestBond.CapBonus(k);
@@ -560,9 +560,10 @@ namespace KingdomRogue.Systems
                 var work = Mathf.Max(0.7f, s.WorkerWorkTimeMult);
                 if (s.WorkerCrew)
                     work *= 2f / 3f;
-                w.workTime = b[1] * work * BlessingStack.TimeFactor(Statue.Deity.Worker, s);
-                w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s);
-                w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s);
+                var elite = Promotions.IsPromoted(w.gameObject) ? 1.3f : 1f;
+                w.workTime = b[1] * work * BlessingStack.TimeFactor(Statue.Deity.Worker, s) / elite;
+                w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s) * elite;
+                w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s) * elite;
             }
         }
 

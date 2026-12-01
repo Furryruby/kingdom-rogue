@@ -86,6 +86,14 @@ namespace KingdomRogue.Data
         public int MarksmanEvery;
         public float MarksmanDamageMult = 2f;
         public float MarksmanRangeMult = 1f;
+        /// <summary>每级每座岛最多晋升 4 人。0 = 没拿这张卡，计数挂钩立刻返回。</summary>
+        public int ArcherElite;
+        public int HuntElite;
+        public int WorkerElite;
+        public int FarmerElite;
+        public int KnightElite;
+        public bool InvincibleDog;
+        public bool InvincibleHermit;
         public bool Paladins;
         public float PaladinDamageTakenMult = 0.5f;
         public int MilitiaAttackBonus;

@@ -1,0 +1,46 @@
+﻿[Info   :KingdomRogue] Nightfall (dawn 5, redMoon=False)
+[Info   :KingdomRogue] [voyage] slots main archer=0 worker=0 farmer=0 pikeman=0 knight=0
+[Info   :KingdomRogue] [voyage] slots main archer=6 worker=3 farmer=0 pikeman=0 knight=3
+[Info   :KingdomRogue] Boat slots Archer 4->6 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 0/0/0/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] Debug: launched boat at wharf x=-108
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-108 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/3 Worker=0/3 Archer=0/6] counts[] perms[] embarked[(none)]
+[Info   :KingdomRogue] [debug] set voy_fleet=0
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-108 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/3 Worker=0/3 Archer=0/6] counts[] perms[] embarked[(none)]
+[Info   :KingdomRogue] [voyage] slots main archer=4 worker=3 farmer=0 pikeman=0 knight=3
+[Info   :KingdomRogue] Boat slots Archer 6->4 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 0/0/0/0 (archers 0 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [debug] set voy_fleet=1
+[Info   :KingdomRogue] [voyage] slots main archer=6 worker=3 farmer=0 pikeman=0 knight=3
+[Info   :KingdomRogue] Boat slots Archer 4->6 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 0/0/0/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-108 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/3 Worker=0/3 Archer=0/6] counts[] perms[] embarked[(none)]
+[Info   :KingdomRogue] [debug] set voy_fleet=2
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-108 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/3 Worker=0/3 Archer=0/6] counts[] perms[] embarked[(none)]
+[Info   :KingdomRogue] [voyage] slots main archer=6 worker=4 farmer=1 pikeman=0 knight=3
+[Info   :KingdomRogue] Boat slots Worker 3->4, Farmer 0->1 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 1/1/0/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [debug] set voy_fleet=3
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-108 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/3 Worker=0/4 Archer=0/6 Farmer=0/1] counts[] perms[] embarked[(none)]
+[Info   :KingdomRogue] [voyage] slots main archer=6 worker=4 farmer=1 pikeman=0 knight=4
+[Info   :KingdomRogue] Boat slots Knight 3->4 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 1/1/1/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [debug] set voy_fleet=3
+[Info   :KingdomRogue] [debug] set king_searuler=1
+[Info   :KingdomRogue] [voyage] slots main archer=8 worker=5 farmer=2 pikeman=0 knight=5
+[Info   :KingdomRogue] Boat slots Knight 4->5, Worker 4->5, Archer 6->8, Farmer 1->2 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 1/1/1/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 2.0)
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-108 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/5 Worker=0/5 Archer=0/8 Farmer=0/2] counts[] perms[] embarked[(none)]
+[Info   :KingdomRogue] Debug: rang boat bell at x=-108
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-108 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=True state=Pushing) slots[Knight=0/5 Worker=2/5 Archer=0/8 Farmer=1/2] counts[Worker=2 Farmer=1] perms[Knight=1 Worker=1 Archer=1 Farmer=1] embarked[Worker=2 Farmer=1]
+[Info   :KingdomRogue] [voyage] slots main archer=4 worker=3 farmer=0 pikeman=0 knight=3
+[Info   :KingdomRogue] Boat slots Knight 5->3, Worker 5->3, Archer 8->4, Farmer 2->0 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 0/0/0/0 (archers 0 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-116 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=True state=WaitingForPlayer) slots[Knight=3/3 Worker=3/3 Archer=4/4 Farmer=0/0] counts[Worker=3 Farmer=0 Knight=3 Archer=4] perms[Knight=1 Worker=1 Archer=1 Farmer=1] embarked[Knight=3 Worker=3 Archer=4]
+[Info   :KingdomRogue] Nightfall (dawn 5, redMoon=True)
+[Info   :KingdomRogue] Red moon detected tonight
+[Info   :KingdomRogue] Sail away with Knight=3 Worker=3 Archer=4
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@-116 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=True state=WaitingForPlayer) slots[Knight=3/3 Worker=3/3 Archer=4/4 Farmer=0/0] counts[Worker=3 Farmer=0 Knight=3 Archer=4] perms[Knight=1 Worker=1 Archer=1 Farmer=1] embarked[Knight=3 Worker=3 Archer=4]
+[Info   :KingdomRogue] [voyage] slots main archer=0 worker=0 farmer=0 pikeman=0 knight=0
+[Info   :KingdomRogue] [voyage] slots main archer=4 worker=3 farmer=0 pikeman=0 knight=3
+[Info   :KingdomRogue] [voyage] slots main archer=0 worker=0 farmer=0 pikeman=0 knight=0
+[Info   :KingdomRogue] [voyage] slots main archer=4 worker=3 farmer=0 pikeman=0 knight=3
+[Info   :KingdomRogue] Land changed 0 -> 1 (new=True, visited=[0,1])
+[Info   :KingdomRogue] [moon] land=1 phase=day cleared RedMoonTonight reason=land-change (previous island does not count)
+[Info   :KingdomRogue] Landing #1 (new=True) with Knight=3 Worker=3 Archer=4
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@208 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/3 Worker=0/3 Archer=0/4] counts[] perms[] embarked[(none)]
+[Info   :KingdomRogue] Nightfall (dawn 5, redMoon=False)
+[Info   :KingdomRogue] [embark] Boat_norselands(Clone)@148 active=True group=Boats boat(max f/w/p/k=3/3/3/3 archerPos=4 summoned=False state=Pushing) slots[Knight=0/3 Worker=0/3 Archer=0/4] counts[] perms[] embarked[(none)]

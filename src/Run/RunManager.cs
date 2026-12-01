@@ -1290,10 +1290,9 @@ namespace KingdomRogue.Run
             if (Run != null)
                 Systems.VoyageEffects.ApplyVeterans(Run, stats);
             NegativeEffects.Apply(stats);
+            Systems.Promotions.Refresh(stats);
             stats.RerollsPerIsland += LegacyShop.Level(LegacyShop.Reroll);
             stats.InterestCap = Mathf.RoundToInt(stats.InterestCap * stats.InterestCapMult);
-            if (stats.SniperSquad && stats.MarksmanEvery == 0)
-                stats.MarksmanEvery = 4;
             if (stats.NoDiscounts)
             {
                 stats.PriceDiscount = Mathf.Min(0f, stats.PriceDiscount);
