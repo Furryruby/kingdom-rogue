@@ -1,0 +1,91 @@
+using System;
+using HarmonyLib;
+using KingdomRogue.Core;
+using UnityEngine;
+
+namespace KingdomRogue.Systems
+{
+    /// <summary>
+    /// 可行性探针。两个开关默认关：关着的时候挂钩只读一个布尔就返回，不搜索、不分配。
+    /// 额外箭走现成的 <see cref="ArrowAttack.FireArrow"/>，不再次进入 <see cref="Archer.PlayerShoot"/>。
+    /// 登船加分只在原版 <c>CalculateEmbarkeeScore</c> 里加，那是摇铃时才跑的。
+    /// </summary>
+    internal static class FeasibilityProbe
+    {
+        private static int _extraDepth;
+        private static int _extraLogs;
+        private static int _embarkLogs;
+
+        public static void Patch(Harmony harmony)
+        {
+            var shoot = AccessTools.Method(typeof(Archer), "PlayerShoot");
+            if (shoot != null)
+                harmony.Patch(shoot, postfix: new HarmonyMethod(typeof(FeasibilityProbe), nameof(PlayerShoot_Postfix)));
+            else
+                RogueLog.Warn("[KingdomRogue][probe] Archer.PlayerShoot not found");
+
+            var score = AccessTools.Method(typeof(EmbarkableRegistrar), "CalculateEmbarkeeScore");
+            if (score != null)
+                harmony.Patch(score, postfix: new HarmonyMethod(typeof(FeasibilityProbe), nameof(Score_Postfix)));
+            else
+                RogueLog.Warn("[KingdomRogue][probe] CalculateEmbarkeeScore not found");
+        }
+
+        private static void PlayerShoot_Postfix(Archer __instance)
+        {
+            if (Plugin.ProbeExtraArrow == null || !Plugin.ProbeExtraArrow.Value || _extraDepth > 0 || __instance == null)
+                return;
+            var attack = __instance.ActiveArrowAttack;
+            var target = __instance._shootingTarget;
+            if (attack == null || target == null)
+                return;
+            _extraDepth++;
+            try
+            {
+                attack.FireArrow(__instance.gameObject, target, false, false, false);
+                if (_extraLogs < 30)
+                {
+                    _extraLogs++;
+                    RogueLog.Info($"[KingdomRogue][probe] extra arrow from {__instance.name} -> {target.name}");
+                }
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[KingdomRogue][probe] extra arrow failed: " + ex.Message);
+            }
+            finally
+            {
+                _extraDepth--;
+            }
+        }
+
+        private static void Score_Postfix(EmbarkableRegistrar __instance, int embarkeeIndex, int slotIndex, ref int __result)
+        {
+            if (Plugin.ProbeEmbarkRank == null || !Plugin.ProbeEmbarkRank.Value || __instance == null)
+                return;
+            try
+            {
+                var list = __instance._tempUnitCache;
+                if (list == null || embarkeeIndex < 0 || embarkeeIndex >= list.Count)
+                    return;
+                var embarkee = list[embarkeeIndex];
+                var go = embarkee != null ? embarkee.gameObject : null;
+                var knight = go != null ? go.GetComponent<Knight>() : null;
+                var coins = knight != null ? HarvestBond.SpecialCoinCount(knight) : 0;
+                var iron = knight != null && HarvestBond.HasIronSword(knight);
+                var bonus = coins * 10000 + (iron ? 100 : 0);
+                if (bonus != 0)
+                    __result += bonus;
+                if (_embarkLogs < 40)
+                {
+                    _embarkLogs++;
+                    RogueLog.Info($"[KingdomRogue][probe] embark idx={embarkeeIndex} slot={slotIndex} score={__result} coins={coins} iron={iron} unit={(go != null ? go.name : "?")}");
+                }
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[KingdomRogue][probe] embark score failed: " + ex.Message);
+            }
+        }
+    }
+}

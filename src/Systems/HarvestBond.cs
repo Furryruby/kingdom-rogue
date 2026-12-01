@@ -58,6 +58,14 @@ namespace KingdomRogue.Systems
         public static bool RestorePending { get; private set; } = true;
 
         private static int HeldBy(Knight k) => k != null && Held.TryGetValue(k.Pointer, out var n) ? n : 0;
+
+        private static readonly HashSet<IntPtr> IronSword = new();
+
+        /// <summary>这名骑士身上的丰收特殊金币数。登船探针用来排序。</summary>
+        internal static int SpecialCoinCount(Knight k) => HeldBy(k);
+
+        /// <summary>这名骑士是不是由铁匠铺盔甲晋升来的。只活在内存里，读档后要重新晋升才还在。</summary>
+        internal static bool HasIronSword(Knight k) => k != null && IronSword.Contains(k.Pointer);
         public static int CapBonus(Knight k) => HeldBy(k) * CapPerCoin;
         public static int AttackBonus(Knight k) => HeldBy(k) * AttackPerCoin;
 
@@ -71,6 +79,7 @@ namespace KingdomRogue.Systems
                     UnityEngine.Object.Destroy(it.Go);
             Items.Clear();
             Held.Clear();
+            IronSword.Clear();
             RestorePending = true;
             _restoreAt = 0f;
         }
@@ -229,7 +238,11 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (__0 == null || __1 == null || !Held.TryGetValue(__0.Pointer, out var n) || n <= 0)
+                if (__0 == null || __1 == null)
+                    return;
+                if (__0._needsArmor)
+                    IronSword.Add(__1.Pointer);
+                if (!Held.TryGetValue(__0.Pointer, out var n) || n <= 0)
                     return;
                 Held.Remove(__0.Pointer);
                 Held[__1.Pointer] = HeldBy(__1) + n;

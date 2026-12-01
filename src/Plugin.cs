@@ -64,6 +64,10 @@ namespace KingdomRogue
         internal static ConfigEntry<bool> GamepadEnabled, GamepadAllowP2, GamepadRumble;
         internal static ConfigEntry<string> GamepadModeButton;
         internal static ConfigEntry<bool> HitchLog;
+        /// <summary>可行性探针：弓手每次射击后再射一支。默认关，关闭时挂钩立刻返回。</summary>
+        internal static ConfigEntry<bool> ProbeExtraArrow;
+        /// <summary>可行性探针：摇铃分配乘客时按特殊金币和铁剑加分。默认关。</summary>
+        internal static ConfigEntry<bool> ProbeEmbarkRank;
 
         private static Plugin _instance;
         private Harmony _harmony;
@@ -101,6 +105,7 @@ namespace KingdomRogue
             TryPatch("Prices", () => StatApplier.Patch(_harmony));
             TryPatch("Game", () => GamePatches.Patch(_harmony));
             TryPatch("Voyage", () => VoyageEffects.Patch(_harmony));
+            TryPatch("Feasibility", () => FeasibilityProbe.Patch(_harmony));
             TryPatch("Hunt", () => HuntEffects.Patch(_harmony));
             TryPatch("Harvest", () => HarvestEffects.Patch(_harmony));
             TryPatch("Synergy", () => SynergyEffects.Patch(_harmony));
@@ -191,6 +196,8 @@ namespace KingdomRogue
             WinOnAnyGreedDefeat = Config.Bind("Difficulty", "WinOnAnyGreedDefeat", false, "通关判定：false = 只有在最后一座岛击败贪婪（Game.DefeatGreed）才算通关并解锁下一级；true = 任何一座岛击败贪婪都算（最后一座岛的判定不准时用）");
             DifficultyConfig.Bind(Config);
             HitchLog = Config.Bind("Diagnostics", "HitchLog", false, "卡顿诊断：true 时记录每个超过约 35ms 的帧里 mod 各部分的耗时、内存回收次数和移速钩子调用次数，并每 10 秒写一行汇总（[hitch]）。正常游玩请保持 false");
+            ProbeExtraArrow = BindDebug("Debug", "ProbeExtraArrow", false, "可行性探针：弓手每次射击后再立刻射一支。正常游玩保持 false");
+            ProbeEmbarkRank = BindDebug("Debug", "ProbeEmbarkRank", false, "可行性探针：摇铃登船时特殊金币多的骑士、吃过铁剑的骑士加分。正常游玩保持 false");
             LogDifficulty = BindDebug("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收", releaseValue: false);
             RogueLog.Verbose = BindDebug("Debug", "VerboseLogging", false, "输出详细日志").Value;
 #if ROGUE_RELEASE
