@@ -410,7 +410,9 @@ namespace KingdomRogue.UI
                     VoyageEffects.DebugSail();
                 if (Input.GetKeyDown(KeyCode.F3))
                 {
-                    if (ctrl && shift)
+                    if (alt && shift && !ctrl)
+                        FeasibilityProbe.PromoteNearest();
+                    else if (ctrl && shift)
                         VoyageEffects.DebugSpawnCrew();
                     else if (ctrl)
                         VoyageEffects.DebugSummon();

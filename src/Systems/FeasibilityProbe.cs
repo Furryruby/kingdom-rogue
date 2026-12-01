@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using KingdomRogue.Core;
+using KingdomRogue.Run;
 using UnityEngine;
 
 namespace KingdomRogue.Systems
@@ -15,6 +16,60 @@ namespace KingdomRogue.Systems
         private static int _extraDepth;
         private static int _extraLogs;
         private static int _embarkLogs;
+
+        /// <summary>Alt+Shift+F3：把离君主最近的工匠晋升成狂战士、最近的农民晋升成长枪兵，并记下是不是同一个对象。</summary>
+        public static void PromoteNearest()
+        {
+            var player = GameAccess.MainPlayer();
+            var x = player != null ? player.transform.position.x : 0f;
+            TryPromote<Worker>("Berserker", x);
+            TryPromote<Farmer>("Pikeman", x);
+        }
+
+        private static void TryPromote<T>(string tag, float x) where T : Component
+        {
+            T best = null;
+            var bestDist = float.MaxValue;
+            foreach (var unit in GameAccess.FindAll<T>())
+            {
+                if (unit == null)
+                    continue;
+                var dist = Mathf.Abs(unit.transform.position.x - x);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    best = unit;
+                }
+            }
+            if (best == null)
+            {
+                RogueLog.Info($"[KingdomRogue][probe] no {typeof(T).Name} near the monarch");
+                RunManager.Push($"探针：附近没有{typeof(T).Name}", Color.cyan);
+                return;
+            }
+            var before = best.gameObject;
+            var beforeId = before.GetInstanceID();
+            var character = best.GetComponent<Character>();
+            Character promoted = null;
+            try
+            {
+                promoted = character != null ? character.Promote(tag, null) : null;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn($"[KingdomRogue][probe] Promote {typeof(T).Name} -> {tag} threw: {ex.Message}");
+                return;
+            }
+            if (promoted == null)
+            {
+                RogueLog.Info($"[KingdomRogue][probe] Promote {before.name}#{beforeId} -> {tag} returned null");
+                RunManager.Push($"探针：{typeof(T).Name} 晋升 {tag} 失败", Color.cyan);
+                return;
+            }
+            var same = promoted.gameObject.GetInstanceID() == beforeId;
+            RogueLog.Info($"[KingdomRogue][probe] Promote {typeof(T).Name} -> {tag}: {before.name}#{beforeId} -> {promoted.name}#{promoted.gameObject.GetInstanceID()} sameObject={same}");
+            RunManager.Push($"探针：{typeof(T).Name}→{tag}，{(same ? "仍是同一个对象" : "换成了新对象")}", Color.cyan);
+        }
 
         public static void Patch(Harmony harmony)
         {
