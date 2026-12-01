@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using KingdomRogue.Core;
 using KingdomRogue.Run;
@@ -20,13 +22,25 @@ namespace KingdomRogue.Systems
         private static bool _loggedCampaign;
         private static int _bellWait;
         private static bool _didBell;
+        private static bool _implantStarted;
+        private static int _implantWait;
+        private static readonly List<ImplantWatch> _watch = new();
+
+        private sealed class ImplantWatch
+        {
+            public GameObject Go;
+            public int Id;
+            public string Label;
+            public float Until;
+            public float StartX;
+        }
 
         /// <summary>只在测试槽位 3（基础战役 ch0_c2）里做事。其他存档，包括继续上次的局，直接返回。</summary>
         private static bool OnTestSlot()
         {
             if (GameAccess.CampaignKey == "ch0_c2")
                 return true;
-            if (!_refused && (ProbeArrowOn() || ProbeEmbarkOn()))
+            if (!_refused && (ProbeArrowOn() || ProbeEmbarkOn() || ProbeImplantOn()))
             {
                 _refused = true;
                 RogueLog.Info($"[KingdomRogue][probe] refused on {GameAccess.CampaignKey ?? "?"} (only ch0_c2)");
@@ -36,6 +50,7 @@ namespace KingdomRogue.Systems
 
         private static bool ProbeArrowOn() => Plugin.ProbeExtraArrow != null && Plugin.ProbeExtraArrow.Value;
         private static bool ProbeEmbarkOn() => Plugin.ProbeEmbarkRank != null && Plugin.ProbeEmbarkRank.Value;
+        private static bool ProbeImplantOn() => Plugin.ProbeImplant != null && Plugin.ProbeImplant.Value;
 
         /// <summary>Alt+Shift+F3：把离君主最近的工匠晋升成狂战士、最近的农民晋升成长枪兵，并记下是不是同一个对象。</summary>
         public static void PromoteNearest()
@@ -112,6 +127,7 @@ namespace KingdomRogue.Systems
 
         public static void Tick()
         {
+            ImplantTick();
             if (!ProbeEmbarkOn() || _didBell || !RunManager.HasRun || !GameAccess.IsPlaying)
                 return;
             if (GameAccess.CampaignKey != "ch0_c2")
@@ -119,9 +135,493 @@ namespace KingdomRogue.Systems
             if (++_bellWait < 180)
                 return;
             _didBell = true;
-            RogueLog.Info("[KingdomRogue][probe] ringing boat bells");
+            var boats = GameAccess.FindAll<Boat>(true);
+            var regs = GameAccess.FindAll<EmbarkableRegistrar>(true);
+            RogueLog.Info($"[KingdomRogue][probe] boats={boats.Length} registrars={(regs == null ? 0 : regs.Length)}");
             VoyageEffects.DebugSummon();
-            UnitSpawner.SpawnNearPlayer("Pikeman", 1);
+            if (regs != null)
+            {
+                foreach (var reg in regs)
+                {
+                    if (reg == null)
+                        continue;
+                    try { reg.DistributeEmbarkees(); }
+                    catch (Exception ex) { RogueLog.Warn("[KingdomRogue][probe] distribute failed: " + ex.Message); }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 换人失败之后的下一条路：不调用 Promote，把另一兵种的行为组件和它预制体上的子物体装进宿主的副本。
+        /// 只在槽位 3 跑一次，副本放在君主侧面，两秒后销毁。
+        /// </summary>
+        private static void ImplantTick()
+        {
+            if (!ProbeImplantOn() || !RunManager.HasRun || !GameAccess.IsPlaying)
+                return;
+            var key = GameAccess.CampaignKey;
+            if (key != "ch0_c2")
+            {
+                if (!_refused && !string.IsNullOrEmpty(key))
+                {
+                    _refused = true;
+                    RogueLog.Info($"[KingdomRogue][probe] implant refused on {key} (only ch0_c2)");
+                }
+                return;
+            }
+            if (!_implantStarted)
+            {
+                if (++_implantWait < 180)
+                    return;
+                _implantStarted = true;
+                BeginImplant();
+            }
+            if (_watch.Count == 0 || Time.time < _watch[0].Until)
+                return;
+            FinishWatch();
+        }
+
+        private static void BeginImplant()
+        {
+            var worker = Prefab("Worker");
+            var berserker = Prefab("Berserker");
+            var farmer = Prefab("Farmer");
+            var pikeman = Prefab("Pikeman");
+            LogPrefab("Worker", worker);
+            LogPrefab("Berserker", berserker);
+            LogPrefab("Farmer", farmer);
+            LogPrefab("Pikeman", pikeman);
+            var player = GameAccess.MainPlayer();
+            var x = player != null ? player.transform.position.x + 3f : 0f;
+            var until = Time.time + 4f;
+            var go = SpawnClone(worker, x, "berserker-with-goal");
+            if (go == null)
+                return;
+            TryImplantOnto(go, "Worker", "Berserker", berserker, until, player != null ? player.gameObject : null);
+        }
+
+        private static Character Prefab(string tag)
+        {
+            try { return GameAccess.Mgr?.holder?.GetCharacterByTag(tag); }
+            catch (Exception ex)
+            {
+                RogueLog.Warn($"[KingdomRogue][probe] prefab {tag}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static void LogPrefab(string tag, Character character)
+        {
+            if (character == null)
+            {
+                RogueLog.Info($"[KingdomRogue][probe] prefab {tag}=missing");
+                return;
+            }
+            RogueLog.Info($"[KingdomRogue][probe] prefab {tag}={character.name} comps={CompList(character.gameObject)} children={ChildNames(character.transform)}");
+        }
+
+        private static void TryImplantOnto(GameObject go, string hostTag, string moduleTag, Character modulePrefab, float until, GameObject goal)
+        {
+            var id = go.GetInstanceID();
+            string err = null;
+            var copied = 0;
+            Component added = null;
+            try { go.SetActive(false); }
+            catch (Exception ex) { err = Join(err, "deactivate " + ex.Message); }
+            try
+            {
+                added = moduleTag switch
+                {
+                    "Worker" => go.AddComponent<Worker>(),
+                    "Berserker" => go.AddComponent<Berserker>(),
+                    "Farmer" => go.AddComponent<Farmer>(),
+                    "Pikeman" => go.AddComponent<Pikeman>(),
+                    _ => null
+                };
+            }
+            catch (Exception ex) { err = Join(err, "add " + ex.Message); }
+            try
+            {
+                copied = CopyProps(ModuleSource(modulePrefab, moduleTag), added);
+            }
+            catch (Exception ex) { err = Join(err, "copy " + ex.Message); }
+            try
+            {
+                if (added is Berserker b) WireBerserker(go, b);
+                else if (added is Worker w) WireWorker(go, w);
+                else if (added is Farmer f) WireFarmer(go, f);
+                else if (added is Pikeman p) WirePikeman(go, p);
+            }
+            catch (Exception ex) { err = Join(err, "wire " + ex.Message); }
+            try { DisableKind(go, hostTag); }
+            catch (Exception ex) { err = Join(err, "disable " + ex.Message); }
+            if (added is Berserker aimed && goal != null)
+            {
+                aimed.pseudoTarget = goal;
+                try
+                {
+                    var mover = go.GetComponent<Mover>();
+                    if (mover != null)
+                        mover.SetGoal(goal.transform.position.x, 2f);
+                    RogueLog.Info($"[KingdomRogue][probe] goal set x={goal.transform.position.x:F0} mover={(mover != null)}");
+                }
+                catch (Exception ex) { err = Join(err, "goal " + ex.Message); }
+            }
+            try { go.SetActive(true); }
+            catch (Exception ex) { err = Join(err, "activate " + ex.Message); }
+            var same = go != null && go.GetInstanceID() == id;
+            RogueLog.Info($"[KingdomRogue][probe] implant {moduleTag} onto {hostTag} #{id} added={(added != null)} copied={copied} sameObject={same} alive={(go != null)} missing={Missing(added)} err={(err ?? "none")}");
+            if (go != null)
+                _watch.Add(new ImplantWatch { Go = go, Id = id, Label = $"{moduleTag}-on-{hostTag}", Until = until, StartX = go.transform.position.x });
+        }
+
+        /// <summary>不添加第二套行为，只把狂战士的攻击数值写进工匠自己已经有的攻击字段。</summary>
+        private static void CopyWorkerAttack(Character workerPrefab, Character berserkerPrefab, float x, float until)
+        {
+            var go = SpawnClone(workerPrefab, x, "worker-own-attack");
+            var zerk = berserkerPrefab != null ? berserkerPrefab.GetComponent<Berserker>() : null;
+            var worker = go != null ? go.GetComponent<Worker>() : null;
+            if (go == null || worker == null || zerk == null)
+            {
+                RogueLog.Info("[KingdomRogue][probe] worker-own-attack skipped");
+                if (go != null)
+                    UnityEngine.Object.Destroy(go);
+                return;
+            }
+            var id = go.GetInstanceID();
+            try
+            {
+                worker.canAttack = true;
+                worker._forceAttack = true;
+                worker.attackDamage = zerk.attackDamage;
+                worker.attackCooldown = zerk.attackCooldown;
+                if (zerk.enemySightRange > 0f)
+                    worker.attackRange = zerk.enemySightRange;
+                RogueLog.Info($"[KingdomRogue][probe] worker-own-attack #{id} sameObject={go.GetInstanceID() == id} canAttack={worker.canAttack} force={worker._forceAttack} dmg={worker.attackDamage} cd={worker.attackCooldown} range={worker.attackRange}");
+                _watch.Add(new ImplantWatch { Go = go, Id = id, Label = "worker-own-attack", Until = until });
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[KingdomRogue][probe] worker-own-attack failed: " + ex.Message);
+                UnityEngine.Object.Destroy(go);
+            }
+        }
+
+        /// <summary>原版药水入口是私有的。在副本上对场上的工具各试一次，看会不会换成新对象。</summary>
+        private static void TryPotion(Character workerPrefab, float x)
+        {
+            var go = SpawnClone(workerPrefab, x, "potion");
+            var worker = go != null ? go.GetComponent<Worker>() : null;
+            if (worker == null)
+            {
+                RogueLog.Info("[KingdomRogue][probe] potion skipped, no worker clone");
+                if (go != null)
+                    UnityEngine.Object.Destroy(go);
+                return;
+            }
+            var method = AccessTools.Method(typeof(Worker), "TryPickupBerserkerTool");
+            if (method == null)
+            {
+                RogueLog.Warn("[KingdomRogue][probe] potion method missing");
+                UnityEngine.Object.Destroy(go);
+                return;
+            }
+            var tools = GameAccess.FindAll<DroppableTool>();
+            RogueLog.Info($"[KingdomRogue][probe] potion tools={tools.Length}");
+            var tried = 0;
+            var id = go.GetInstanceID();
+            foreach (var tool in tools)
+            {
+                if (tool == null || tried >= 6)
+                    continue;
+                tried++;
+                try
+                {
+                    var ok = (bool)method.Invoke(worker, new object[] { tool });
+                    var after = worker != null ? worker.gameObject : null;
+                    RogueLog.Info($"[KingdomRogue][probe] potion tool={tool.name} ok={ok} sameObject={(after != null && after.GetInstanceID() == id)} after={(after != null ? after.name : "destroyed")}");
+                    if (ok)
+                        break;
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Warn($"[KingdomRogue][probe] potion tool={tool.name} threw: {ex.Message}");
+                    break;
+                }
+            }
+            if (tried == 0)
+                RogueLog.Info("[KingdomRogue][probe] potion not called: no tool on this island");
+            if (go != null)
+                UnityEngine.Object.Destroy(go);
+        }
+
+        /// <summary>把模块预制体的直接子物体复制到宿主副本上，随后关掉上面的行为，只看能不能挂住。</summary>
+        private static void CopyChildren(string hostTag, string moduleTag, Character hostPrefab, Character modulePrefab, float x, float until)
+        {
+            if (modulePrefab == null)
+            {
+                RogueLog.Info($"[KingdomRogue][probe] children {moduleTag}-> {hostTag} skipped, no module prefab");
+                return;
+            }
+            var go = SpawnClone(hostPrefab, x, $"children-{moduleTag}-on-{hostTag}");
+            if (go == null)
+                return;
+            var id = go.GetInstanceID();
+            var copied = new List<string>();
+            var n = 0;
+            foreach (var child in modulePrefab.transform)
+            {
+                if (n >= 8)
+                    break;
+                var src = child as Transform;
+                if (src == null)
+                    continue;
+                n++;
+                try
+                {
+                    var copy = UnityEngine.Object.Instantiate(src.gameObject, go.transform);
+                    copy.name = src.name;
+                    foreach (var b in copy.GetComponentsInChildren<Behaviour>(true))
+                    {
+                        if (b != null)
+                            b.enabled = false;
+                    }
+                    copied.Add(src.name + ":" + CompList(copy));
+                }
+                catch (Exception ex)
+                {
+                    copied.Add(src.name + " FAIL " + ex.Message);
+                }
+            }
+            RogueLog.Info($"[KingdomRogue][probe] children {moduleTag} onto {hostTag} #{id} sameObject={go.GetInstanceID() == id} n={copied.Count} [{string.Join(" | ", copied)}]");
+            _watch.Add(new ImplantWatch { Go = go, Id = id, Label = $"children-{moduleTag}-on-{hostTag}", Until = until });
+        }
+
+        private static GameObject SpawnClone(Character src, float x, string label)
+        {
+            if (src == null)
+            {
+                RogueLog.Info($"[KingdomRogue][probe] implant spawn {label} skipped, no prefab");
+                return null;
+            }
+            try
+            {
+                var pos = new Vector3(x, GameAccess.GroundY() + 0.5f, 0.01f);
+                var go = Pool.SpawnOrInstantiateGO(src.gameObject, pos, Quaternion.identity, null);
+                if (go == null)
+                {
+                    RogueLog.Info($"[KingdomRogue][probe] implant spawn {label} returned null");
+                    return null;
+                }
+                var parent = GameAccess.GameLayer();
+                if (parent != null)
+                    go.transform.SetParent(parent, true);
+                return go;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn($"[KingdomRogue][probe] implant spawn {label} failed: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static Component ModuleSource(Character prefab, string tag)
+        {
+            if (prefab == null)
+                return null;
+            return tag switch
+            {
+                "Worker" => prefab.GetComponent<Worker>(),
+                "Berserker" => prefab.GetComponent<Berserker>(),
+                "Farmer" => prefab.GetComponent<Farmer>(),
+                "Pikeman" => prefab.GetComponent<Pikeman>(),
+                _ => null
+            };
+        }
+
+        /// <summary>把预制体上已经填好的引用抄到刚加上的组件。身体自己的移动、钱包和生命随后会再写回副本。</summary>
+        private static int CopyProps(object src, object dst)
+        {
+            if (src == null || dst == null)
+                return 0;
+            var n = 0;
+            foreach (var prop in src.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            {
+                if (!prop.CanRead || !prop.CanWrite || prop.GetIndexParameters().Length > 0)
+                    continue;
+                if (prop.Name is "name" or "tag" or "hideFlags" or "gameObject" or "transform" or "enabled")
+                    continue;
+                try
+                {
+                    var value = prop.GetValue(src);
+                    if (value == null)
+                        continue;
+                    prop.SetValue(dst, value);
+                    n++;
+                }
+                catch
+                {
+                    // 有的属性只是给序列化用，运行时写不进去。
+                }
+            }
+            return n;
+        }
+
+        private static void WireBerserker(GameObject go, Berserker b)
+        {
+            var character = go.GetComponent<Character>();
+            var mover = go.GetComponent<Mover>();
+            var damageable = go.GetComponent<Damageable>();
+            var wallet = go.GetComponent<Wallet>();
+            var buffable = go.GetComponent<Buffable>();
+            var body = go.GetComponent<Rigidbody2D>();
+            var scanner = go.GetComponent<Scanner>();
+            if (character != null) b.character = character;
+            if (mover != null) b.mover = mover;
+            if (damageable != null) b.damageable = damageable;
+            if (wallet != null) b.wallet = wallet;
+            if (buffable != null) b.buffable = buffable;
+            if (body != null) b.rigidbody2d = body;
+            if (scanner != null) b.enemyScanner = scanner;
+        }
+
+        private static void WireWorker(GameObject go, Worker w)
+        {
+            var character = go.GetComponent<Character>();
+            var mover = go.GetComponent<Mover>();
+            var damageable = go.GetComponent<Damageable>();
+            var wallet = go.GetComponent<Wallet>();
+            var buffable = go.GetComponent<Buffable>();
+            var body = go.GetComponent<Rigidbody2D>();
+            var scanner = go.GetComponent<Scanner>();
+            if (character != null) w._character = character;
+            if (mover != null) w._mover = mover;
+            if (damageable != null) w._damageable = damageable;
+            if (wallet != null) w._wallet = wallet;
+            if (buffable != null) w._buffable = buffable;
+            if (body != null) w._rigidbody = body;
+            if (scanner != null) w._enemyScanner = scanner;
+        }
+
+        private static void WireFarmer(GameObject go, Farmer f)
+        {
+            var character = go.GetComponent<Character>();
+            var mover = go.GetComponent<Mover>();
+            var damageable = go.GetComponent<Damageable>();
+            var wallet = go.GetComponent<Wallet>();
+            var buffable = go.GetComponent<Buffable>();
+            var body = go.GetComponent<Rigidbody2D>();
+            var scanner = go.GetComponent<Scanner>();
+            if (character != null) f._character = character;
+            if (mover != null) f._mover = mover;
+            if (damageable != null) f._damageable = damageable;
+            if (wallet != null) f._wallet = wallet;
+            if (buffable != null) f._buffable = buffable;
+            if (body != null) f._rigidbody = body;
+            if (scanner != null) f._enemyScanner = scanner;
+        }
+
+        private static void WirePikeman(GameObject go, Pikeman p)
+        {
+            var character = go.GetComponent<Character>();
+            var damageable = go.GetComponent<Damageable>();
+            var buffable = go.GetComponent<Buffable>();
+            var sprite = go.GetComponent<SpriteRenderer>();
+            var scanner = go.GetComponent<Scanner>();
+            if (character != null) p._character = character;
+            if (damageable != null) p._damageable = damageable;
+            if (buffable != null) p._buffable = buffable;
+            if (sprite != null) p._spriteRenderer = sprite;
+            if (scanner != null) p._enemyScanner = scanner;
+        }
+
+        private static string Missing(Component added)
+        {
+            if (added == null)
+                return "no-component";
+            if (added is Berserker b)
+                return Nulls(("character", b.character), ("mover", b.mover), ("damageable", b.damageable), ("fsm", b.fsm), ("wallet", b.wallet));
+            if (added is Worker w)
+                return Nulls(("character", w._character), ("mover", w._mover), ("damageable", w._damageable), ("wallet", w._wallet));
+            if (added is Farmer f)
+                return Nulls(("character", f._character), ("mover", f._mover), ("damageable", f._damageable));
+            if (added is Pikeman p)
+                return Nulls(("character", p._character), ("damageable", p._damageable), ("pike", p._pikeHead));
+            return "unknown";
+        }
+
+        private static string Nulls(params (string name, object value)[] fields)
+        {
+            var missing = new List<string>();
+            foreach (var f in fields)
+                if (f.value == null)
+                    missing.Add(f.name);
+            return missing.Count == 0 ? "none" : string.Join(",", missing);
+        }
+
+        private static void DisableKind(GameObject go, string tag)
+        {
+            Behaviour b = tag switch
+            {
+                "Worker" => go.GetComponent<Worker>(),
+                "Berserker" => go.GetComponent<Berserker>(),
+                "Farmer" => go.GetComponent<Farmer>(),
+                "Pikeman" => go.GetComponent<Pikeman>(),
+                _ => null
+            };
+            if (b != null)
+                b.enabled = false;
+        }
+
+        private static string CompList(GameObject go)
+        {
+            if (go == null)
+                return "none";
+            var names = new List<string>();
+            foreach (var c in go.GetComponents<Component>())
+                names.Add(c == null ? "null" : c.GetType().Name);
+            return names.Count == 0 ? "none" : string.Join("+", names);
+        }
+
+        private static string ChildNames(Transform root)
+        {
+            if (root == null || root.childCount == 0)
+                return "none";
+            var names = new List<string>();
+            foreach (var child in root)
+            {
+                var t = child as Transform;
+                if (t != null)
+                    names.Add(t.name);
+            }
+            return names.Count == 0 ? "none" : string.Join(",", names);
+        }
+
+        private static string Join(string left, string right) => string.IsNullOrEmpty(left) ? right : left + " | " + right;
+
+        private static void FinishWatch()
+        {
+            foreach (var w in _watch)
+            {
+                var go = w.Go;
+                if (go == null)
+                {
+                    RogueLog.Info($"[KingdomRogue][probe] implant later {w.Label} #{w.Id} destroyed");
+                    continue;
+                }
+                var b = go.GetComponent<Berserker>();
+                var worker = go.GetComponent<Worker>();
+                var state = "no-berserker";
+                if (b != null)
+                {
+                    try { state = b.enabled + " " + (b.fsm != null ? b.fsm.PrintCurrent() : "no-fsm"); }
+                    catch (Exception ex) { state = "err " + ex.Message; }
+                }
+                var attack = worker != null ? $" workerEnabled={worker.enabled} canAttack={worker.canAttack} state={worker.attackState}" : "";
+                RogueLog.Info($"[KingdomRogue][probe] implant later {w.Label} #{w.Id} sameObject={go.GetInstanceID() == w.Id} active={go.activeInHierarchy} x={go.transform.position.x:F0} dx={go.transform.position.x - w.StartX:F1} berserker={state}{attack}");
+                UnityEngine.Object.Destroy(go);
+            }
+            _watch.Clear();
         }
 
         public static void Patch(Harmony harmony)
