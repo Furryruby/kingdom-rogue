@@ -21,7 +21,10 @@ namespace KingdomRogue.Systems
         private static bool _refused;
         private static bool _loggedCampaign;
         private static int _bellWait;
-        private static bool _didBell;
+        private static int _embarkPhase;
+        private static float _embarkAt;
+        private static float _embarkFollow;
+        private static readonly HashSet<IntPtr> _probeVeterans = new();
         private static bool _implantStarted;
         private static int _implantWait;
         private static readonly List<ImplantWatch> _watch = new();
@@ -128,27 +131,258 @@ namespace KingdomRogue.Systems
         public static void Tick()
         {
             ImplantTick();
-            if (!ProbeEmbarkOn() || _didBell || !RunManager.HasRun || !GameAccess.IsPlaying)
+            if (!ProbeEmbarkOn() || _embarkPhase >= 3 || !RunManager.HasRun || !GameAccess.IsPlaying)
                 return;
             if (GameAccess.CampaignKey != "ch0_c2")
                 return;
-            if (++_bellWait < 180)
+            if (_embarkPhase == 0)
+            {
+                if (++_bellWait < 180)
+                    return;
+                _embarkPhase = 1;
+                var boats = GameAccess.FindAll<Boat>(true);
+                var lights = GameAccess.FindAll<Lighthouse>(true);
+                var sails = GameAccess.FindAll<BoatSailPosition>(true);
+                var wharfs = GameAccess.FindAll<Wharf>(true);
+                RogueLog.Info($"[KingdomRogue][probe] boats={boats.Length} lighthouses={lights.Length} sailPositions={sails.Length} wharfs={wharfs.Length}");
+                if (boats.Length == 0)
+                    TrySpawnBoat(lights, sails);
+                boats = GameAccess.FindAll<Boat>(true);
+                var x = boats.Length > 0 && boats[0] != null ? boats[0].transform.position.x : 0f;
+                RogueLog.Info($"[KingdomRogue][probe] boats after spawn={boats.Length} x={x:F0}");
+                UnitSpawner.SpawnAt("Squire", x, 4);
+                _embarkAt = Time.time + 2.8f;
                 return;
-            _didBell = true;
+            }
+            if (_embarkPhase == 1)
+            {
+                if (Time.time < _embarkAt)
+                    return;
+                _embarkPhase = 2;
+                MarkBoarders();
+                LimitKnightSlots(3);
+                foreach (var boat in GameAccess.FindAll<Boat>(true))
+                {
+                    if (boat == null)
+                        continue;
+                    try
+                    {
+                        boat.state = Boat.State.WaitingForPassengers;
+                        RogueLog.Info($"[KingdomRogue][probe] boat state={boat.state} summoned={boat.HasSummonedPassengers}");
+                    }
+                    catch (Exception ex)
+                    {
+                        RogueLog.Warn("[KingdomRogue][probe] boat state failed: " + ex.Message);
+                    }
+                }
+                VoyageEffects.DebugSummon();
+                var regs = GameAccess.FindAll<EmbarkableRegistrar>(true);
+                if (regs != null)
+                {
+                    foreach (var reg in regs)
+                    {
+                        if (reg == null)
+                            continue;
+                        try { reg.DistributeEmbarkees(); }
+                        catch (Exception ex) { RogueLog.Warn("[KingdomRogue][probe] distribute failed: " + ex.Message); }
+                    }
+                }
+                LogBoarded();
+                _embarkFollow = Time.time + 8f;
+            }
+            if (_embarkPhase == 2)
+            {
+                if (Time.time < _embarkFollow)
+                    return;
+                _embarkPhase = 3;
+                RogueLog.Info("[KingdomRogue][probe] boarding after walk");
+                LogBoarded();
+            }
+        }
+
+        /// <summary>三名骑士分别记上特殊金币、铁剑、老兵，用来看坑位不够时谁先上。</summary>
+        private static void MarkBoarders()
+        {
+            _probeVeterans.Clear();
+            var knights = GameAccess.FindAll<Knight>();
+            var list = new List<Knight>();
+            if (knights != null)
+            {
+                foreach (var k in knights)
+                    if (k != null)
+                        list.Add(k);
+            }
+            list.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.Ordinal));
+            foreach (var k in list)
+                HarvestBond.MarkForProbe(k, 0, false);
+            if (list.Count > 0)
+                HarvestBond.MarkForProbe(list[0], 3, false);
+            if (list.Count > 1)
+                HarvestBond.MarkForProbe(list[1], 0, true);
+            if (list.Count > 2)
+            {
+                HarvestBond.MarkForProbe(list[2], 0, false);
+                _probeVeterans.Add(list[2].Pointer);
+            }
+            RogueLog.Info($"[KingdomRogue][probe] marked knights={list.Count} coin={NameOf(list, 0)} iron={NameOf(list, 1)} veteran={NameOf(list, 2)}");
+        }
+
+        private static string NameOf(List<Knight> list, int index) => index < list.Count && list[index] != null ? list[index].name : "none";
+
+        /// <summary>把骑士坑收成 keep 个，坑位不够才能看出谁被留下。</summary>
+        private static void LimitKnightSlots(int keep)
+        {
+            var boats = GameAccess.FindAll<Boat>(true);
+            if (boats == null)
+                return;
+            foreach (var boat in boats)
+            {
+                var emb = boat != null ? boat.GetComponent<Embarkable>() : null;
+                if (emb == null || emb._slots == null)
+                    continue;
+                foreach (var kv in emb._slots)
+                {
+                    if (kv.Key == null || kv.Key.Name != "Knight" || kv.Value == null)
+                        continue;
+                    var list = kv.Value;
+                    while (list.Count > keep)
+                        list.RemoveAt(list.Count - 1);
+                    RogueLog.Info($"[KingdomRogue][probe] knight slots={list.Count}");
+                }
+            }
+        }
+
+        private static void LogKnightSlots()
+        {
+            var boats = GameAccess.FindAll<Boat>(true);
+            if (boats == null)
+                return;
+            foreach (var boat in boats)
+            {
+                var emb = boat != null ? boat.GetComponent<Embarkable>() : null;
+                if (emb == null || emb._slots == null)
+                    continue;
+                foreach (var kv in emb._slots)
+                {
+                    if (kv.Key == null || kv.Key.Name != "Knight" || kv.Value == null)
+                        continue;
+                    var list = kv.Value;
+                    for (var i = 0; i < list.Count; i++)
+                    {
+                        var slot = list[i];
+                        var who = slot != null && slot.Occupant != null ? slot.Occupant.name : "empty";
+                        RogueLog.Info($"[KingdomRogue][probe] knight slot {i} occupied={(slot != null && slot.IsOccupied)} unit={who}");
+                    }
+                }
+            }
+        }
+
+        private static void LogBoarded()
+        {
+            var knights = GameAccess.FindAll<Knight>();
+            var on = 0;
+            var off = 0;
+            if (knights == null)
+                return;
+            foreach (var k in knights)
+            {
+                if (k == null)
+                    continue;
+                var embarkee = k.GetComponent<Embarkee>();
+                var boarded = embarkee != null && embarkee.IsEmbarked;
+                if (boarded) on++; else off++;
+                var coins = HarvestBond.SpecialCoinCount(k);
+                var iron = HarvestBond.HasIronSword(k);
+                var veteran = _probeVeterans.Contains(k.Pointer);
+                RogueLog.Info($"[KingdomRogue][probe] boarded={boarded} coins={coins} iron={iron} veteran={veteran} unit={k.name}");
+            }
+            RogueLog.Info($"[KingdomRogue][probe] knight boarded={on} left={off}");
+            LogKnightSlots();
+            LogAssigned();
+        }
+
+        private static void LogAssigned()
+        {
             var boats = GameAccess.FindAll<Boat>(true);
             var regs = GameAccess.FindAll<EmbarkableRegistrar>(true);
-            RogueLog.Info($"[KingdomRogue][probe] boats={boats.Length} registrars={(regs == null ? 0 : regs.Length)}");
-            VoyageEffects.DebugSummon();
-            if (regs != null)
+            if (boats == null || regs == null)
+                return;
+            foreach (var boat in boats)
             {
+                var emb = boat != null ? boat.GetComponent<Embarkable>() : null;
+                if (emb == null)
+                    continue;
                 foreach (var reg in regs)
                 {
                     if (reg == null)
                         continue;
-                    try { reg.DistributeEmbarkees(); }
-                    catch (Exception ex) { RogueLog.Warn("[KingdomRogue][probe] distribute failed: " + ex.Message); }
+                    try
+                    {
+                        var assigned = reg.GetAssignedUnits(emb);
+                        var n = assigned != null ? assigned.Count : 0;
+                        RogueLog.Info($"[KingdomRogue][probe] assigned count={n}");
+                        if (assigned == null)
+                            continue;
+                        foreach (var embarkee in assigned)
+                        {
+                            if (embarkee == null)
+                                continue;
+                            var knight = embarkee.GetComponent<Knight>();
+                            var coins = knight != null ? HarvestBond.SpecialCoinCount(knight) : 0;
+                            var iron = knight != null && HarvestBond.HasIronSword(knight);
+                            var veteran = knight != null && _probeVeterans.Contains(knight.Pointer);
+                            RogueLog.Info($"[KingdomRogue][probe] assigned unit={embarkee.name} coins={coins} iron={iron} veteran={veteran}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        RogueLog.Warn("[KingdomRogue][probe] assigned read failed: " + ex.Message);
+                    }
                 }
             }
+        }
+
+        /// <summary>这张岛没有船时，用灯塔或出航点上现成的生成方法造一艘，好让登船排序真的跑起来。</summary>
+        private static void TrySpawnBoat(Lighthouse[] lights, BoatSailPosition[] sails)
+        {
+            if (lights != null)
+            {
+                foreach (var light in lights)
+                {
+                    if (light == null)
+                        continue;
+                    try
+                    {
+                        var boat = light.SpawnBoat();
+                        RogueLog.Info($"[KingdomRogue][probe] lighthouse SpawnBoat={(boat != null ? boat.name : "null")}");
+                        if (boat != null)
+                            return;
+                    }
+                    catch (Exception ex)
+                    {
+                        RogueLog.Warn("[KingdomRogue][probe] lighthouse SpawnBoat failed: " + ex.Message);
+                    }
+                }
+            }
+            if (sails == null)
+                return;
+            foreach (var sail in sails)
+            {
+                if (sail == null)
+                    continue;
+                try
+                {
+                    var boat = sail.SpawnBoat();
+                    RogueLog.Info($"[KingdomRogue][probe] sail SpawnBoat={(boat != null ? boat.name : "null")}");
+                    if (boat != null)
+                        return;
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Warn("[KingdomRogue][probe] sail SpawnBoat failed: " + ex.Message);
+                }
+            }
+            RogueLog.Info("[KingdomRogue][probe] no lighthouse or sail position spawned a boat");
         }
 
         /// <summary>
@@ -743,9 +977,11 @@ namespace KingdomRogue.Systems
                 var knight = go != null ? go.GetComponent<Knight>() : null;
                 var coins = knight != null ? HarvestBond.SpecialCoinCount(knight) : 0;
                 var iron = knight != null && HarvestBond.HasIronSword(knight);
-                var bonus = coins * 10000 + (iron ? 100 : 0);
+                var veteran = knight != null && _probeVeterans.Contains(knight.Pointer);
+                // 原版把分数当代价，越小越先上。金币、铁剑、老兵要减分，而且减得比距离分差更大。
+                var bonus = coins * 1000000 + (iron ? 100000 : 0) + (veteran ? 10000 : 0);
                 if (bonus != 0)
-                    __result += bonus;
+                    __result -= bonus;
                 if (_embarkLogs < 40)
                 {
                     _embarkLogs++;

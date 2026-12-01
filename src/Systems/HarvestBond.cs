@@ -64,6 +64,21 @@ namespace KingdomRogue.Systems
         /// <summary>这名骑士身上的丰收特殊金币数。登船探针用来排序。</summary>
         internal static int SpecialCoinCount(Knight k) => HeldBy(k);
 
+        /// <summary>登船探针用：给这一名骑士记上特殊金币和铁剑。只在内存里，关探针后不再读取。</summary>
+        internal static void MarkForProbe(Knight k, int coins, bool iron)
+        {
+            if (k == null)
+                return;
+            if (coins > 0)
+                Held[k.Pointer] = coins;
+            else
+                Held.Remove(k.Pointer);
+            if (iron)
+                IronSword.Add(k.Pointer);
+            else
+                IronSword.Remove(k.Pointer);
+        }
+
         /// <summary>这名骑士是不是由铁匠铺盔甲晋升来的。只活在内存里，读档后要重新晋升才还在。</summary>
         internal static bool HasIronSword(Knight k) => k != null && IronSword.Contains(k.Pointer);
         public static int CapBonus(Knight k) => HeldBy(k) * CapPerCoin;
