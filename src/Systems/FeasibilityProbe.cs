@@ -18,6 +18,8 @@ namespace KingdomRogue.Systems
         private static int _embarkLogs;
         private static bool _refused;
         private static bool _loggedCampaign;
+        private static int _bellWait;
+        private static bool _didBell;
 
         /// <summary>只在测试槽位 3（基础战役 ch0_c2）里做事。其他存档，包括继续上次的局，直接返回。</summary>
         private static bool OnTestSlot()
@@ -110,6 +112,16 @@ namespace KingdomRogue.Systems
 
         public static void Tick()
         {
+            if (!ProbeEmbarkOn() || _didBell || !RunManager.HasRun || !GameAccess.IsPlaying)
+                return;
+            if (GameAccess.CampaignKey != "ch0_c2")
+                return;
+            if (++_bellWait < 180)
+                return;
+            _didBell = true;
+            RogueLog.Info("[KingdomRogue][probe] ringing boat bells");
+            VoyageEffects.DebugSummon();
+            UnitSpawner.SpawnNearPlayer("Pikeman", 1);
         }
 
         public static void Patch(Harmony harmony)
