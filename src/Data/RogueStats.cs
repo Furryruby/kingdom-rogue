@@ -156,6 +156,23 @@ namespace KingdomRogue.Data
         public int WallRegenPerTick;
         public bool WallThorns;
         public bool WallUndying;
+        /// <summary>永恒城墙：城墙最大生命 × 这个数。</summary>
+        public float WallLifeMult = 1f;
+        /// <summary>王者之剑：骑士钱袋上限 × 这个数。骑士的生命是钱袋。</summary>
+        public float KnightLifeMult = 1f;
+        /// <summary>融合王卡：城墙和骑士每天第一次倒下时回到一半生命。</summary>
+        public bool DailyRevive;
+        /// <summary>箭雨+狩猎：每支箭有这么高的概率再射一支，不花钱。</summary>
+        public float ExtraArrowChance;
+        /// <summary>国库+王权：有允许的金币时再射一支，并扣 1 枚。</summary>
+        public bool PaidExtraArrow;
+        /// <summary>丰收+航海：难民营按概率刷出带工具的人。</summary>
+        public bool CampTools;
+        /// <summary>冲锋列队：小队攻速、移速。</summary>
+        public float SquadAtkPct;
+        public float SquadMovePct;
+        /// <summary>齐射列队：小队弓手攻速。</summary>
+        public float SquadShootPct;
         public float WallDamageTakenNightMult = 1f;
         public float KnightPortalDamageMult = 1f;
         public float KnightTakenMult = 1f;

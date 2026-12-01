@@ -348,6 +348,10 @@ namespace KingdomRogue.Systems
                     cd *= s.WallsideCooldownMult;
                 cd *= AttackSpeedFactor;
                 cd *= BlessingStack.TimeFactor(Statue.Deity.Archer, s);
+                if (a.HasKnight())
+                    cd *= 1f / (1f + s.SquadAtkPct + s.SquadShootPct);
+                if (a.HasKnight() && s.SquadMovePct > 0f)
+                    ScaleArcherMove(a, 1f + s.SquadMovePct);
                 cd = Mathf.Max(0.25f, cd);
                 var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
                 a.shootCooldownTime = b[0] * cd;
@@ -376,7 +380,7 @@ namespace KingdomRogue.Systems
         {
             var b = GetBase(k, () => new float[] { k._slashCooldown, k._portalDamage, k._attackDamage });
             var extra = HarvestBond.AttackBonus(k);
-            k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor * BlessingStack.TimeFactor(Statue.Deity.Knight, s);
+            k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor * BlessingStack.TimeFactor(Statue.Deity.Knight, s) / Mathf.Max(0.1f, 1f + s.SquadAtkPct);
             k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult)) + extra;
             k._attackDamage = (int)b[2] + extra;
             ApplyPurse(k, clampCoins);
@@ -386,6 +390,18 @@ namespace KingdomRogue.Systems
         /// <summary>Every vanilla knight / squire prefab has <c>_statueBuffMaxCoins</c> = purse capacity + 3 (调研 1.1).</summary>
         private const int StatueBuffCoins = 3;
         private static readonly Dictionary<IntPtr, int> LoggedPurse = new();
+        private static readonly Dictionary<int, (float walk, float run)> MoveBase = new();
+
+        private static void ScaleArcherMove(Archer a, float mult)
+        {
+            if (!MoveBase.TryGetValue(a.GetInstanceID(), out var b))
+            {
+                b = (a.walkSpeed, a.runSpeed);
+                MoveBase[a.GetInstanceID()] = b;
+            }
+            a.walkSpeed = b.walk * mult;
+            a.runSpeed = b.run * mult;
+        }
 
         /// <summary>
         /// A knight's health is its purse (调研 1.2): capacity = vanilla (statue buff included) × 脆墙 (rounded, at least 2) + 特殊金币 bonus;
@@ -401,6 +417,9 @@ namespace KingdomRogue.Systems
                 return;
             var mult = DifficultyManager.WallHpMult;
             var scaled = mult < 0.999f ? Mathf.Max(MinKnightPurse, Mathf.RoundToInt(vanilla * mult)) : vanilla;
+            var life = RunManager.Stats.KnightLifeMult;
+            if (life > 1.001f)
+                scaled = Mathf.Max(MinKnightPurse, Mathf.RoundToInt(scaled * life));
             var cap = scaled + HarvestBond.CapBonus(k);
             if (w.TotalCapacity != cap || w.payTaxesAbove != cap)
             {
@@ -428,7 +447,7 @@ namespace KingdomRogue.Systems
         /// <summary>脆墙 (crown 11/15): wall max HP × <see cref="DifficultyManager.WallHpMult"/> (knights: <see cref="ApplyPurse"/>).</summary>
         private static void ApplyWalls()
         {
-            var hp = DifficultyManager.WallHpMult;
+            var hp = DifficultyManager.WallHpMult * RunManager.Stats.WallLifeMult;
             var walls = GameAccess.FindAll<Wall>();
             KingdomEffects.Remember(walls);
             foreach (var w in walls)

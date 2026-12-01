@@ -191,7 +191,7 @@ namespace KingdomRogue.Systems
                 return false;
             var half = Math.Max(1, wall.GetTotalMaxHitPoints() / 2);
             d.hitPoints = half;
-            RunManager.Push("永恒城墙：城墙重新屹立！", RunManager.SchoolColor(School.Bulwark));
+            RunManager.Push("不倒：城墙回到一半生命", RunManager.SchoolColor(School.Bulwark));
             RogueLog.Info($"Undying wall {wall.name} restored to {half}");
             return true;
         }
@@ -210,24 +210,24 @@ namespace KingdomRogue.Systems
                 if (w == null || w.Coins - incoming > 1 || !KnightUndyingUsed.Add(d.Pointer))
                     return false;
                 var before = w.Coins;
-                w.AddCurrency(CurrencyType.Coins, Math.Max(0, w.TotalCapacity - before));
-                RunManager.Push("王者之剑：骑士重新站了起来！", RunManager.SchoolColor(School.Knight));
+                var half = Math.Max(2, w.TotalCapacity / 2);
+                if (w.Coins < half)
+                    w.AddCurrency(CurrencyType.Coins, half - w.Coins);
+                RunManager.Push("不倒：骑士回到一半生命", RunManager.SchoolColor(School.Knight));
                 RogueLog.Info($"Undying knight {d.name} purse {before} -> {w.Coins}/{w.TotalCapacity}");
                 return true;
             }
             if (d.hitPoints - incoming > 0 || !KnightUndyingUsed.Add(d.Pointer))
                 return false;
-            var full = Math.Max(1, d.initialHitPoints);
-            d.hitPoints = full;
-            RunManager.Push("王者之剑：骑士重新站了起来！", RunManager.SchoolColor(School.Knight));
-            RogueLog.Info($"Undying knight {d.name} restored to {full}");
+            var halfHp = Math.Max(1, d.initialHitPoints / 2);
+            d.hitPoints = halfHp;
+            RunManager.Push("不倒：骑士回到一半生命", RunManager.SchoolColor(School.Knight));
+            RogueLog.Info($"Undying knight {d.name} restored to {halfHp}");
             return true;
         }
 
         public static void OnNightfall()
         {
-            UndyingUsed.Clear();
-            KnightUndyingUsed.Clear();
             _loneKingUsed = false;
         }
 
@@ -235,6 +235,8 @@ namespace KingdomRogue.Systems
 
         public static void OnDawn(RunState run, RogueStats s, bool survivedRedMoon)
         {
+            UndyingUsed.Clear();
+            KnightUndyingUsed.Clear();
             var player = GameAccess.MainPlayer();
             var farms = StatApplier.FarmlandCount;
 

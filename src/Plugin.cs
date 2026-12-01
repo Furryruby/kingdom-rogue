@@ -108,6 +108,7 @@ namespace KingdomRogue
             TryPatch("Game", () => GamePatches.Patch(_harmony));
             TryPatch("Voyage", () => VoyageEffects.Patch(_harmony));
             TryPatch("Feasibility", () => FeasibilityProbe.Patch(_harmony));
+            TryPatch("FusionCards", () => FusionCards.Patch(_harmony));
             TryPatch("Hunt", () => HuntEffects.Patch(_harmony));
             TryPatch("Harvest", () => HarvestEffects.Patch(_harmony));
             TryPatch("Synergy", () => SynergyEffects.Patch(_harmony));

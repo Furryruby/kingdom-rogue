@@ -165,6 +165,8 @@ namespace KingdomRogue.Run
         public HashSet<int> VoyageBroughtLands { get; set; } = new();
         /// <summary>已经打开过的正式抽卡次数（重抽不加）。王室顾问在奇数次多 1 个选项。</summary>
         public int DraftSerial { get; set; }
+        /// <summary>融合王卡已经满足条件、但还没被抽到的正式抽卡次数。满 5 必须出现。</summary>
+        public int FusionKingWait { get; set; }
         /// <summary>国库 3 点: dawn count whose 5-coin pay succeeded (the bonus lasts until the next dawn).</summary>
         public int BondPayDawn { get; set; } = -1;
         /// <summary>远航补给: land and the dawn count at which the price cut ends.</summary>

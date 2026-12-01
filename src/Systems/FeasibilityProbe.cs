@@ -147,24 +147,36 @@ namespace KingdomRogue.Systems
 
         private static void PlayerShoot_Postfix(Archer __instance)
         {
-            if (!ProbeArrowOn() || !OnTestSlot() || _extraDepth > 0 || __instance == null)
+            if (_extraDepth > 0 || __instance == null)
+                return;
+            var stats = RunManager.HasRun ? RunManager.Stats : null;
+            var probe = ProbeArrowOn() && OnTestSlot();
+            var paidCard = stats != null && stats.PaidExtraArrow;
+            var freeCard = stats != null && stats.ExtraArrowChance > 0f && UnityEngine.Random.value < stats.ExtraArrowChance;
+            if (!probe && !paidCard && !freeCard)
                 return;
             var attack = __instance.ActiveArrowAttack;
             var target = __instance._shootingTarget;
             if (attack == null || target == null)
                 return;
-            var main = GameAccess.MainPlayer();
-            var mainBefore = GameAccess.Coins(main);
-            var pocket = TakeShotCoin(__instance);
-            var mainAfter = GameAccess.Coins(main);
-            if (pocket == null)
+            string pocket = null;
+            var mainBefore = 0;
+            var mainAfter = 0;
+            if (paidCard || probe)
             {
-                if (_extraLogs < 8)
+                var main = GameAccess.MainPlayer();
+                mainBefore = GameAccess.Coins(main);
+                pocket = TakeShotCoin(__instance);
+                mainAfter = GameAccess.Coins(main);
+                if (pocket == null && !freeCard)
                 {
-                    _extraLogs++;
-                    RogueLog.Info($"[KingdomRogue][probe] no extra arrow, no coin in archer/treasury/spare, main {mainBefore}->{mainAfter}");
+                    if (_extraLogs < 8)
+                    {
+                        _extraLogs++;
+                        RogueLog.Info($"[KingdomRogue][probe] no extra arrow, no coin in archer/treasury/spare, main {mainBefore}->{mainAfter}");
+                    }
+                    return;
                 }
-                return;
             }
             _extraDepth++;
             try

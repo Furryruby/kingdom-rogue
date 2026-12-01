@@ -18,6 +18,10 @@ namespace KingdomRogue.Data
         public School School;
         /// <summary>Second school of a fusion card.</summary>
         public School? School2;
+        /// <summary>Third school of a fusion king that needs two of three.</summary>
+        public School? School3;
+        /// <summary>融合王卡：不占王卡名额，全局限一张。</summary>
+        public bool FusionKing;
         public Tier Tier;
         public Rarity Rarity;
         public int MaxStacks = 1;
@@ -40,7 +44,7 @@ namespace KingdomRogue.Data
 
         public bool IsRepeatable => MaxStacks >= 99;
         public bool IsKing => Tier == Tier.King || Tier == Tier.KingAdvanced;
-        public bool HasSchool(School s) => School == s || School2 == s;
+        public bool HasSchool(School s) => School == s || School2 == s || School3 == s;
     }
 
     internal static class UpgradeCatalog
@@ -377,6 +381,12 @@ namespace KingdomRogue.Data
             AddCard("knight_shieldwall", School.Knight, Tier.Advanced, Rarity.Rare, 1, "盾墙",
                 _ => "骑士站在城墙 5 格内时，该城墙 25% 概率挡下伤害",
                 (s, _) => s.KnightShieldWallPct += 0.25f);
+            AddCard("knight_charge", School.Knight, Tier.Basic, Rarity.Rare, 2, "冲锋列队",
+                n => $"骑士本人和跟随他的小队：攻速 +{20 * n}%，移速 +{15 * n}%。其他弓手不受影响",
+                (s, n) => { s.SquadAtkPct += 0.2f * n; s.SquadMovePct += 0.15f * n; });
+            AddCard("knight_volley", School.Knight, Tier.Basic, Rarity.Rare, 2, "齐射列队",
+                n => $"跟随骑士的弓手攻速 +{20 * n}%。不在小队里的弓手不受影响",
+                (s, n) => s.SquadShootPct += 0.2f * n);
         }
 
         // ───────────── 🟠 攻城 ─────────────
@@ -666,16 +676,9 @@ namespace KingdomRogue.Data
         // ───────────── 王卡 ─────────────
         private static void AddKings()
         {
-            Add(new UpgradeDef
-            {
-                Id = "fus_plenty", School = School.Harvest, Tier = Tier.King, Rarity = Rarity.Epic, MaxStacks = 1, Tag = "♛王卡",
-                Name = "丰年",
-                Desc = _ => $"每 {Run.Intervals.DraftDays()} 天一次的定期抽卡变成 2 次",
-                Apply = (s, _) => s.DraftsPerDawn = 2,
-            });
             AddKing("king_searuler", School.Voyage, Tier.King, "海上霸主",
-                "远洋舰队给的船位加成 ×2（原版船位不变）；登陆新岛时额外 2 次抽卡",
-                s => { s.BoatFleetMult *= 2f; s.LandingExtraDrafts += 2; });
+                "远洋舰队给的船位加成 ×2（原版船位不变）",
+                s => s.BoatFleetMult *= 2f);
             AddKing("king_islandlog", School.Voyage, Tier.KingAdvanced, "岛志",
                 "需要海上霸主。每登上一个还没记过的岛，全体攻击速度 +5%，双倍伤害概率 +5%（不是暴击）。同一座岛只记一次，最多 6 座",
                 s => s.IslandLog = true, "king_searuler");
@@ -703,13 +706,10 @@ namespace KingdomRogue.Data
             AddKing("king_destiny", School.Crown, Tier.King, "天命之子",
                 "每座岛上君主第一次受到攻击时免疫，并让周围 8 格内的友军 5 秒内无敌",
                 s => s.DestinyChild = true);
-            AddKing("king_bloodlord", School.Blood, Tier.King, "血月领主",
-                "夜间击杀敌人必定掉落 1 枚金币，但夜间我方 25% 概率受到双倍伤害",
-                s => { s.NightKillCoinChance += 1f; s.NightIncomingMult += 0.25f; });
 
             AddKing("king_goldtouch", School.Treasury, Tier.KingAdvanced, "点石成金",
-                "拾取金币时 50% 概率额外获得 1 枚，但所有价格折扣失效",
-                s => { s.GoldTouchChance += 0.5f; s.NoDiscounts = true; }, "king_empire");
+                "拾取金币时 50% 概率额外获得 1 枚。其他卡的价格折扣仍然有效",
+                s => s.GoldTouchChance += 0.5f, "king_empire");
             AddKing("king_granary", School.Harvest, Tier.KingAdvanced, "千仓万箱",
                 "每个黎明额外获得 20 枚金币。农舍多开的田由「沃土」决定",
                 s => s.FarmFlatDaily += 20, "king_population");
@@ -720,11 +720,11 @@ namespace KingdomRogue.Data
                 "弓箭有 20% 概率暴击，造成 ×3 伤害",
                 s => s.CritChance += 0.2f, "king_iron");
             AddKing("king_eternal", School.Bulwark, Tier.KingAdvanced, "永恒城墙",
-                "每晚每座城墙第一次即将被摧毁时，改为恢复 50% 生命",
-                s => s.WallUndying = true, "king_architect");
+                "城墙最大生命 +50%",
+                s => s.WallLifeMult *= 1.5f, "king_architect");
             AddKing("king_excalibur", School.Knight, Tier.KingAdvanced, "王者之剑",
-                "骑士反伤伤害再 ×3；每名骑士每晚第一次将被击倒时，改为回满生命；骑士反伤击杀敌人必定掉落 1 枚金币",
-                s => { s.KnightThornsMult *= 3f; s.KnightUndying = true; s.KnightKillCoinChance += 1f; }, "king_roundtable");
+                "骑士反伤伤害再 ×3，钱袋上限 +50%；骑士反伤击杀敌人必定掉落 1 枚金币",
+                s => { s.KnightThornsMult *= 3f; s.KnightLifeMult *= 1.5f; s.KnightKillCoinChance += 1f; }, "king_roundtable");
             AddKing("king_doomcannon", School.Siege, Tier.KingAdvanced, "末日火炮",
                 "特殊建筑效果 ×2（烽火台灼烧范围与伤害、铸币所产出、战旗范围）",
                 s => s.StructurePowerMult *= 2f, "king_arsenal");
@@ -733,7 +733,31 @@ namespace KingdomRogue.Data
                 s => s.LegacyDouble = true, "king_destiny");
             AddKing("king_nightless", School.Blood, Tier.KingAdvanced, "不夜城",
                 "夜间友军 50% 概率造成双倍伤害；白天 20% 概率伤害减半",
-                s => { s.NightOutgoingMult += 0.5f; s.DayOutgoingMult -= 0.2f; }, "king_bloodlord");
+                s => { s.NightOutgoingMult += 0.5f; s.DayOutgoingMult -= 0.2f; });
+
+            AddFusionKing("fk_camp", School.Harvest, School.Voyage, null, "登岛民兵",
+                "难民营刷出的人：10% 弓箭手、10% 工匠、10% 农民、5% 侍从、10% 守城兵（长矛兵或狂战士）。这张图没有这两种人时，那 10% 分给前四类各 2.5%。其余仍是流民",
+                s => s.CampTools = true);
+            AddFusionKing("fk_double", School.Archery, School.Hunt, null, "连珠",
+                "每射出一支箭，50% 概率再射一支，不花钱",
+                s => s.ExtraArrowChance = 0.5f);
+            AddFusionKing("fk_stand", School.Knight, School.Bulwark, School.Siege, "不倒",
+                "骑士、铁壁、攻城有两派拿过王卡即可。城墙和骑士每天第一次生命降到 0 时，回到 50% 最大生命",
+                s => s.DailyRevive = true);
+            AddFusionKing("fk_paid", School.Treasury, School.Crown, null, "金矢",
+                "弓箭手射击时，若弓手钱袋、国库或备用钱袋有金币，花 1 枚再射一支。不扣君主主钱袋。顺序是弓手、国库、备用钱袋",
+                s => s.PaidExtraArrow = true);
+        }
+
+        private static void AddFusionKing(string id, School a, School b, School? c, string name, string desc, Action<RogueStats> apply)
+        {
+            Add(new UpgradeDef
+            {
+                Id = id, School = a, School2 = b, School3 = c, Tier = Tier.Fusion, Rarity = Rarity.Epic,
+                MaxStacks = 1, FusionKing = true, Tag = "♛融合王卡", Name = name,
+                Desc = _ => desc,
+                Apply = (s, _) => apply(s),
+            });
         }
 
         // ───────────── K7: 已取消的恶魔契约 / 诅咒卡（旧存档迁移用） ─────────────
@@ -742,7 +766,7 @@ namespace KingdomRogue.Data
         public static readonly IReadOnlyDictionary<string, string> ContractMigration = new Dictionary<string, string>
         {
             ["pact_blood"] = "fus_bloodhunt", ["pact_labor"] = "fus_sappers", ["pact_lone"] = "fus_loneking",
-            ["pact_betray"] = "fus_usurp", ["pact_tide"] = "fus_plenty", ["pact_greed"] = null, ["pact_silence"] = null,
+            ["pact_betray"] = "fus_usurp", ["pact_tide"] = null, ["pact_greed"] = null, ["pact_silence"] = null,
         };
 
         public const int DroppedContractCoins = 20;

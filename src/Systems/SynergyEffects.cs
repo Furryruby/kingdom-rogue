@@ -87,6 +87,8 @@ namespace KingdomRogue.Systems
                 {
                     pts[(int)def.School] += kv.Value;
                     pts[(int)def.School2.Value] += kv.Value;
+                    if (def.School3.HasValue)
+                        pts[(int)def.School3.Value] += kv.Value;
                     continue;
                 }
                 pts[(int)def.School] += 2 * kv.Value;

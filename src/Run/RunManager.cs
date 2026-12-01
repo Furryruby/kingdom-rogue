@@ -978,7 +978,7 @@ namespace KingdomRogue.Run
 
         private static float Weight(UpgradeDef def)
         {
-            float w = def.IsKing ? 2f : def.Rarity switch { Rarity.Common => 10f, Rarity.Rare => 6f, _ => 3f };
+            float w = def.IsKing || def.FusionKing ? 2f : def.Rarity switch { Rarity.Common => 10f, Rarity.Rare => 6f, _ => 3f };
             if (def.IsRepeatable && Run.Stacks(def.Id) > 0)
                 w *= 0.6f;
             if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
@@ -1031,13 +1031,39 @@ namespace KingdomRogue.Run
                 }
             }
 
+            ForceFusionKing(offer, pool);
             return offer;
+        }
+
+        private static void ForceFusionKing(List<string> offer, List<UpgradeDef> pool)
+        {
+            var kings = pool.Where(u => u.FusionKing).ToList();
+            if (kings.Count == 0)
+            {
+                if (Run != null)
+                    Run.FusionKingWait = 0;
+                return;
+            }
+            if (Run == null || Run.FusionKingWait < 5)
+                return;
+            if (offer.Any(id => UpgradeCatalog.Get(id)?.FusionKing == true))
+                return;
+            var pick = kings[0];
+            if (offer.Count == 0)
+                offer.Add(pick.Id);
+            else
+                offer[offer.Count - 1] = pick.Id;
+            RogueLog.Info("[KingdomRogue] fusion king forced " + pick.Id + " after " + Run.FusionKingWait + " drafts");
         }
 
         private static void GenerateOffer(bool advanceAdvisor)
         {
             if (advanceAdvisor && Run != null)
+            {
                 Run.DraftSerial++;
+                if (UpgradeCatalog.All.Any(u => u.FusionKing && IsAvailable(u)))
+                    Run.FusionKingWait++;
+            }
             Run.CurrentOffer = BuildOffer();
             Run.OfferIsHeirloom = false;
             if (PeriodicExtraChoices > 0)

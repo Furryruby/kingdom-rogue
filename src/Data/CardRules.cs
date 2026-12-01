@@ -42,6 +42,8 @@ namespace KingdomRogue.Data
             // 赫尔墨斯钱袋 = purse level +1: pointless once the purse is already level IV.
             if (def.Id == Systems.SynergyEffects.HermesCardId && Systems.SynergyEffects.PurseLevelOf(picks) >= 4)
                 return false;
+            if (def.FusionKing)
+                return FusionKingOk(def, picks);
 
             switch (def.Tier)
             {
@@ -56,6 +58,24 @@ namespace KingdomRogue.Data
                 default:
                     return true;
             }
+        }
+
+        private static bool HasKing(IReadOnlyDictionary<string, int> picks, School school) =>
+            Owned(picks).Any(d => d.IsKing && !d.FusionKing && d.HasSchool(school));
+
+        private static bool FusionKingOk(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
+        {
+            if (Owned(picks).Any(d => d.FusionKing))
+                return false;
+            if (def.School3.HasValue)
+            {
+                var n = 0;
+                if (HasKing(picks, def.School)) n++;
+                if (def.School2.HasValue && HasKing(picks, def.School2.Value)) n++;
+                if (HasKing(picks, def.School3.Value)) n++;
+                return n >= 2;
+            }
+            return def.School2.HasValue && HasKing(picks, def.School) && HasKing(picks, def.School2.Value);
         }
 
         /// <summary>Cards that become draftable only after picking <paramref name="def"/>.</summary>
