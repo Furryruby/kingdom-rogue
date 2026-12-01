@@ -13,12 +13,11 @@ namespace KingdomRogue.Systems
     /// </summary>
     internal static class FeasibilityProbe
     {
-        private static float _nextSlotTry;
-        private static bool _slotRequested;
         private static int _extraDepth;
         private static int _extraLogs;
         private static int _embarkLogs;
         private static bool _refused;
+        private static bool _loggedCampaign;
 
         /// <summary>只在测试槽位 3（基础战役 ch0_c2）里做事。其他存档，包括继续上次的局，直接返回。</summary>
         private static bool OnTestSlot()
@@ -96,43 +95,36 @@ namespace KingdomRogue.Systems
             RunManager.Push($"探针：{typeof(T).Name}→{tag}，{(same ? "仍是同一个对象" : "换成了新对象")}", Color.cyan);
         }
 
-        /// <summary>只在 <see cref="Plugin.LoadTestSlot"/> 打开时，每秒尝试把存档菜单切到槽位 3。关着就立刻返回。</summary>
+        /// <summary>继续游戏读的不是我们写进 currentCampaign 的值。测试开关打开时，让这次读取直接返回槽位 3。</summary>
+        private static void CampaignIndex_Postfix(ref int __result)
+        {
+            if (Plugin.LoadTestSlot == null || !Plugin.LoadTestSlot.Value || __result == 2)
+                return;
+            if (!_loggedCampaign)
+            {
+                _loggedCampaign = true;
+                RogueLog.Info($"[KingdomRogue][probe] currentCampaign read {__result} -> 2");
+            }
+            __result = 2;
+        }
+
         public static void Tick()
         {
-            if (Plugin.LoadTestSlot == null || !Plugin.LoadTestSlot.Value || _slotRequested)
-                return;
-            if (GameAccess.CampaignKey == "ch0_c2")
-            {
-                _slotRequested = true;
-                RogueLog.Info("[KingdomRogue][probe] already on slot 3 (ch0_c2)");
-                return;
-            }
-            if (Time.unscaledTime < _nextSlotTry)
-                return;
-            _nextSlotTry = Time.unscaledTime + 1f;
-            try
-            {
-                var menus = GameAccess.FindAll<global::UI.SaveSlotsMenu>(true);
-                var menu = menus != null && menus.Length > 0 ? menus[0] : null;
-                if (menu == null)
-                    return;
-                _slotRequested = true;
-                RogueLog.Info($"[KingdomRogue][probe] LoadCampaign(2) from {GameAccess.CampaignKey ?? "menu"}");
-                menu.LoadCampaign(2);
-            }
-            catch (Exception ex)
-            {
-                RogueLog.Warn("[KingdomRogue][probe] LoadCampaign(2) failed: " + ex.Message);
-            }
         }
 
         public static void Patch(Harmony harmony)
         {
-            var shoot = AccessTools.Method(typeof(Archer), "PlayerShoot");
+            var campaign = AccessTools.PropertyGetter(typeof(GlobalSaveData), "currentCampaign");
+            if (campaign != null)
+                harmony.Patch(campaign, postfix: new HarmonyMethod(typeof(FeasibilityProbe), nameof(CampaignIndex_Postfix)));
+            else
+                RogueLog.Warn("[KingdomRogue][probe] currentCampaign getter not found");
+
+            var shoot = AccessTools.Method(typeof(Archer), "FireArrow", new[] { typeof(int), typeof(bool) });
             if (shoot != null)
                 harmony.Patch(shoot, postfix: new HarmonyMethod(typeof(FeasibilityProbe), nameof(PlayerShoot_Postfix)));
             else
-                RogueLog.Warn("[KingdomRogue][probe] Archer.PlayerShoot not found");
+                RogueLog.Warn("[KingdomRogue][probe] Archer.FireArrow not found");
 
             var score = AccessTools.Method(typeof(EmbarkableRegistrar), "CalculateEmbarkeeScore");
             if (score != null)
