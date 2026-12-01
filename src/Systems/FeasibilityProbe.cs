@@ -16,10 +16,33 @@ namespace KingdomRogue.Systems
         private static int _extraDepth;
         private static int _extraLogs;
         private static int _embarkLogs;
+        private static bool _refused;
+
+        /// <summary>只在测试槽位 3（基础战役 ch0_c2）里做事。其他存档，包括继续上次的局，直接返回。</summary>
+        private static bool OnTestSlot()
+        {
+            if (GameAccess.CampaignKey == "ch0_c2")
+                return true;
+            if (!_refused && (ProbeArrowOn() || ProbeEmbarkOn()))
+            {
+                _refused = true;
+                RogueLog.Info($"[KingdomRogue][probe] refused on {GameAccess.CampaignKey ?? "?"} (only ch0_c2)");
+            }
+            return false;
+        }
+
+        private static bool ProbeArrowOn() => Plugin.ProbeExtraArrow != null && Plugin.ProbeExtraArrow.Value;
+        private static bool ProbeEmbarkOn() => Plugin.ProbeEmbarkRank != null && Plugin.ProbeEmbarkRank.Value;
 
         /// <summary>Alt+Shift+F3：把离君主最近的工匠晋升成狂战士、最近的农民晋升成长枪兵，并记下是不是同一个对象。</summary>
         public static void PromoteNearest()
         {
+            if (!OnTestSlot())
+            {
+                RogueLog.Info("[KingdomRogue][probe] promote skipped: not slot 3");
+                RunManager.Push("探针只在槽位 3 里运行", Color.cyan);
+                return;
+            }
             var player = GameAccess.MainPlayer();
             var x = player != null ? player.transform.position.x : 0f;
             TryPromote<Worker>("Berserker", x);
@@ -88,7 +111,7 @@ namespace KingdomRogue.Systems
 
         private static void PlayerShoot_Postfix(Archer __instance)
         {
-            if (Plugin.ProbeExtraArrow == null || !Plugin.ProbeExtraArrow.Value || _extraDepth > 0 || __instance == null)
+            if (!ProbeArrowOn() || !OnTestSlot() || _extraDepth > 0 || __instance == null)
                 return;
             var attack = __instance.ActiveArrowAttack;
             var target = __instance._shootingTarget;
@@ -116,7 +139,7 @@ namespace KingdomRogue.Systems
 
         private static void Score_Postfix(EmbarkableRegistrar __instance, int embarkeeIndex, int slotIndex, ref int __result)
         {
-            if (Plugin.ProbeEmbarkRank == null || !Plugin.ProbeEmbarkRank.Value || __instance == null)
+            if (!ProbeEmbarkOn() || !OnTestSlot() || __instance == null)
                 return;
             try
             {
