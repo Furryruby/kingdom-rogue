@@ -24,7 +24,7 @@ namespace KingdomRogue.Systems
         private static int _embarkPhase;
         private static float _embarkAt;
         private static float _embarkFollow;
-        private static readonly HashSet<IntPtr> _probeVeterans = new();
+        private static readonly HashSet<IntPtr> _probeVeterans = new(); // 只给探针日志用。真正减分看 BoardingPriority。
         private static bool _implantStarted;
         private static int _implantWait;
         private static readonly List<ImplantWatch> _watch = new();
@@ -159,6 +159,11 @@ namespace KingdomRogue.Systems
                 if (Time.time < _embarkAt)
                     return;
                 _embarkPhase = 2;
+                if (!string.IsNullOrWhiteSpace(Plugin.SetCardStacks?.Value))
+                {
+                    RunManager.DebugSetCardStacks(Plugin.SetCardStacks.Value);
+                    RunManager.DebugDumpStats();
+                }
                 MarkBoarders();
                 LimitKnightSlots(3);
                 foreach (var boat in GameAccess.FindAll<Boat>(true))
@@ -204,6 +209,8 @@ namespace KingdomRogue.Systems
         private static void MarkBoarders()
         {
             _probeVeterans.Clear();
+            foreach (var knight in GameAccess.FindAll<Knight>())
+                BoardingPriority.MarkVeteran(knight, false);
             var knights = GameAccess.FindAll<Knight>();
             var list = new List<Knight>();
             if (knights != null)
@@ -223,6 +230,7 @@ namespace KingdomRogue.Systems
             {
                 HarvestBond.MarkForProbe(list[2], 0, false);
                 _probeVeterans.Add(list[2].Pointer);
+                BoardingPriority.MarkVeteran(list[2], true);
             }
             RogueLog.Info($"[KingdomRogue][probe] marked knights={list.Count} coin={NameOf(list, 0)} iron={NameOf(list, 1)} veteran={NameOf(list, 2)}");
         }
@@ -977,15 +985,11 @@ namespace KingdomRogue.Systems
                 var knight = go != null ? go.GetComponent<Knight>() : null;
                 var coins = knight != null ? HarvestBond.SpecialCoinCount(knight) : 0;
                 var iron = knight != null && HarvestBond.HasIronSword(knight);
-                var veteran = knight != null && _probeVeterans.Contains(knight.Pointer);
-                // 原版把分数当代价，越小越先上。金币、铁剑、老兵要减分，而且减得比距离分差更大。
-                var bonus = coins * 1000000 + (iron ? 100000 : 0) + (veteran ? 10000 : 0);
-                if (bonus != 0)
-                    __result -= bonus;
+                var veteran = knight != null && BoardingPriority.IsVeteran(knight);
                 if (_embarkLogs < 40)
                 {
                     _embarkLogs++;
-                    RogueLog.Info($"[KingdomRogue][probe] embark idx={embarkeeIndex} slot={slotIndex} score={__result} coins={coins} iron={iron} unit={(go != null ? go.name : "?")}");
+                    RogueLog.Info($"[KingdomRogue][probe] embark idx={embarkeeIndex} slot={slotIndex} score={__result} coins={coins} iron={iron} veteran={veteran} unit={(go != null ? go.name : "?")}");
                 }
             }
             catch (Exception ex)

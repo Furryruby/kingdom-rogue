@@ -449,6 +449,8 @@ namespace KingdomRogue.Systems
         {
             var hp = DifficultyManager.WallHpMult * RunManager.Stats.WallLifeMult;
             var walls = GameAccess.FindAll<Wall>();
+            if (Math.Abs(RunManager.Stats.WallLifeMult - 1f) > 0.01f)
+                RogueLog.Info($"[wall] life x{RunManager.Stats.WallLifeMult:0.##} applied x{hp:0.##} walls={(walls == null ? 0 : walls.Length)}");
             KingdomEffects.Remember(walls);
             foreach (var w in walls)
                 if (w != null)
