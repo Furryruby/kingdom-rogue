@@ -141,14 +141,27 @@ namespace KingdomRogue.Systems
             var target = __instance._shootingTarget;
             if (attack == null || target == null)
                 return;
+            var main = GameAccess.MainPlayer();
+            var mainBefore = GameAccess.Coins(main);
+            var pocket = TakeShotCoin(__instance);
+            var mainAfter = GameAccess.Coins(main);
+            if (pocket == null)
+            {
+                if (_extraLogs < 8)
+                {
+                    _extraLogs++;
+                    RogueLog.Info($"[KingdomRogue][probe] no extra arrow, no coin in archer/treasury/spare, main {mainBefore}->{mainAfter}");
+                }
+                return;
+            }
             _extraDepth++;
             try
             {
                 attack.FireArrow(__instance.gameObject, target, false, false, false);
-                if (_extraLogs < 30)
+                if (_extraLogs < 12)
                 {
                     _extraLogs++;
-                    RogueLog.Info($"[KingdomRogue][probe] extra arrow from {__instance.name} -> {target.name}");
+                    RogueLog.Info($"[KingdomRogue][probe] extra arrow from {__instance.name} -> {target.name} paid={pocket} main {mainBefore}->{mainAfter}");
                 }
             }
             catch (Exception ex)
@@ -159,6 +172,37 @@ namespace KingdomRogue.Systems
             {
                 _extraDepth--;
             }
+        }
+
+        /// <summary>弓手钱袋，然后国库，然后备用钱袋。不扣君主主钱袋。</summary>
+        private static bool _seededArcher;
+
+        private static string TakeShotCoin(Archer archer)
+        {
+            var wallet = archer.Wallet;
+            if (!_seededArcher && wallet != null && wallet.Coins <= 0)
+            {
+                wallet.AddCurrency(CurrencyType.Coins, 1);
+                _seededArcher = true;
+            }
+            if (wallet != null && wallet.Coins > 0)
+            {
+                wallet.RemoveCurrency(CurrencyType.Coins, 1);
+                return "archer";
+            }
+            if (TreasuryBank.TrySpend(1))
+                return "treasury";
+            var run = RunManager.Run;
+            if (run != null && run.SpareCoins > 0)
+            {
+                run.SpareCoins--;
+                if (run.SpareFrom0 > 0)
+                    run.SpareFrom0--;
+                else if (run.SpareFrom1 > 0)
+                    run.SpareFrom1--;
+                return "spare";
+            }
+            return null;
         }
 
         private static void Score_Postfix(EmbarkableRegistrar __instance, int embarkeeIndex, int slotIndex, ref int __result)
