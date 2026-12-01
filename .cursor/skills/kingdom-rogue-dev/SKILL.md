@@ -90,6 +90,10 @@ description: 管理《王国：两位君主》肉鸽 mod（KingdomRogue）的开
 - 注入的 MonoBehaviour 中，参数或返回值含托管类型的方法要加 `[HideFromIl2Cpp]`。
 - 世界物体排序低于君主会被雾层盖住：用君主的 sortingOrder，靠更深的 z 放在单位后面。
 
+## 版本迭代
+
+每次版本迭代先按 `.cursor/rules/version-workflow.mdc` 和 `docs/workflows/three-agent-harness.md` 走完 A → 用户确认 → B 实机自测 → C 独立验收。下面的步骤只是 B 在标准冻结之后的实机循环。编译通过、推送、改使用说明，都不算这一版完成。
+
 ## 测试流程
 
 1. 改代码，`CopyToPlugins=false` 先编译通过。
