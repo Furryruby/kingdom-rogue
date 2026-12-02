@@ -569,6 +569,7 @@ namespace KingdomRogue.Systems
                 if (run == null || run.Ended)
                     return;
                 run.SpareCoinsAtSave = run.SpareCoins;
+                BoardingPriority.OnGameSave();
                 RunStore.SaveRun(run);
                 RogueLog.Info($"[purse] game save: spare snapshot={run.SpareCoinsAtSave} (main coins {GameAccess.Coins(GameAccess.MainPlayer())}, dawn={GameAccess.IslandDay}, night={RunManager.IsNight})");
             }
@@ -577,6 +578,7 @@ namespace KingdomRogue.Systems
 
         private static void LevelLoaded_Postfix(bool __0)
         {
+            BoardingPriority.OnLevelLoaded();
             // Loading from a save brings the wallet back to the saved value: the spare purse must go back to the same moment.
             if (__0)
                 _pendingRestore = true;

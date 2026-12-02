@@ -504,7 +504,7 @@ namespace KingdomRogue.Run
             var every = Intervals.DraftDays();
             if (Run.DawnCount % every == 0)
             {
-                // J7: the periodic draft (every 4th dawn); 丰年 doubles exactly this one.
+                // 定期抽卡（默认每 4 个黎明）。丰年已删除，不再翻倍。
                 var periodic = Math.Max(1, Stats.DraftsPerDawn);
                 Run.PendingDrafts += periodic;
                 Run.PendingPeriodic += periodic;
@@ -1071,6 +1071,8 @@ namespace KingdomRogue.Run
             Run.OfferIsHeirloom = false;
             if (PeriodicExtraChoices > 0)
                 RogueLog.Info($"[draft] periodic offer: 远洋商路 +{PeriodicExtraChoices} choices -> {Run.CurrentOffer.Count} cards");
+            if (Run != null)
+                RogueLog.Info(CardRules.FusionDraftLine(Run.Picks, Run.FusionKingWait, advanceAdvisor, Run.CurrentOffer));
         }
 
         /// <summary>传家宝: 3 random basic cards (different schools where possible), pick 1; no reroll.</summary>

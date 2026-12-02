@@ -321,10 +321,20 @@ namespace KingdomRogue.Systems
             var desiredMarksmen = s.MarksmanEvery > 0 ? archers.Length / s.MarksmanEvery : 0;
             EliteUnits.Balance(archers, EliteKind.Marksman, desiredMarksmen);
 
+            Archer squadSample = null;
+            Archer otherSample = null;
             foreach (var a in archers)
             {
                 if (a == null)
                     continue;
+                var withKnight = a.HasKnight();
+                if (withKnight)
+                {
+                    if (squadSample == null)
+                        squadSample = a;
+                }
+                else if (otherSample == null)
+                    otherSample = a;
                 var scanner = a._wildlifeScanner;
                 var b = GetBase(a, () => new[]
                 {
@@ -348,9 +358,9 @@ namespace KingdomRogue.Systems
                     cd *= s.WallsideCooldownMult;
                 cd *= AttackSpeedFactor;
                 cd *= BlessingStack.TimeFactor(Statue.Deity.Archer, s);
-                if (a.HasKnight())
+                if (withKnight)
                     cd *= 1f / (1f + s.SquadAtkPct + s.SquadShootPct);
-                if (a.HasKnight() && s.SquadMovePct > 0f)
+                if (withKnight && s.SquadMovePct > 0f)
                     ScaleArcherMove(a, 1f + s.SquadMovePct);
                 cd = Mathf.Max(0.25f, cd);
                 var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
@@ -360,6 +370,19 @@ namespace KingdomRogue.Systems
                 a.towerShootRange = b[3] * range;
                 a.perfectArrowProbability = elite || s.PerfectAim ? 1f : b[4];
             }
+            if (s.SquadAtkPct <= 0f && s.SquadMovePct <= 0f && s.SquadShootPct <= 0f)
+                return;
+            var squadCd = squadSample != null ? squadSample.shootCooldownTime : -1f;
+            var otherCd = otherSample != null ? otherSample.shootCooldownTime : -1f;
+            var squadWalk = squadSample != null ? squadSample.walkSpeed : -1f;
+            var otherWalk = otherSample != null ? otherSample.walkSpeed : -1f;
+            var key = $"{squadCd:0.###}|{otherCd:0.###}|{squadWalk:0.###}|{otherWalk:0.###}";
+            if (key == _squadCompare)
+                return;
+            _squadCompare = key;
+            var knightName = squadSample != null && squadSample._knight != null ? squadSample._knight.name : "none";
+            RogueLog.Info($"[knight] squad {(squadSample != null ? squadSample.name : "none")} cd={squadCd:0.###} walk={squadWalk:0.###} knight={knightName}"
+                + $" | other {(otherSample != null ? otherSample.name : "none")} cd={otherCd:0.###} walk={otherWalk:0.###}");
         }
 
         private static void ApplyKnights(RogueStats s)
@@ -391,6 +414,7 @@ namespace KingdomRogue.Systems
         private const int StatueBuffCoins = 3;
         private static readonly Dictionary<IntPtr, int> LoggedPurse = new();
         private static readonly Dictionary<int, (float walk, float run)> MoveBase = new();
+        private static string _squadCompare;
 
         private static void ScaleArcherMove(Archer a, float mult)
         {

@@ -151,7 +151,7 @@ namespace KingdomRogue.Systems
                     var s = RunManager.Stats;
                     if (s.WallThorns)
                         Thorns(__1, victim);
-                    if (s.DailyRevive && __0 > 0 && KingdomEffects.TryUndying(wall, __instance, __0))
+                    if (s.DailyRevive && KingdomEffects.TryUndying(wall, __instance, __0))
                         return false;
                 }
                 else
@@ -163,7 +163,7 @@ namespace KingdomRogue.Systems
                         // 反伤: any melee hit that was not cancelled by protection reflects, even a blocked one.
                         if (s.KnightThorns > 0 && IsMeleeHit(__2))
                             KnightThornsHit(__1, victim);
-                        if (s.DailyRevive && __0 > 0 && KingdomEffects.TryUndyingKnight(__instance, __0))
+                        if (s.DailyRevive && KingdomEffects.TryUndyingKnight(__instance, __0))
                             return false;
                     }
                     else if (RunManager.Stats.SquadShare && RunManager.Stats.KnightThorns > 0 && IsMeleeHit(__2) && EliteUnits.IsSquadSpecial(victim))

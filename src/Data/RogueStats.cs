@@ -223,7 +223,6 @@ namespace KingdomRogue.Data
         public int LandingCoinsPerPassenger;
         public float LandingTradePct;
         public int MigrantsPerFarmer;
-        public int LandingExtraDrafts;
         public float VeteranArcherPct;
         public float VeteranKnightPct;
         public float VeteranWorkerPct;
@@ -263,7 +262,7 @@ namespace KingdomRogue.Data
         // K7 fusions (former contract boons)
         /// <summary>孤王: the first hit on an ally near the monarch each night opens a short shield.</summary>
         public bool LoneKing;
-        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4): 1, or 2 with 丰年.</summary>
+        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4). 丰年已删除，保持 1。</summary>
         public int DraftsPerDawn = 1;
 
         // K8/K9 negative effects (NegativeEffects.Apply)

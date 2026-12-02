@@ -23,6 +23,10 @@ namespace KingdomRogue.Systems
         private static readonly List<Zone> Zones = new();
         private static readonly HashSet<IntPtr> UndyingUsed = new();
         private static readonly HashSet<IntPtr> KnightUndyingUsed = new();
+        // 0–2 城墙、3–5 骑士：血量还没到 0 / 今天已经用过 / 不是致死一击。每种最多 4 行，同一单位同一种只写一次。黎明清掉。
+        private const int UndyingMissCap = 4;
+        private static readonly int[] UndyingMissCount = new int[6];
+        private static readonly HashSet<(int reason, long id)> UndyingMissOnce = new();
         private static readonly List<float> WallXs = new();
         private static Wall[] _walls = Array.Empty<Wall>();
         public static int WallCount => WallXs.Count;
@@ -184,11 +188,31 @@ namespace KingdomRogue.Systems
             return x >= min && x <= max;
         }
 
-        /// <summary>永恒城墙: a wall about to fall is restored to half health once per night.</summary>
+        /// <summary>不倒: a wall about to fall is restored to half health once per day. No card means return immediately.</summary>
         public static bool TryUndying(Wall wall, Damageable d, int incoming)
         {
-            if (wall == null || d == null || d.hitPoints - incoming > 0 || !UndyingUsed.Add(d.Pointer))
+            if (!RunManager.HasRun || RunManager.Stats == null || !RunManager.Stats.DailyRevive)
                 return false;
+            if (wall == null || d == null)
+                return false;
+            if (incoming <= 0)
+            {
+                if (WantUndyingMiss(d.Pointer, 2))
+                    RogueLog.Info($"Undying wall {wall.name} incoming={incoming} 不是致死一击");
+                return false;
+            }
+            if (d.hitPoints - incoming > 0)
+            {
+                if (WantUndyingMiss(d.Pointer, 0))
+                    RogueLog.Info($"Undying wall {wall.name} hp={d.hitPoints} incoming={incoming} 血量还没到 0");
+                return false;
+            }
+            if (!UndyingUsed.Add(d.Pointer))
+            {
+                if (WantUndyingMiss(d.Pointer, 1))
+                    RogueLog.Info($"Undying wall {wall.name} skipped 今天已经用过");
+                return false;
+            }
             var half = Math.Max(1, wall.GetTotalMaxHitPoints() / 2);
             d.hitPoints = half;
             RunManager.Push("不倒：城墙回到一半生命", RunManager.SchoolColor(School.Bulwark));
@@ -197,18 +221,41 @@ namespace KingdomRogue.Systems
         }
 
         /// <summary>
-        /// 王者之剑: a knight about to fall is restored to full health once per night (per knight). Knights and squires have no hit points
-        /// (<c>useHitPoints = 0</c>): they are demoted once a hit leaves at most 1 coin in the purse, and full health is a full purse.
+        /// 不倒: a knight about to fall is restored to half once per day. Knights and squires have no hit points
+        /// (<c>useHitPoints = 0</c>): they fall once a hit leaves at most 1 coin in the purse.
         /// </summary>
         public static bool TryUndyingKnight(Damageable d, int incoming)
         {
+            if (!RunManager.HasRun || RunManager.Stats == null || !RunManager.Stats.DailyRevive)
+                return false;
             if (d == null)
                 return false;
+            if (incoming <= 0)
+            {
+                if (WantUndyingMiss(d.Pointer, 5))
+                    RogueLog.Info($"Undying knight {d.name} incoming={incoming} 不是致死一击");
+                return false;
+            }
             if (!d.useHitPoints)
             {
                 var w = d.GetComponent<Knight>()?.Wallet;
-                if (w == null || w.Coins - incoming > 1 || !KnightUndyingUsed.Add(d.Pointer))
+                if (w == null || w.Coins - incoming > 1)
+                {
+                    if (w == null)
+                    {
+                        if (WantUndyingMiss(d.Pointer, 5))
+                            RogueLog.Info($"Undying knight {d.name} incoming={incoming} 不是致死一击");
+                    }
+                    else if (WantUndyingMiss(d.Pointer, 3))
+                        RogueLog.Info($"Undying knight {d.name} purse={w.Coins} incoming={incoming} 血量还没到 0");
                     return false;
+                }
+                if (!KnightUndyingUsed.Add(d.Pointer))
+                {
+                    if (WantUndyingMiss(d.Pointer, 4))
+                        RogueLog.Info($"Undying knight {d.name} skipped 今天已经用过");
+                    return false;
+                }
                 var before = w.Coins;
                 var half = Math.Max(2, w.TotalCapacity / 2);
                 if (w.Coins < half)
@@ -217,12 +264,33 @@ namespace KingdomRogue.Systems
                 RogueLog.Info($"Undying knight {d.name} purse {before} -> {w.Coins}/{w.TotalCapacity}");
                 return true;
             }
-            if (d.hitPoints - incoming > 0 || !KnightUndyingUsed.Add(d.Pointer))
+            if (d.hitPoints - incoming > 0)
+            {
+                if (WantUndyingMiss(d.Pointer, 3))
+                    RogueLog.Info($"Undying knight {d.name} hp={d.hitPoints} incoming={incoming} 血量还没到 0");
                 return false;
+            }
+            if (!KnightUndyingUsed.Add(d.Pointer))
+            {
+                if (WantUndyingMiss(d.Pointer, 4))
+                    RogueLog.Info($"Undying knight {d.name} skipped 今天已经用过");
+                return false;
+            }
             var halfHp = Math.Max(1, d.initialHitPoints / 2);
             d.hitPoints = halfHp;
             RunManager.Push("不倒：骑士回到一半生命", RunManager.SchoolColor(School.Knight));
             RogueLog.Info($"Undying knight {d.name} restored to {halfHp}");
+            return true;
+        }
+
+        /// <summary>城墙 0/1/2、骑士 3/4/5，依次是血量还没到 0、今天已经用过、不是致死一击。没到上限且这个单位这一种还没写过才返回 true。</summary>
+        private static bool WantUndyingMiss(IntPtr id, int reason)
+        {
+            if ((uint)reason >= 6 || UndyingMissCount[reason] >= UndyingMissCap)
+                return false;
+            if (!UndyingMissOnce.Add((reason, id.ToInt64())))
+                return false;
+            UndyingMissCount[reason]++;
             return true;
         }
 
@@ -237,6 +305,8 @@ namespace KingdomRogue.Systems
         {
             UndyingUsed.Clear();
             KnightUndyingUsed.Clear();
+            UndyingMissOnce.Clear();
+            Array.Clear(UndyingMissCount, 0, UndyingMissCount.Length);
             var player = GameAccess.MainPlayer();
             var farms = StatApplier.FarmlandCount;
 

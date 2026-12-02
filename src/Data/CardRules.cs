@@ -78,6 +78,45 @@ namespace KingdomRogue.Data
             return def.School2.HasValue && HasKing(picks, def.School) && HasKing(picks, def.School2.Value);
         }
 
+        /// <summary>One cheap line for an official draft or a reroll. Does not change who is allowed to appear.</summary>
+        public static string FusionDraftLine(IReadOnlyDictionary<string, int> picks, int wait, bool official, IReadOnlyList<string> offer)
+        {
+            picks ??= new Dictionary<string, int>();
+            var owned = Owned(picks).Any(d => d.FusionKing);
+            var eligible = new List<string>();
+            var blocked = new List<string>();
+            foreach (var def in UpgradeCatalog.All)
+            {
+                if (def == null || !def.FusionKing)
+                    continue;
+                if (FusionKingOk(def, picks))
+                    eligible.Add(def.Id);
+                else if (owned)
+                    blocked.Add(def.Id + ":已有一张");
+                else
+                    blocked.Add(def.Id + ":流派王卡不够(" + KingGap(def, picks) + ")");
+            }
+            var offerText = offer == null || offer.Count == 0 ? "-" : string.Join(",", offer);
+            return "[offer] fusion " + (official ? "official" : "reroll")
+                + " wait=" + wait
+                + " eligible=" + (eligible.Count == 0 ? "-" : string.Join(",", eligible))
+                + " blocked=" + (blocked.Count == 0 ? "-" : string.Join(",", blocked))
+                + " offer=" + offerText;
+        }
+
+        private static string KingGap(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
+        {
+            var parts = new List<string> { KingMark(def.School, picks) };
+            if (def.School2.HasValue)
+                parts.Add(KingMark(def.School2.Value, picks));
+            if (def.School3.HasValue)
+                parts.Add(KingMark(def.School3.Value, picks));
+            return string.Join("/", parts);
+        }
+
+        private static string KingMark(School school, IReadOnlyDictionary<string, int> picks) =>
+            UpgradeCatalog.SchoolName(school) + (HasKing(picks, school) ? "有" : "无");
+
         /// <summary>Cards that become draftable only after picking <paramref name="def"/>.</summary>
         public static List<UpgradeDef> UnlockedBy(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
         {

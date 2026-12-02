@@ -456,11 +456,7 @@ namespace KingdomRogue.Systems
                     RunManager.Push("老兵传承：" + line, RunManager.SchoolColor(School.Voyage), 9f);
                 RogueLog.Info("Veterans resolved: " + string.Join("; ", resolved));
             }
-            if (newLand && s.LandingExtraDrafts > 0)
-            {
-                run.PendingDrafts += s.LandingExtraDrafts;
-                RunManager.Push($"海上霸主：额外 {s.LandingExtraDrafts} 次抽卡", RunManager.SchoolColor(School.Voyage));
-            }
+            // 海上霸主只加倍舰队船位，登岛不再多给抽卡。
             run.LastVoyage = new Dictionary<string, int>();
         }
 

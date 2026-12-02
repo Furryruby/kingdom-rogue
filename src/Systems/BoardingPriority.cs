@@ -15,6 +15,7 @@ namespace KingdomRogue.Systems
     internal static class BoardingPriority
     {
         private static readonly HashSet<IntPtr> Veterans = new();
+        private static readonly Dictionary<IntPtr, VeteranPerson> Bound = new();
         private static int _logs;
         private static bool _restored;
         private static int _restoreWait;
@@ -28,10 +29,21 @@ namespace KingdomRogue.Systems
             if (!veteran)
             {
                 Veterans.Remove(knight.Pointer);
+                Bound.Remove(knight.Pointer);
                 return;
             }
             Veterans.Add(knight.Pointer);
-            Remember(knight.gameObject, "Knight");
+            Bound[knight.Pointer] = Remember(knight);
+        }
+
+        /// <summary>关卡载入后指针作废。下一轮只搜一次，不在这里搜。</summary>
+        public static void OnLevelLoaded()
+        {
+            _restored = false;
+            _restoreWait = 0;
+            Veterans.Clear();
+            Bound.Clear();
+            RogueLog.Info("[boarding] level loaded, will restore once");
         }
 
         public static bool IsVeteran(Knight knight) => knight != null && Veterans.Contains(knight.Pointer);
@@ -107,42 +119,106 @@ namespace KingdomRogue.Systems
 
         public static void SaveMarkedKnights()
         {
+            WriteVeteranPositions(dropMissing: true);
             var run = RunManager.Run;
-            if (run == null)
-                return;
-            run.VeteranPeople ??= new List<VeteranPerson>();
-            run.VeteranPeople.RemoveAll(p => p != null && p.Kind == "Knight" && p.Land == GameAccess.CurrentLand);
-            foreach (var knight in GameAccess.FindAll<Knight>())
-            {
-                if (knight == null || !IsVeteran(knight))
-                    continue;
-                run.VeteranPeople.Add(new VeteranPerson
-                {
-                    Land = GameAccess.CurrentLand,
-                    Kind = "Knight",
-                    X = knight.transform.position.x,
-                });
-                RogueLog.Info($"[boarding] saved veteran {knight.name} land={GameAccess.CurrentLand} x={knight.transform.position.x:F1}");
-            }
-            RunStore.SaveRun(run);
+            if (run != null)
+                RunStore.SaveRun(run);
         }
 
-        private static void Remember(GameObject go, string kind)
+        /// <summary>游戏原版存档时调用。只在这一次搜骑士，把已标记的人的当前 x 写回去。</summary>
+        public static void OnGameSave() => WriteVeteranPositions(dropMissing: false);
+
+        private static VeteranPerson Remember(Knight knight)
         {
-            var run = RunManager.Run;
-            if (run == null || go == null)
-                return;
-            run.VeteranPeople ??= new List<VeteranPerson>();
-            var x = go.transform.position.x;
             var land = GameAccess.CurrentLand;
+            var x = knight.transform.position.x;
+            var run = RunManager.Run;
+            if (run == null)
+                return new VeteranPerson { Land = land, Kind = "Knight", X = x };
+            run.VeteranPeople ??= new List<VeteranPerson>();
             foreach (var person in run.VeteranPeople)
             {
-                if (person != null && person.Kind == kind && person.Land == land && Mathf.Abs(person.X - x) < 0.5f)
-                    return;
+                if (person != null && person.Kind == "Knight" && person.Land == land && Mathf.Abs(person.X - x) < 0.5f)
+                    return person;
             }
-            run.VeteranPeople.Add(new VeteranPerson { Land = land, Kind = kind, X = x });
+            var created = new VeteranPerson { Land = land, Kind = "Knight", X = x };
+            run.VeteranPeople.Add(created);
             RunStore.SaveRun(run);
-            RogueLog.Info($"[boarding] saved veteran {go.name} land={land} x={x:F1}");
+            RogueLog.Info($"[boarding] saved veteran {knight.name} land={land} x={x:F1}");
+            return created;
+        }
+
+        private static void WriteVeteranPositions(bool dropMissing)
+        {
+            var run = RunManager.Run;
+            if (run == null || Veterans.Count == 0)
+                return;
+            Knight[] knights;
+            try { knights = GameAccess.FindAll<Knight>(true); }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[boarding] veteran snapshot failed: " + ex.Message);
+                return;
+            }
+            if (knights == null || knights.Length == 0)
+                return;
+            run.VeteranPeople ??= new List<VeteranPerson>();
+            var land = GameAccess.CurrentLand;
+            var live = new List<VeteranPerson>();
+            foreach (var knight in knights)
+            {
+                if (knight == null || !Veterans.Contains(knight.Pointer))
+                    continue;
+                var x = knight.transform.position.x;
+                if (!Bound.TryGetValue(knight.Pointer, out var person) || person == null)
+                {
+                    person = ClosestUnbound(run, land, x);
+                    if (person == null)
+                    {
+                        person = new VeteranPerson { Land = land, Kind = "Knight", X = x };
+                        run.VeteranPeople.Add(person);
+                    }
+                    Bound[knight.Pointer] = person;
+                }
+                var moved = person.Land != land || Mathf.Abs(person.X - x) >= 0.5f;
+                person.Land = land;
+                person.Kind = "Knight";
+                person.X = x;
+                live.Add(person);
+                if (moved)
+                    RogueLog.Info($"[boarding] saved veteran {knight.name} land={land} x={x:F1}");
+            }
+            if (live.Count == 0)
+                return;
+            if (dropMissing)
+                run.VeteranPeople.RemoveAll(p => p != null && p.Kind == "Knight" && p.Land == land && !live.Contains(p));
+            RogueLog.Info($"[boarding] save snapshot knights={live.Count}");
+        }
+
+        private static VeteranPerson ClosestUnbound(RunState run, int land, float x)
+        {
+            VeteranPerson best = null;
+            var bestDist = float.MaxValue;
+            foreach (var person in run.VeteranPeople)
+            {
+                if (person == null || person.Kind != "Knight" || person.Land != land || BoundContains(person))
+                    continue;
+                var dist = Mathf.Abs(person.X - x);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    best = person;
+                }
+            }
+            return best;
+        }
+
+        private static bool BoundContains(VeteranPerson person)
+        {
+            foreach (var pair in Bound)
+                if (pair.Value == person)
+                    return true;
+            return false;
         }
 
         private static void Restore()
@@ -185,6 +261,7 @@ namespace KingdomRogue.Systems
                 }
                 used.Add(best.Pointer);
                 Veterans.Add(best.Pointer);
+                Bound[best.Pointer] = person;
                 restored++;
                 RogueLog.Info($"[boarding] restored {best.name} land={person.Land} savedX={person.X:F1} nowX={best.transform.position.x:F1}");
             }

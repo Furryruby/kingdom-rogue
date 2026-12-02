@@ -142,7 +142,7 @@ namespace KingdomRogue
             RogueLog.Init(Log);
             ModEnabled = Config.Bind("General", "ModEnabled", true, "mod 总开关：false 时 mod 完全不生效。可在游戏开始菜单左上角点击切换，或按 F4。");
             StartingDrafts = Config.Bind("Run", "StartingDrafts", 1, "新一局开始时获得的抽卡次数");
-            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 4, "每隔几个黎明获得一次定期抽卡（v3 起默认 4；融合卡「丰年」把这一次变成 2 次）");
+            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 4, "每隔几个黎明获得一次定期抽卡（v3 起默认 4。丰年已删除，不再把这一次变成 2 次）");
             // v3: the old default was 1. A cfg written by an older version still says 1: move it to the new default once.
             var cfgRev = Config.Bind("Run", "ConfigRevision", 0, "内部标记，请勿修改（用于一次性迁移旧配置的默认值）");
             if (cfgRev.Value < 3)
