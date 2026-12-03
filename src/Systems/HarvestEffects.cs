@@ -11,7 +11,7 @@ namespace KingdomRogue.Systems
     /// <summary>Harvest school (v4): 流民归心 calls the vagrants to the castle, 伐木 adds tree coins, 勤勉农夫 keeps farmers working.</summary>
     internal static class HarvestEffects
     {
-        private const float ScanInterval = 1.5f;
+        private const float ScanInterval = 10f;
         /// <summary>Waiting spots are spread over castle x ± this, always inside the innermost walls.</summary>
         private const float SpotSpread = 3f;
         private const float ArriveDistance = 2.5f;
@@ -52,7 +52,7 @@ namespace KingdomRogue.Systems
                 _saveGuardPatched = true;
             });
             Try("WorkableTree.OnJobFinish", () => harmony.Patch(AccessTools.Method(typeof(WorkableTree), nameof(WorkableTree.OnJobFinish)),
-                prefix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Prefix)), postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Postfix))));
+                postfix: new HarmonyMethod(typeof(HarvestEffects), nameof(TreeJobFinish_Postfix))));
             Try("Farmer behaviour / Kingdom.isSafe", () =>
             {
                 var n = PatchFarmerScope(harmony);
@@ -76,17 +76,29 @@ namespace KingdomRogue.Systems
             _nextScan = Time.time + ScanInterval;
             try
             {
-                if (RunManager.HasRun && RunManager.Stats.BeggarRallyPerDay > 0 && GameAccess.HasAuthority)
-                    Rally();
-                else
-                    ReleaseAll("card inactive");
+                if (!RunManager.HasRun || RunManager.Stats.BeggarRallyPerDay <= 0 || !GameAccess.HasAuthority)
+                {
+                    if (RalliedBeggars.Count > 0)
+                        ReleaseAll("card inactive");
+                    return;
+                }
+                var run = RunManager.Run;
+                if (run.RallyDawn != run.DawnCount)
+                {
+                    run.RallyDawn = run.DawnCount;
+                    run.RallyCalls = 0;
+                }
+                var quotaFull = run.RallyCalls >= RunManager.Stats.BeggarRallyPerDay;
+                if (quotaFull && RalliedBeggars.Count == 0)
+                    return;
+                Rally(quotaFull);
             }
             catch (Exception ex) { RogueLog.Debug("HarvestEffects.Rally: " + ex.Message); }
         }
 
         // ───────────── 流民归心 ─────────────
 
-        private static void Rally()
+        private static void Rally(bool quotaFull)
         {
             if (!_saveGuardPatched)
             {
@@ -110,8 +122,8 @@ namespace KingdomRogue.Systems
                 point.transform.position = new Vector3(cx, pos.y, pos.z);
 
             UpdateRallied(point, cx);
-            // New calls pause at night; the ones already called keep their vanilla night behaviour (ducking from enemies).
-            if (RunManager.IsNight)
+            // The day's calls are used up: keep walking the ones already called, and stop searching the map.
+            if (quotaFull || RunManager.IsNight)
                 return;
             // Vagrants already standing by the castle (e.g. right after loading a save) are taken back without using the day's calls.
             while (CallOne(point, cx, SpotSpread + ArriveDistance, "re-adopted") != null) { }
@@ -335,42 +347,70 @@ namespace KingdomRogue.Systems
             catch { }
         }
 
-        // ───────────── 伐木: the chopped tree's coin yield is raised just before the worker finishes it ─────────────
+        // ───────────── 伐木: vanilla coin range is left alone; the card drops one extra coin on top ─────────────
 
-        private static readonly Dictionary<IntPtr, IntRange> TreeBase = new();
-
-        private static void TreeJobFinish_Prefix(WorkableTree __instance)
+        /// <summary>调试：对还没砍倒的树调用完工，让伐木钩子打出 [lumber]。</summary>
+        public static int DebugChop(int trees)
         {
-            try
+            Worker worker = null;
+            foreach (var w in GameAccess.FindAll<Worker>())
             {
-                var bonus = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
-                if (__instance == null || (bonus <= 0 && TreeBase.Count == 0))
-                    return;
-                var ptr = __instance.Pointer;
-                var current = __instance.coinYield;
-                if (!TreeBase.TryGetValue(ptr, out var b))
+                if (w != null)
                 {
-                    if (bonus <= 0)
-                        return;
-                    b = current;
-                    TreeBase[ptr] = b;
+                    worker = w;
+                    break;
                 }
-                if (current.min == b.min + bonus && current.max == b.max + bonus)
-                    return;
-                __instance.coinYield = new IntRange { min = b.min + bonus, max = b.max + bonus };
-                RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} coinYield {current.min}-{current.max} -> {b.min + bonus}-{b.max + bonus} (base {b.min}-{b.max}, 伐木 +{bonus})");
             }
-            catch (Exception ex) { RogueLog.Debug("TreeJobFinish_Prefix: " + ex.Message); }
+            if (worker == null)
+            {
+                foreach (var w in Resources.FindObjectsOfTypeAll<Worker>())
+                {
+                    if (w == null || w.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(w.gameObject, Vector3.zero, Quaternion.identity);
+                    worker = go.GetComponent<Worker>();
+                    RogueLog.Info("[lumber] spawned " + go.name);
+                    break;
+                }
+            }
+            var n = 0;
+            foreach (var t in GameAccess.FindAll<WorkableTree>(true))
+            {
+                if (t == null || t._chopped || !t.gameObject.activeInHierarchy)
+                    continue;
+                try
+                {
+                    t._chopped = true;
+                    t.OnJobFinish(worker);
+                }
+                catch (Exception ex) { RogueLog.Warn("[lumber] finish: " + ex.Message); }
+                RogueLog.Info($"[lumber] called finish @{t.transform.position.x:0} chopped={t._chopped}");
+                n++;
+                if (n >= trees)
+                    break;
+            }
+            if (n == 0)
+                RogueLog.Info("[lumber] no standing tree");
+            return n;
         }
 
         private static void TreeJobFinish_Postfix(WorkableTree __instance)
         {
             try
             {
-                if (__instance != null && __instance._chopped)
-                    TreeBase.Remove(__instance.Pointer);
+                if (__instance == null || !__instance._chopped)
+                    return;
+                var stacks = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
+                if (stacks <= 0)
+                    return;
+                var native = __instance.coinYield;
+                var roll = UnityEngine.Random.value;
+                var extra = stacks >= 2 || roll < 0.5f ? 1 : 0;
+                if (extra > 0)
+                    GameAccess.DropCoin(__instance.transform.position, extra);
+                RogueLog.Info($"[lumber] tree@{__instance.transform.position.x:0} stacks={stacks} roll={roll:0.00} extra={extra} native={native.min}-{native.max}");
             }
-            catch { }
+            catch (Exception ex) { RogueLog.Debug("TreeJobFinish_Postfix: " + ex.Message); }
         }
 
         // ───────────── 勤勉农夫: farmers keep farming at night and never flee ─────────────
@@ -430,6 +470,8 @@ namespace KingdomRogue.Systems
 
         private static void IsSafe_Postfix(ref bool __result)
         {
+            if (HitchProbe.On)
+                HitchProbe.IsSafeCalls++;
             if (__result || _farmScope == null || _farmScopeFrame != Time.frameCount)
                 return;
             __result = true;
@@ -442,6 +484,8 @@ namespace KingdomRogue.Systems
 
         private static void ShouldFlee_Postfix(ref bool __result)
         {
+            if (HitchProbe.On)
+                HitchProbe.FleeCalls++;
             if (__result && Tireless)
                 __result = false;
         }

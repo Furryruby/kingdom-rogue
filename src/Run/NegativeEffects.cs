@@ -38,7 +38,9 @@ namespace KingdomRogue.Run
             P("N3", "面具成群", 3, n => $"每波进攻多 {MaskedPerStack * n} 只戴面具的小怪"),
             P("N4", "断弦", 4, n => $"弓手射击间隔 +{5 * n}%"),
             P("N5", "怠工", 3, n => $"工人建造速度 -{10 * n}%"),
-            P("N6", "白日骚扰", 3, n => $"每天中午两侧各刷 {n} 只小怪"),
+            P("N9", "门庭若市", 5, n => $"传送门守卫波次数量 +25%×{n}（至少 +1，只含普通与海滩传送门的防守/接近波）"),
+            P("N10", "门隙", 2, n => $"传送门守卫冷却 -{15 * n}%（1 层为原来的 85%，2 层为原来的 70%）"),
+            P("N11", "门卫厚皮", 5, n => $"传送门守卫 {20 * n}% 概率生成时生命 +1"),
             P("N7", "朽墙", 3, n => $"每晚入夜时城墙失去 {10 * n}% 生命"),
             P("N8", "歉收", 3, n => $"农田每次收获 {15 * n}% 概率少 1 枚（最低 1）"),
             B("R1", "血潮加速", 2, n => $"所有怪物移动速度 +{10 * n}%"),
@@ -70,7 +72,6 @@ namespace KingdomRogue.Run
         public static float CountMult => 1f + 0.1f * Stacks("N1");
         public static float HardSkinChance => 0.2f * Stacks("N2");
         public static int ExtraMasked => MaskedPerStack * Stacks("N3");
-        public static int NoonRaiders => Stacks("N6");
         public static float FarmShortChance => 0.15f * Stacks("N8");
         public static float EnemySpeedMult => 1f + 0.1f * Stacks("R1");
         public static float GrowthMult => 1f + 0.1f * Stacks("R2");
@@ -100,10 +101,26 @@ namespace KingdomRogue.Run
         /// <summary>The 先见 panel is on screen (a draft offer is shown first).</summary>
         public static bool ChoiceOpen => ChoicePending && !RunManager.OfferOpen;
 
+        /// <summary>A direct negative (no 先见, or the pool had one card) already applied. The popup only confirms it.</summary>
+        public static string NoticeText { get; private set; }
+        public static string NoticeId { get; private set; }
+        public static bool NoticePending => !string.IsNullOrEmpty(NoticeText);
+
+        public static void ConfirmNotice()
+        {
+            if (!NoticePending)
+                return;
+            RogueLog.Info($"[negative] notice confirmed {NoticeId}");
+            NoticeText = null;
+            NoticeId = null;
+            DrainQueue();
+            RunManager.SaveNow();
+        }
+
         private static string KindKey(NegativeKind k) => k == NegativeKind.Blood ? "blood" : "periodic";
         private static string KindName(NegativeKind k) => k == NegativeKind.Blood ? "血月诅咒" : "定期负面";
 
-        public static bool PeriodicDue(int dawn) => dawn >= FirstPeriodicDawn && dawn % Math.Max(1, Plugin.DraftEveryNDawns.Value) == 0;
+        public static bool PeriodicDue(int dawn) => dawn >= FirstPeriodicDawn && dawn % Intervals.NegativeDays() == 0;
 
         public static int NextPeriodicDawn(int dawn)
         {
@@ -127,10 +144,10 @@ namespace KingdomRogue.Run
         {
             if (!RunManager.HasRun)
                 return;
-            if (ChoicePending)
+            if (ChoicePending || NoticePending)
             {
                 Run.NegativeQueue.Add(KindKey(kind));
-                RogueLog.Info($"[negative] {KindKey(kind)} draw queued behind the open 先见 choice ({why})");
+                RogueLog.Info($"[negative] {KindKey(kind)} draw queued ({why})");
                 RunManager.MarkDirty();
                 return;
             }
@@ -150,30 +167,81 @@ namespace KingdomRogue.Run
                 RunManager.SaveNow();
                 return;
             }
-            Gain(pool[Rng.Next(pool.Count)]);
+            var picked = pool[Rng.Next(pool.Count)];
+            var reason = LegacyShop.ForesightOwned ? "pool<2" : "no foresight";
+            RogueLog.Info($"[negative] draw kind={KindKey(kind)} mode=direct reason={reason} id={picked.Id}");
+            Gain(picked, notice: true);
         }
 
         /// <summary>先见: take option <paramref name="index"/> (0 / 1) of the open choice.</summary>
-        public static void Choose(int index)
+        public static void Choose(int index, string via = "pad")
         {
             if (!ChoicePending || index < 0 || index >= Run.NegativeChoice.Count)
                 return;
             var def = Get(Run.NegativeChoice[index]);
             var other = Run.NegativeChoice.Count > 1 ? Run.NegativeChoice[1 - index] : "-";
             Run.NegativeChoice = new List<string>();
-            RogueLog.Info($"[negative] 先见 picked {def?.Id} (declined {other})");
+            RogueLog.Info($"[negative] 先见 picked {def?.Id} via={via} (declined {other})");
             if (def != null)
-                Gain(def);
-            if (Run.NegativeQueue.Count > 0)
-            {
-                var next = Run.NegativeQueue[0];
-                Run.NegativeQueue.RemoveAt(0);
-                Draw(next == "blood" ? NegativeKind.Blood : NegativeKind.Periodic, "queued");
-            }
+                Gain(def, notice: false);
+            DrainQueue();
             RunManager.SaveNow();
         }
 
-        private static void Gain(NegativeDef def)
+        private static void DrainQueue()
+        {
+            if (!RunManager.HasRun || Run.NegativeQueue == null || Run.NegativeQueue.Count == 0 || ChoicePending || NoticePending)
+                return;
+            var next = Run.NegativeQueue[0];
+            Run.NegativeQueue.RemoveAt(0);
+            Draw(next == "blood" ? NegativeKind.Blood : NegativeKind.Periodic, "queued");
+        }
+
+        /// <summary>Adds one stack of each listed id (Ctrl+Alt+F8). Ids already at their cap are skipped.</summary>
+        /// <summary>把某个负面收回到 <paramref name="keep"/> 层。只用于调试。</summary>
+        public static void DebugRevokeDown(string id, int keep)
+        {
+            if (!RunManager.HasRun || Run.Negatives == null)
+                return;
+            var left = Stacks(id);
+            for (var i = Run.Negatives.Count - 1; i >= 0 && left > keep; i--)
+            {
+                if (Run.Negatives[i].Id != id)
+                    continue;
+                Run.Negatives.RemoveAt(i);
+                left--;
+            }
+            if (left == 0 && Run.NegativeNew != null)
+                Run.NegativeNew.Remove(id);
+            RunManager.RebuildStats();
+            RogueLog.Info($"[negative] revoke {id} -> {Stacks(id)}");
+        }
+
+        public static void DebugGrant(string csv)
+        {
+            if (!RunManager.HasRun || string.IsNullOrWhiteSpace(csv))
+                return;
+            foreach (var raw in csv.Split(','))
+            {
+                var id = raw.Trim();
+                if (id.Length == 0)
+                    continue;
+                var def = Get(id);
+                if (def == null)
+                {
+                    RogueLog.Warn("[negative] grant unknown id " + id);
+                    continue;
+                }
+                if (Stacks(def.Id) >= def.Cap)
+                {
+                    RogueLog.Info($"[negative] grant {def.Id} skipped (at cap {def.Cap})");
+                    continue;
+                }
+                Gain(def, notice: false);
+            }
+        }
+
+        private static void Gain(NegativeDef def, bool notice)
         {
             var day = Run.DawnCount;
             Run.Negatives.Add(new NegativeGain { Id = def.Id, Day = day });
@@ -189,6 +257,12 @@ namespace KingdomRogue.Run
             RogueLog.Info($"[negative] {def.Id} {def.Name} -> {n}/{def.Cap} (day {day})");
             var color = def.Kind == NegativeKind.Blood ? new Color(0.95f, 0.3f, 0.35f) : new Color(1f, 0.55f, 0.35f);
             RunManager.Push($"{KindName(def.Kind)}：{def.Name} {n}/{def.Cap}（{def.Effect(n)}）", color, 9f);
+            if (notice)
+            {
+                NoticeId = def.Id;
+                NoticeText = $"已生效：{def.Name}（{def.Effect(n)}）";
+                RogueLog.Info($"[negative] notice OPEN {def.Id} (already applied, confirm to continue)");
+            }
             RunManager.SaveNow();
         }
 
@@ -210,104 +284,11 @@ namespace KingdomRogue.Run
             Draw(kind, "debug hotkey");
         }
 
-        // ───────────── N6 noon raid / N7 wall decay ─────────────
-
-        public static void Tick()
-        {
-            if (!RunManager.HasRun || !GameAccess.IsPlaying || !GameAccess.HasAuthority || NoonRaiders <= 0 || Run.NoonRaidDawn == Run.DawnCount)
-                return;
-            var dir = GameAccess.Director;
-            if (dir == null || !dir.IsDaytime)
-                return;
-            float now, noon;
-            try
-            {
-                now = dir.currentTime;
-                noon = (dir.dayStart + dir.dayEnd) / 2f;
-            }
-            catch { return; }
-            if (now < noon)
-                return;
-            Run.NoonRaidDawn = Run.DawnCount;
-            RunManager.MarkDirty();
-            NoonRaid(NoonRaiders);
-        }
-
-        private static void NoonRaid(int perSide)
-        {
-            var em = GameAccess.Mgr?.enemies;
-            if (em == null)
-                return;
-            try
-            {
-                if (em.GetPrefab(EnemyType.TrollWeak) == null)
-                {
-                    RogueLog.Info("[negative] N6 noon raid skipped: no small troll prefab on this land");
-                    return;
-                }
-                var castleX = GameAccess.Kingdom?.castle != null ? GameAccess.Kingdom.castle.transform.position.x : 0f;
-                var portals = GameAccess.FindAll<Portal>()
-                    .Where(p => p != null && p.type == Portal.Type.Regular && p.state != Portal.State.Destroyed && p.state != Portal.State.Crumbled)
-                    .ToList();
-                var spawned = 0;
-                var where = new List<string>();
-                var waves = 0;
-                foreach (var side in new[] { -1f, 1f })
-                {
-                    if (Systems.DifficultyHooks.SpawnNoonWave(side < 0 ? Side.Left : Side.Right, perSide))
-                    {
-                        waves++;
-                        spawned += perSide;
-                        where.Add($"{(side < 0 ? "L" : "R")}(portal wave)");
-                        continue;
-                    }
-                    var portal = portals.Where(p => Mathf.Sign(p.transform.position.x - castleX) == side)
-                        .OrderBy(p => Mathf.Abs(p.transform.position.x - castleX)).FirstOrDefault();
-                    var pos = portal != null ? portal.transform.position - new Vector3(side * 2f, 0f, 0f) : new Vector3(castleX + side * 60f, GameAccess.GroundY(), 0f);
-                    var parent = portal != null && portal.transform.parent != null ? portal.transform.parent : GameAccess.GameLayer();
-                    where.Add($"{(side < 0 ? "L" : "R")}@{pos.x:F0}{(portal != null ? "(portal)" : "(edge)")}");
-                    for (var i = 0; i < perSide; i++)
-                    {
-                        var bp = new EnemyBlueprint(EnemyType.TrollWeak, 0u) { waveType = WaveType.EventWave, trollRetreatAtDawn = true };
-                        var e = bp.Instantiate(pos + new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, 0f), parent);
-                        if (e == null)
-                            continue;
-                        spawned++;
-                        e.shouldRetreat = false;
-                        e.retreatAtDawn = true;
-                        NoonRaiderIds.Add(e.gameObject.GetInstanceID());
-                        try
-                        {
-                            em.AddEnemy(e);
-                            if (e.GetComponent<Troll>() is { } t)
-                            {
-                                t.targX = castleX;
-                                t._mover?.SetGoal(castleX, t.WalkSpeed);
-                            }
-                        }
-                        catch (Exception ex) { RogueLog.Debug("N6 fallback raider: " + ex.Message); }
-                    }
-                }
-                RogueLog.Info($"[negative] N6 noon raid: {spawned} small trolls ({perSide}/side, {waves} as vanilla portal waves) at {string.Join(", ", where)}");
-                if (spawned > 0)
-                    RunManager.Push($"白日骚扰：两侧各有 {perSide} 只小怪来袭", new Color(1f, 0.55f, 0.35f), 6f);
-            }
-            catch (Exception ex) { RogueLog.Warn("[negative] N6 noon raid failed: " + ex.Message); }
-        }
-
-        /// <summary>
-        /// N6 raiders spawned this afternoon (instance ids). Daytime trolls would otherwise turn back to the portal (Troll.ShouldRetreat);
-        /// DifficultyHooks keeps them attacking until nightfall, after which they are ordinary night trolls that retreat at the next dawn.
-        /// </summary>
-        public static readonly HashSet<int> NoonRaiderIds = new();
-        /// <summary>Wave ids of this afternoon's N6 portal waves; their trolls join <see cref="NoonRaiderIds"/> as they spawn.</summary>
-        public static readonly HashSet<uint> NoonWaveIds = new();
+        // ───────────── N7 wall decay (N6 白日骚扰 was removed; NoonRaidDawn stays in the save and is unused) ─────────────
 
         /// <summary>From RunManager.OnNightfall.</summary>
         public static void OnNightfall()
         {
-            NoonRaiderIds.Clear();
-            NoonWaveIds.Clear();
             var n = Stacks("N7");
             if (n <= 0)
                 return;
@@ -376,7 +357,8 @@ namespace KingdomRogue.Run
             var lines = new List<string>();
             if (!RunManager.HasRun)
                 return lines;
-            lines.Add("<b><color=#FF8A65>定期负面（每 4 天）</color></b>");
+            lines.Add($"<b><color=#FF8A65>定期负面（每 {Intervals.NegativeDays()} 天）</color></b>");
+            lines.Add($"  <color=#9E9E9E>定期抽卡每 {Intervals.DraftDays()} 天（16 级王冠使抽卡间隔 +1，负面间隔不变）</color>");
             Group(lines, NegativeKind.Periodic);
             lines.Add($"  <color=#9E9E9E>下一次定期负面：第 {NextPeriodicDawn(Run.DawnCount)} 天黎明</color>");
             lines.Add("<b><color=#FF5252>血月诅咒</color></b>");

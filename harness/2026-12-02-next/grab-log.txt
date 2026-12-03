@@ -1,0 +1,17 @@
+[Info   :KingdomRogue] [review] spawned dog Dog(Clone)
+[Info   :KingdomRogue] [review] spawned hermit Hermit Fire(Clone)
+[Info   :KingdomRogue] [elite] blocked a monster picking up the dog
+[Info   :KingdomRogue] [review] dog grab skipped moved=False dog=True
+[Info   :KingdomRogue] [elite] blocked a monster stealing the hermit
+[Info   :KingdomRogue] [elite] blocked a monster stealing the hermit
+[Info   :KingdomRogue] [review] hermit steal skipped moved=False hermit=True
+[Info   :KingdomRogue] Undying wall Wall1(Clone) restored to 12
+[Info   :KingdomRogue] [review] undying ok=True hp=12
+[Info   :KingdomRogue] Dawn fortify: 1 walls restored to full health
+[Info   :KingdomRogue] Boat slots Farmer 0->4 (base farmers/workers/pikemen/knights/archers 0/3/0/3/-1, fleet extra farmers/workers/knights/archers 4/3/1/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] Boat slots Knight 3->4, Worker 3->6, Archer 4->6, Pikeman 3->0 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 4/3/1/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [review] spawned boat Boat(Clone)
+[Info   :KingdomRogue] [review] boat Boat(Clone)
+[Info   :KingdomRogue] [review] spawned knight Knight(Clone)
+[Info   :KingdomRogue] [review] veteran roundtrip back=True x=-10
+[Info   :KingdomRogue] [toast] 调试：抱走、城墙、船、骑士已写入 [review]

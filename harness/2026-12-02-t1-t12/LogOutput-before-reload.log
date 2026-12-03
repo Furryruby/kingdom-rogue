@@ -1,0 +1,1750 @@
+[Message: Preloader] BepInEx 6.0.0-be.793 - KingdomTwoCrowns (2026/12/1 22:35:11)
+[Message: Preloader] Built from commit dbc82f05b8ea34833de5b6a723eb60dd8398e0b1
+[Info   :   BepInEx] System platform: Windows 10 64-bit
+[Info   :   BepInEx] Process bitness: 64-bit (x64)
+[Info   :   BepInEx] Running under Unity 6000.3.8f1
+[Info   :   BepInEx] Runtime version: 6.0.7
+[Info   :   BepInEx] Runtime information: .NET 6.0.7
+[Info   : Preloader] 0 patcher plugins loaded
+[Info   : Preloader] 0 assemblies discovered
+[Message:AssemblyPatcher] Executing 0 patch(es)
+[Message:   BepInEx] Chainloader initialized
+[Warning:Il2CppInterop] Class::Init signatures have been exhausted, using a substitute!
+[Info   :Il2CppInterop] Registered mono type Il2CppInterop.Runtime.DelegateSupport+Il2CppToMonoDelegateReference in il2cpp domain
+[Info   :   BepInEx] 1 plugin to load
+[Info   :   BepInEx] Loading [KingdomRogue 0.6.3]
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.UI.RogueDriver in il2cpp domain
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.Systems.RogueUnitTag in il2cpp domain
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.Systems.PromotionGlow in il2cpp domain
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.Systems.RogueStructure in il2cpp domain
+[Info   :KingdomRogue] [OK] Economy patches
+[Info   :KingdomRogue] [OK] Damage patches
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type BeggarCamp and name OnEnable and parameters 
+[Warning:  HarmonyX] com.mod.kingdomrogue: You should only patch implemented methods/constructors to avoid issues. Patch the declared method virtual void Payable::OnEnable() instead of virtual void Payable::OnEnable().
+[Info   :KingdomRogue] [stat] spawn hooks 15
+[Info   :KingdomRogue] [OK] Prices patches
+[Info   :KingdomRogue] [OK] Game patches
+[Info   :KingdomRogue] [OK] Voyage patches
+[Info   :KingdomRogue] [OK] Feasibility patches
+[Info   :KingdomRogue] [OK] Boarding patches
+[Info   :KingdomRogue] [elite] patched Troll.PickupDog
+[Info   :KingdomRogue] [elite] patched Lurker.PickupDog
+[Info   :KingdomRogue] [OK] Promotions patches
+[Info   :KingdomRogue] [OK] FusionCards patches
+[Info   :KingdomRogue] [OK] Hunt patches
+[Info   :KingdomRogue] [farmer] 勤勉农夫 hooks: 2 farmer routine method(s) + Kingdom.isSafe
+[Info   :KingdomRogue] [OK] Harvest patches
+[Info   :KingdomRogue] [OK] Synergy patches
+[Info   :KingdomRogue] [crew] 协同施工已放弃，不再挂钩
+[Info   :KingdomRogue] [OK] Crew patches
+[Info   :KingdomRogue] [OK] Difficulty patches
+[Info   :KingdomRogue] [OK] ShopStock patches
+[Info   :KingdomRogue] [OK] BlessingStack patches
+[Info   :KingdomRogue] [OK] PortalGuard patches
+[Error  :KingdomRogue] [FAIL] InputGuard patches: System.Reflection.AmbiguousMatchException: Ambiguous match in Harmony patch for Wallet:DropCurrency
+ ---> System.Reflection.AmbiguousMatchException: Ambiguous match found.
+   at System.RuntimeType.GetMethodImplCommon(String name, Int32 genericParameterCount, BindingFlags bindingAttr, Binder binder, CallingConventions callConv, Type[] types, ParameterModifier[] modifiers)
+   at System.Type.GetMethod(String name, BindingFlags bindingAttr)
+   at HarmonyLib.AccessTools.<>c__DisplayClass27_0.<Method>b__0(Type t)
+   at HarmonyLib.AccessTools.FindIncludingBaseTypes[T](Type type, Func`2 func)
+   at HarmonyLib.AccessTools.Method(Type type, String name, Type[] parameters, Type[] generics)
+   --- End of inner exception stack trace ---
+   at HarmonyLib.AccessTools.Method(Type type, String name, Type[] parameters, Type[] generics)
+   at KingdomRogue.UI.InputGuard.Patch(Harmony harmony)
+   at KingdomRogue.Plugin.<ApplyPatches>b__46_17()
+   at KingdomRogue.Plugin.TryPatch(String name, Action patch)
+[Info   :KingdomRogue] [OK] DraftTriggers patches
+[Info   :KingdomRogue] [OK] SaveSlots patches
+[Info   :KingdomRogue] === KingdomRogue v0.6.3 loaded ===
+[Message:   BepInEx] Chainloader startup complete
+[Info   :KingdomRogue] [pad] rebuilt: 1 usable pad(s), owners=Player0(0) Player1(1) | XInput Gamepad owner=Player0 ps=False switch=False
+[Info   :KingdomRogue] [pad] gamepad connected: XInput Gamepad
+[Info   :KingdomRogue] [pad] bindings (game's own pad maps):
+  Player0 / XInput Gamepad:
+    Default(on): A→Submit+Pay; B→Pay+Cancel; Back→Debug; D-Pad Down→Pay+Vertical; D-Pad Left→Horizontal; D-Pad Right→Horizontal; D-Pad Up→ActivateRulerAbility+Vertical; Left Shoulder→ActivateRulerAbility; Left Stick Button→Debug; Left Stick X→Horizontal; Left Stick Y→Vertical; Left Trigger→Gallop; Right Shoulder→ActivateRulerAbility; Right Stick Button→Debug; Right Stick X→Horizontal; Right Stick Y→Vertical; Right Trigger→Gallop; Start→Start; X→ActivateRulerAbility; Y→ActivateRulerAbility; 
+    Menu(off): A→Submit+Pay; B→Pay+Cancel; Back→Debug; D-Pad Down→Pay+Vertical; D-Pad Left→Horizontal; D-Pad Right→Horizontal; D-Pad Up→ActivateRulerAbility+Vertical; Left Shoulder→MenuPrevTab; Left Stick Button→Debug; Left Stick X→Horizontal; Left Stick Y→Vertical; Left Trigger→Gallop; Right Shoulder→MenuNextTab; Right Stick Button→Debug; Right Stick X→Horizontal; Right Stick Y→Vertical; Right Trigger→Gallop; Start→Start; X→ActivateRulerAbility; Y→ActivateRulerAbility; 
+    Menu.PS4-JP(off): A→Cancel+Cancel; B→Pay+Submit; Back→Debug; D-Pad Down→Pay+Vertical; D-Pad Left→Horizontal; D-Pad Right→Horizontal; D-Pad Up→ActivateRulerAbility+Vertical; Left Shoulder→MenuPrevTab; Left Stick Button→Debug; Left Stick X→Horizontal; Left Stick Y→Vertical; Left Trigger→Gallop; Right Shoulder→MenuNextTab; Right Stick Button→Debug; Right Stick X→Horizontal; Right Stick Y→Vertical; Right Trigger→Gallop; Start→Start; X→ActivateRulerAbility; Y→ActivateRulerAbility; 
+[Info   :KingdomRogue] [elite] charges reset on land -1
+[Info   :KingdomRogue] [elite] charges reset on land 0
+[Info   :KingdomRogue] [boarding] level loaded, will restore once
+[Info   :KingdomRogue] [font] UI font: bundled NotoSansSC-Rogue, line height 26
+[Info   :KingdomRogue] [keys] game keyboard bindings: Player0:A=Horizontal Player0:D=Horizontal Player0:S=Pay Player0:W=ActivateRulerAbility Player0:W=Vertical Player0:S=Vertical Player0:LeftShift=Gallop Player0:LeftArrow=Horizontal Player0:RightArrow=Horizontal Player0:DownArrow=Pay Player0:UpArrow=ActivateRulerAbility Player0:UpArrow=Vertical Player0:Escape=Start Player0:Return=Submit Player0:DownArrow=Vertical Player0:Tab=Debug Player0:Space=Submit Player0:KeypadEnter=Submit Player1:H=Horizontal Player1:K=Horizontal Player1:J=Pay Player1:G=Gallop Player1:J=Submit Player1:BackQuote=Start Player1:U=ActivateRulerAbility Player1:RightShift=Gallop
+[Info   :KingdomRogue] [keys] backpack keys: cycle=B place=L (default B/G conflicts with a game binding)
+[Info   :KingdomRogue] [keys] legacy panel keys: UpArrow/DownArrow/RightArrow/LeftArrow/Backspace/Tab/Return (also bound by the game: UpArrow,DownArrow,RightArrow,LeftArrow,Tab,Return; harmless, the game is paused while the panel is open)
+[Info   :KingdomRogue] [synergy] initial points: 骑士=7(Ⅰ✔Ⅱ·) 狩猎=2(Ⅰ·Ⅱ·) 箭雨=7(Ⅰ✔Ⅱ·) 铁壁=9(Ⅰ✔Ⅱ·) 墨守=5(Ⅰ✔Ⅱ·) 王权=11(Ⅰ✔Ⅱ✔) 航海=12(Ⅰ✔Ⅱ✔) 国库=0(Ⅰ·Ⅱ·) 丰收=2(Ⅰ·Ⅱ·) 国库=0 丰收=2 econ=4 purseLevel=0
+[Info   :KingdomRogue] Run loaded for ch0_c4: picks=24 dawns=8 pending=1
+[Info   :KingdomRogue] [negative] restored negatives=[] choice=[N2,N11] queue=[] nextPeriodic=12 bloodIn=5
+[Info   :KingdomRogue] [offer] deferred: a 先见 choice or confirm popup is open, 1 draft(s) waiting
+[Info   :KingdomRogue] [bless] Knight card=on statue=off stack=1.0
+[Info   :KingdomRogue] [steed] Griffin P1(Clone) walk 2.00->2.20 run 4.30->4.73 (x1.10)
+[Info   :KingdomRogue] [shop] seen Hammer@-13 name=ShopHammer(Clone) max=4
+[Info   :KingdomRogue] [shop] seen Bow@-4 name=ShopBow(Clone) max=4
+[Info   :KingdomRogue] [voyage] slots main archer=13 worker=6 farmer=4 pikeman=0 knight=5
+[Info   :KingdomRogue] Boat slots Knight 3->5, Worker 3->6, Archer 4->13, Farmer 0->4 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 4/3/2/6 (archers 6 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [bless] Knight._slashCooldown non-numeric (watched field unchanged)
+[Info   :KingdomRogue] Blessing Knight applied
+[Info   :KingdomRogue] [purse] loaded from game save: spare 0 -> 0
+[Info   :KingdomRogue] Mason song: Wall1(Clone) build points 10 -> 7 (base 10, done 10)
+[Info   :KingdomRogue] Mason song: Wall1(Clone) build points 10 -> 7 (base 10, done 10)
+[Info   :KingdomRogue] Mason song: Tower2(Clone) build points 60 -> 42 (base 60, done 60)
+[Info   :KingdomRogue] Mason song: Tower2(Clone) build points 60 -> 42 (base 60, done 60)
+[Info   :KingdomRogue] Mason song: Tower1(Clone) build points 30 -> 21 (base 30, done 30)
+[Info   :KingdomRogue] Mason song: Tower1(Clone) build points 30 -> 21 (base 30, done 30)
+[Info   :KingdomRogue] [bond] attack speed +0% (tiers hunt=0 blood=0 crown=2 treasury=0 voyage=2; hunt rabbit=0 deer=0 value=0%; bloodNight=False; pay dawn=-1 today=False bank=0; guards L=0 R=0 land=-1; voyage islands=0 critIslands=0 supply land=-1 until=0; royal speed=25% total atkspd=0%; harvest tier=0 ground=0 heldHere=0 live=0 )
+[Info   :KingdomRogue] [difficulty] crown=0 effective=0 (level/config changed): practice=False active=True inForce=True (dawn 8, reign day 9, activates after dawn 5 = day 6) night=False red=False
+[difficulty]   now: growth x1.00 (maxDay 250) farmGold -0 coinVanish 0 attackSpeed -0 price +0 hp +0 farmSpeed -0 unitSpeed x1 wallHp x1 cave strong 0 top 0
+[difficulty]   EnemyManager difficultyMultiplier=2.00 bosses=1.10 crushers=1.10
+[difficulty]   DifficultyData[VeryHard] retaliation=1.25 portalDefense=1.75 event=1.25 portalHp+60 maskedTrollHp+3 levelSize+32 bbbCooldown=28
+[difficulty]   blessing=bless_prophet penalties=[] pool=[farm_speed,coin_vanish,wall_hp,cave,attack_speed,price,enemy_hp,farm_gold,unit_speed] terrainBonus x1 locked=True
+[difficulty]   table: L0: 怪物成长 ×1.00 | L5: 怪物成长 ×1.10　农田金币 −15%　拾金消失 5%　攻速 −10%　价格 +1　小怪血量 +1 | L10: 怪物成长 ×1.20　农田金币 −15%　拾金消失 10%　攻速 −10%　价格 +2　小怪血量 +2　农田产出 −15%　单位移速 −10%　巢穴 强力怪 25%　开局惩罚 1 项 | L15: 怪物成长 ×1.30　农田金币 −25%　拾金消失 15%　攻速 −20%　价格 +2　小怪血量 +2　农田产出 −25%　单位移速 −20%　城墙血量/骑士钱袋 −30%　巢穴 强力怪 40%/最强 10%　开局惩罚 2 项
+[Info   :KingdomRogue] [difficulty] effects L0 (level/config changed, active=True, inForce=True, dawn 8): growth x1.00; no table lines
+[Info   :KingdomRogue] [difficulty] bloodMoon days(1-120) vanilla=[14,30,46,62,78,94,110] gaps(16,16,16,16,16,16); now=[14,30,46,62,78,94,110] gaps(16,16,16,16,16,16) R6=-0@0 currentSpawnDay=9 totalDaysInReign=9 islandDay=9
+[Info   :KingdomRogue] [work] dawn farmers 0/0 archers 2/6
+[Info   :KingdomRogue] [negative] portal baseline wave=cooldown count=0 cooldown=8 portal=Dock@186
+[Info   :KingdomRogue] [negative] 先见 panel OPEN options=N2,N11 (game paused until picked: keys 1-2)
+[Info   :KingdomRogue] Contract pause: timeScale 1 -> 0
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [pad] mod mode ON (panel), blocking=True maps=[Player0: Default 0/1 Menu 0/1 Menu.PS4-JP 0/1 | Player1:]
+[Info   :KingdomRogue] [boarding] restored Knight(Clone) land=0 savedX=-15.8 nowX=-16.0
+[Info   :KingdomRogue] [boarding] restore count=1
+[Info   :KingdomRogue] [elite] restored Worker Worker P3 [47] x=-11
+[Info   :KingdomRogue] [elite] restored Worker Worker P2 [46] x=-6
+[Info   :KingdomRogue] [elite] restored Hunt Archer P18 [3E] x=-15
+[Info   :KingdomRogue] [elite] restored Hunt Archer P17 [3D] x=-15
+[Info   :KingdomRogue] [elite] restored Hunt Archer P2 [25] x=7
+[Info   :KingdomRogue] [elite] restored Hunt Archer P19 [3F] x=-15
+[Info   :KingdomRogue] [elite] restored Worker Worker P9 [4D] x=-11
+[Info   :KingdomRogue] [elite] restored Worker Worker P6 [4A] x=-9
+[Info   :KingdomRogue] [elite] restored Archery Archer P12 [2F] x=-15
+[Info   :KingdomRogue] [elite] restored Knight Knight(Clone) x=-16
+[Info   :KingdomRogue] [elite] restore count=10
+[Info   :KingdomRogue] [knight] Knight(Clone) purse cap 15 -> 20 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [negative] 先见 picked N2 via=keyboard (declined N11)
+[Info   :KingdomRogue] [negative] N2 坚皮 -> 1/5 (day 8)
+[Info   :KingdomRogue] [toast] 定期负面：坚皮 1/5（20% 的小怪生成时血量 +1（普通小怪与弓手））
+[Info   :KingdomRogue] Card filtered by biome: siege_ninja (biome=原版(橡树桦树))
+[Info   :KingdomRogue] Card filtered by biome: siege_berserker (biome=原版(橡树桦树))
+[Info   :KingdomRogue] Card filtered by biome: fus_navygun (biome=原版(橡树桦树))
+[Info   :KingdomRogue] Card filtered by biome: fus_pitchfork (biome=原版(橡树桦树))
+[Info   :KingdomRogue] [offer] fusion official wait=0 eligible=- blocked=fk_camp:已有一张,fk_double:已有一张,fk_stand:已有一张,fk_paid:已有一张 offer=war_rapid,fus_militia,hunt_instinct,knight_volley,build_stone
+[Info   :KingdomRogue] [offer] OPEN kind=draft count=5 choiceCount=5 sea=True advisor=True cards=war_rapid,fus_militia,hunt_instinct,knight_volley,build_stone
+[Info   :KingdomRogue] [toast] 获得：速射训练 Lv1
+[Info   :KingdomRogue] Picked war_rapid (箭雨/基础) via=keyboard unlocked=[]
+[Info   :KingdomRogue] Contract pause released (contract resolved): timeScale=1
+[Info   :KingdomRogue] [pad] mod mode OFF (waiting for buttons to be released)
+[Info   :KingdomRogue] [pad] game input restored: Player0: Default 1/1 Menu 0/1 Menu.PS4-JP 0/1 | Player1:
+[Info   :KingdomRogue] [bond] crown speed Archer P12 [2F] 0.65 -> 0.813 (+25%, within 8 of a monarch)
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=0 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.45->x1 kingDist=18
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/0
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P12 [2F] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P4 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.85->x1 kingDist=17.8
+[Info   :KingdomRogue] [dmg] kill Critter P4 src=Arrow night=False coinChance=0% coinCap=0/0
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P6 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.50->x1 kingDist=12.2
+[Info   :KingdomRogue] [dmg] kill Critter P6 src=Arrow night=False coinChance=0% coinCap=0/0
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P2 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.97->x1 kingDist=19.8
+[Info   :KingdomRogue] [dmg] kill Critter P2 src=Arrow night=False coinChance=0% coinCap=0/0
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P2 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P2 [25] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P2 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.90->x1 kingDist=18
+[Info   :KingdomRogue] [dmg] kill Critter P2 src=Arrow night=False coinChance=0% coinCap=0/0
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P2 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.25->x1 kingDist=17.7
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/0
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P10 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.74->x1 kingDist=12.2
+[Info   :KingdomRogue] [dmg] kill Critter P10 src=Arrow night=False coinChance=0% coinCap=0/0
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P10 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Deer P10 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.28->x1 kingDist=36.3
+[Info   :KingdomRogue] [dmg] Deer P10 after hit hp=2 dead=False
+[Info   :KingdomRogue] [debug] panel 测王卡表
+[Info   :KingdomRogue] [t1] bloodlord=absent nightlessRequires=none
+[Info   :KingdomRogue] [t4] plenty=absent searuler=大船再多带 2 名弓手、2 名工匠、2 名农民，再多 1 支骑士小队。小队带着的弓手不受船上弓手坑数量限制
+[Info   :KingdomRogue] [t5] [offer] fusion official wait=0 eligible=- blocked=fk_camp:流派王卡不够(丰收无/航海无),fk_double:流派王卡不够(箭雨无/狩猎无),fk_stand:流派王卡不够(骑士无/铁壁无/墨守无),fk_paid:流派王卡不够(国库无/王权无) offer=-
+[Info   :KingdomRogue] [t5] [offer] fusion official wait=0 eligible=fk_stand blocked=fk_camp:流派王卡不够(丰收无/航海无),fk_double:流派王卡不够(箭雨无/狩猎无),fk_paid:流派王卡不够(国库无/王权无) offer=-
+[Info   :KingdomRogue] [t5] [offer] fusion official wait=0 eligible=- blocked=fk_camp:已有一张,fk_double:已有一张,fk_stand:已有一张,fk_paid:已有一张 offer=-
+[Info   :KingdomRogue] [debug] set king_architect=1
+[Info   :KingdomRogue] [debug] set king_eternal=1
+[Info   :KingdomRogue] [toast] 流派羁绊：铁壁 Ⅱ —— 黎明修缮
+[Info   :KingdomRogue] Synergy established: 铁壁 Ⅱ 黎明修缮
+[Info   :KingdomRogue] [synergy] points: 骑士=7(Ⅰ✔Ⅱ·) 狩猎=2(Ⅰ·Ⅱ·) 箭雨=9(Ⅰ✔Ⅱ·) 铁壁=13(Ⅰ✔Ⅱ✔) 墨守=5(Ⅰ✔Ⅱ·) 王权=11(Ⅰ✔Ⅱ✔) 航海=12(Ⅰ✔Ⅱ✔) 国库=0(Ⅰ·Ⅱ·) 丰收=2(Ⅰ·Ⅱ·) 国库=0 丰收=2 econ=4 purseLevel=0
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [t3] wall=Wall1(Clone) maxHp=38 lifeMult=1.5
+[Info   :KingdomRogue] [debug] set king_roundtable=1
+[Info   :KingdomRogue] [debug] set king_excalibur=1
+[Info   :KingdomRogue] [toast] 流派羁绊：骑士 Ⅱ —— 百战之师
+[Info   :KingdomRogue] Synergy established: 骑士 Ⅱ 百战之师
+[Info   :KingdomRogue] [synergy] points: 骑士=11(Ⅰ✔Ⅱ✔) 狩猎=2(Ⅰ·Ⅱ·) 箭雨=9(Ⅰ✔Ⅱ·) 铁壁=13(Ⅰ✔Ⅱ✔) 墨守=5(Ⅰ✔Ⅱ·) 王权=11(Ⅰ✔Ⅱ✔) 航海=12(Ⅰ✔Ⅱ✔) 国库=0(Ⅰ·Ⅱ·) 丰收=2(Ⅰ·Ⅱ·) 国库=0 丰收=2 econ=4 purseLevel=0
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [knight] Knight(Clone) purse cap 20 -> 27 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [t2] knight=Knight(Clone) purse=27 lifeMult=1.5
+[Info   :KingdomRogue] [debug] set fk_stand=1
+[Info   :KingdomRogue] [debug] set king_roundtable=1
+[Info   :KingdomRogue] [debug] set king_architect=1
+[Info   :KingdomRogue] [debug] set king_arsenal=1
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [toast] 不倒：城墙回到一半生命
+[Info   :KingdomRogue] Undying wall Wall1(Clone) restored to 19
+[Info   :KingdomRogue] Undying wall Wall1(Clone) skipped 今天已经用过
+[Info   :KingdomRogue] [t8] wall first=True hp=19 second=False hpNow=1
+[Info   :KingdomRogue] [toast] 不倒：城墙回到一半生命
+[Info   :KingdomRogue] Undying wall Wall1(Clone) restored to 19
+[Info   :KingdomRogue] [t8] wall after dawn=True hp=19
+[Info   :KingdomRogue] [toast] 不倒：骑士回到一半生命
+[Info   :KingdomRogue] Undying knight Knight(Clone) purse 1 -> 13/27
+[Info   :KingdomRogue] Undying knight Knight(Clone) skipped 今天已经用过
+[Info   :KingdomRogue] [t8] knight first=True coins=13 second=False
+[Info   :KingdomRogue] [debug] set knight_charge=1
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [knight] squad Archer P13 [30] cd=0.227 walk=0.747 knight=Knight(Clone) | other Archer P11 [2E] cd=0.273 walk=0.65
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [t10] squad=0.75 free=0.65 movePct=0.15
+[Info   :KingdomRogue] [boarding] priority coins > iron > elite > veteran
+[Info   :KingdomRogue] [boarding] Knight(Clone) bonus=2060000 coins=2 iron=False elite=True veteran=True
+[Info   :KingdomRogue] [boarding] Archer P17 [3D] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Archer P2 [25] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Archer P12 [2F] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Archer P18 [3E] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Archer P19 [3F] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Worker P3 [47] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Worker P2 [46] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Worker P6 [4A] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Worker P9 [4D] bonus=50000 coins=0 iron=False elite=True veteran=False
+[Info   :KingdomRogue] [boarding] Knight(Clone) coins=2 iron=False elite=True veteran=True cost=-2050799
+[Info   :KingdomRogue] [boarding] Knight(Clone) coins=2 iron=False elite=True veteran=True cost=-2050799
+[Info   :KingdomRogue] [boarding] Knight(Clone) coins=2 iron=False elite=True veteran=True cost=-2050799
+[Info   :KingdomRogue] [boarding] Knight(Clone) coins=2 iron=False elite=True veteran=True cost=-2050799
+[Info   :KingdomRogue] [boarding] Knight(Clone) coins=2 iron=False elite=True veteran=True cost=-2050799
+[Info   :KingdomRogue] [boarding] Knight(Clone) coins=2 iron=False elite=True veteran=True cost=-2050799
+[Info   :KingdomRogue] [boarding] Worker P3 [47] coins=0 iron=False elite=True veteran=False cost=-39658
+[Info   :KingdomRogue] [boarding] Worker P3 [47] coins=0 iron=False elite=True veteran=False cost=-39658
+[Info   :KingdomRogue] [boarding] Worker P3 [47] coins=0 iron=False elite=True veteran=False cost=-39658
+[Info   :KingdomRogue] [boarding] Worker P3 [47] coins=0 iron=False elite=True veteran=False cost=-39658
+[Info   :KingdomRogue] [boarding] Worker P3 [47] coins=0 iron=False elite=True veteran=False cost=-39658
+[Info   :KingdomRogue] [boarding] Worker P3 [47] coins=0 iron=False elite=True veteran=False cost=-39658
+[Info   :KingdomRogue] [boarding] Worker P2 [46] coins=0 iron=False elite=True veteran=False cost=-39362
+[Info   :KingdomRogue] [boarding] Worker P2 [46] coins=0 iron=False elite=True veteran=False cost=-39362
+[Info   :KingdomRogue] [boarding] Worker P2 [46] coins=0 iron=False elite=True veteran=False cost=-39362
+[Info   :KingdomRogue] [boarding] Worker P2 [46] coins=0 iron=False elite=True veteran=False cost=-39362
+[Info   :KingdomRogue] [boarding] rang bell at x=-114
+[Info   :KingdomRogue] [toast] 调试：已摇铃 1 艘船。精英比普通人和老兵先上，比铁剑、特殊金币靠后
+[Info   :KingdomRogue] [t11] ring requested
+[Info   :KingdomRogue] [debug] set king_population=1
+[Info   :KingdomRogue] [debug] set king_searuler=1
+[Info   :KingdomRogue] [debug] set fk_camp=1
+[Info   :KingdomRogue] [debug] set fk_stand=0
+[Info   :KingdomRogue] [debug] set fk_double=0
+[Info   :KingdomRogue] [debug] set fk_paid=0
+[Info   :KingdomRogue] [toast] 流派羁绊：丰收 Ⅰ —— 铁剑
+[Info   :KingdomRogue] Synergy established: 丰收 Ⅰ 铁剑
+[Info   :KingdomRogue] [toast] 流派羁绊：钱袋 Ⅰ —— 大钱袋
+[Info   :KingdomRogue] Synergy established: Purse Ⅰ 大钱袋
+[Info   :KingdomRogue] [synergy] points: 骑士=12(Ⅰ✔Ⅱ✔) 狩猎=2(Ⅰ·Ⅱ·) 箭雨=9(Ⅰ✔Ⅱ·) 铁壁=12(Ⅰ✔Ⅱ✔) 墨守=8(Ⅰ✔Ⅱ·) 王权=11(Ⅰ✔Ⅱ✔) 航海=13(Ⅰ✔Ⅱ✔) 国库=0(Ⅰ·Ⅱ·) 丰收=7(Ⅰ✔Ⅱ·) 国库=0 丰收=7 econ=9 purseLevel=1
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [review] camp far waiting=True x=22 castle=-8
+[Info   :KingdomRogue] [KingdomRogue] camp beggar arrived x=-4 castle=-8 -> Farmer Farmer P1 [4E]
+[Info   :KingdomRogue] [review] camp near rolled=True
+[Info   :KingdomRogue] [t9] camp distance invoked
+[Info   :KingdomRogue] [toast] 调试：T1–T12 能跑的已写入 [t1] 到 [t11]
+[Info   :KingdomRogue] [knight] Knight(Clone) purse cap 27 -> 39 (vanilla 15 statue, x1, special +12)
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [bond] crown speed Archer P17 [3D] 1.6 -> 2 (+25%, within 8 of a monarch)
+[Info   :KingdomRogue] [purse] player=0 bag Bag->Hermes reason=purse level 1
+[Info   :KingdomRogue] [toast] 赫尔墨斯钱袋：钱袋扩容了
+[Info   :KingdomRogue] [KingdomRogue] camp slow Beggar Camp(Clone)@-158 人数已满 2/2
+[Info   :KingdomRogue] [KingdomRogue] camp slow Beggar Camp(Clone)@18 人数已满 3/2
+[Info   :KingdomRogue] [dmg] Critter P6 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.16->x1 kingDist=21.8
+[Info   :KingdomRogue] [dmg] kill Critter P6 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P7 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.28->x1 kingDist=27.9
+[Info   :KingdomRogue] [dmg] kill Critter P7 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P7 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P6 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.35->x1 kingDist=16.9
+[Info   :KingdomRogue] [dmg] kill Critter P6 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P10 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.79->x1 kingDist=27.6
+[Info   :KingdomRogue] [dmg] kill Critter P10 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P10 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P12 [2F] extra shots=1 (elite)
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P15 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.42->x1 kingDist=33.1
+[Info   :KingdomRogue] [dmg] kill Critter P15 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P11 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.84->x1 kingDist=33.1
+[Info   :KingdomRogue] [dmg] kill Critter P11 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P11 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P14 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.72->x1 kingDist=14.1
+[Info   :KingdomRogue] [dmg] kill Critter P14 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P4 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.44->x1 kingDist=36
+[Info   :KingdomRogue] [dmg] kill Critter P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [work] noon farmers 0/1 archers 6/6
+[Info   :KingdomRogue] [dmg] Critter P3 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.96->x1 kingDist=39.7
+[Info   :KingdomRogue] [dmg] kill Critter P3 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P3 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.72->x1 kingDist=18.2
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P12 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.26->x1 kingDist=44.4
+[Info   :KingdomRogue] [dmg] kill Critter P12 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P12 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P5 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.02->x2 kingDist=48.9
+[Info   :KingdomRogue] [dmg] kill Critter P5 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P5 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P9 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.01->x2 kingDist=50.5
+[Info   :KingdomRogue] [dmg] kill Critter P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [elite] Archer P12 [2F] extra shots=1 (elite)
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=1 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Critter P9 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.08->x2 kingDist=16.7
+[Info   :KingdomRogue] [dmg] kill Critter P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P2 [25] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.35->x1 kingDist=40
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P13 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.03->x2 kingDist=44.4
+[Info   :KingdomRogue] [dmg] kill Critter P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P12 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.48->x1 kingDist=25.9
+[Info   :KingdomRogue] [dmg] kill Critter P12 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P12 after hit hp=0 dead=True
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [work] dusk farmers 0/1 archers 6/6
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [dmg] Critter P4 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.55->x1 kingDist=33.4
+[Info   :KingdomRogue] [dmg] kill Critter P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P13 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.72->x1 kingDist=42.7
+[Info   :KingdomRogue] [dmg] kill Critter P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.18->x1 kingDist=45.5
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Deer P7 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.44->x1 kingDist=117.8
+[Info   :KingdomRogue] [dmg] Deer P7 after hit hp=2 dead=False
+[Info   :KingdomRogue] [dmg] unit Worker P6 [4A] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Deer P7 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.89->x1 kingDist=117.8
+[Info   :KingdomRogue] [dmg] Deer P7 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Deer P7 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.94->x1 kingDist=117.8
+[Info   :KingdomRogue] [dmg] kill Deer P7 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P7 after hit hp=0 dead=True
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=2 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Deer P4 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.46->x1 kingDist=137.1
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=2 dead=False
+[Info   :KingdomRogue] [dmg] unit Worker P9 [4D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Deer P4 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.90->x1 kingDist=136.8
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] unit Worker P3 [47] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P2 [46] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P18 [3E] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] unit Peasant P17 [4F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P14 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.77->x1 kingDist=136.8
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P15 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.26->x1 kingDist=137.1
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Peasant P19 [51] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Deer P9 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.74->x1 kingDist=122.2
+[Info   :KingdomRogue] [dmg] Deer P9 after hit hp=2 dead=False
+[Info   :KingdomRogue] [dmg] unit Peasant P17 [4F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=1 (elite)
+[Info   :KingdomRogue] [elite] Archer P18 [3E] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Troll P13 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.03->x2 kingDist=139
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Deer P4 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.55->x1 kingDist=122.9
+[Info   :KingdomRogue] [dmg] kill Deer P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Archer P18 [3E] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P19 [3F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P19 [3F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P19 [51] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P21 [53] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P17 [4F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P4 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.52->x1 kingDist=130.2
+[Info   :KingdomRogue] [dmg] kill Troll P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=3 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Deer P7 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.47->x1 kingDist=67.8
+[Info   :KingdomRogue] [dmg] Deer P7 after hit hp=2 dead=False
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Deer P9 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.90->x1 kingDist=134.6
+[Info   :KingdomRogue] [dmg] Deer P9 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Deer P9 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.84->x1 kingDist=134.6
+[Info   :KingdomRogue] [dmg] kill Deer P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Deer P7 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.28->x1 kingDist=80
+[Info   :KingdomRogue] [dmg] Deer P7 after hit hp=1 dead=False
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Deer P2 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.13->x1 kingDist=150.1
+[Info   :KingdomRogue] [dmg] Deer P2 after hit hp=2 dead=False
+[Info   :KingdomRogue] [dmg] Deer P2 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.97->x1 kingDist=150.1
+[Info   :KingdomRogue] [dmg] Deer P2 after hit hp=1 dead=False
+[Info   :KingdomRogue] Nightfall (dawn 8, redMoon=False)
+[Info   :KingdomRogue] [knight] squad Archer P13 [30] cd=0.159 walk=0.747 knight=Knight(Clone) | other Archer P11 [2E] cd=0.191 walk=0.65
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [voyage] slots main archer=11 worker=6 farmer=4 pikeman=0 knight=5
+[Info   :KingdomRogue] Boat slots Archer 13->11 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 4/3/2/6 (archers 6 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [KingdomRogue] camp slow Beggar Camp(Clone)@94 真的调用了 SpawnBeggar 1/2
+[Info   :KingdomRogue] [KingdomRogue] camp beggar waiting x=95 until castle
+[Info   :KingdomRogue] [KingdomRogue] camp slow Beggar Camp(Clone)@94 人数已满 2/2
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=38 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=37 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P14 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=36 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P15 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=34 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P16 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P16 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=33 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P15 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=32 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P18 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=30 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P23 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P23 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=29 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P17 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P17 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=28 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P20 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P20 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=27 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P18 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P18 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=26 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P24 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P24 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=25 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P19 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P19 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=24 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P21 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P21 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=23 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P22 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P22 hp=0
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=480/480 src=Arrow 1->1 x1 bonus=10% roll=0.79->x1 kingDist=215.2
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=479 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=479/480 src=Arrow 1->2 x1 bonus=10% roll=0.08->x2 kingDist=216.3
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=477 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=477/480 src=Arrow 1->1 x1 bonus=10% roll=0.41->x1 kingDist=218.1
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=476 dead=False
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=4 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [elite] Archer P2 [25] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=476/480 src=Arrow 1->1 x1 bonus=10% roll=0.36->x1 kingDist=216.1
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=475 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=475/480 src=Arrow 1->1 x1 bonus=10% roll=0.43->x1 kingDist=218.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=474 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=474/480 src=Arrow 1->1 x1 bonus=10% roll=0.96->x1 kingDist=218.4
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=473 dead=False
+[Info   :KingdomRogue] [dmg] Troll P22 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.60->x1 kingDist=218.3
+[Info   :KingdomRogue] [dmg] kill Troll P22 src=Arrow night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P22 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=473/480 src=Arrow 1->1 x1 bonus=10% roll=0.69->x1 kingDist=217.4
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=472 dead=False
+[Info   :KingdomRogue] [dmg] Troll P21 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=219.1
+[Info   :KingdomRogue] [dmg] kill Troll P21 src=Knight night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P21 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P22 hp=0/1 src=Fire 1->2 x1.5 bonus=0% roll=-->x1 kingDist=218.8
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=472/480 src=Arrow 1->1 x1 bonus=10% roll=0.68->x1 kingDist=218.6
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=471 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=471/480 src=Knight 6->6 x1 bonus=0% roll=-->x1 kingDist=220
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=465 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=465/480 src=Knight 6->6 x1 bonus=0% roll=-->x1 kingDist=220.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=459 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=459/480 src=Arrow 1->1 x1 bonus=10% roll=0.62->x1 kingDist=219.7
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=458 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=458/480 src=Knight 6->6 x1 bonus=0% roll=-->x1 kingDist=221.1
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=452 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=452/480 src=Knight 6->6 x1 bonus=0% roll=-->x1 kingDist=221.7
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=446 dead=False
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=5 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=446/480 src=Arrow 1->1 x1 bonus=10% roll=0.13->x1 kingDist=221
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=445 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=445/480 src=Knight 6->6 x1 bonus=0% roll=-->x1 kingDist=222.3
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=439 dead=False
+[Info   :KingdomRogue] [work] dawn farmers 0/1 archers 6/6
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=439/480 src=Knight 6->6 x1 bonus=0% roll=-->x1 kingDist=222.9
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=433 dead=False
+[Info   :KingdomRogue] [dmg] unit Archer P13 [30] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=433/480 src=Arrow 1->1 x1 bonus=10% roll=0.17->x1 kingDist=224
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=432 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=432/480 src=Arrow 1->1 x1 bonus=10% roll=0.86->x1 kingDist=223.8
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=431 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=431/480 src=Arrow 1->2 x1 bonus=10% roll=0.08->x2 kingDist=224
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=429 dead=False
+[Info   :KingdomRogue] [dmg] unit Archer P2 [25] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P22 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=224.8
+[Info   :KingdomRogue] [dmg] kill Troll P22 src=Knight night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P22 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=429/480 src=Arrow 1->1 x1 bonus=10% roll=0.73->x1 kingDist=223.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=428 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=428/480 src=Arrow 1->1 x1 bonus=10% roll=0.72->x1 kingDist=223.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=427 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=427/480 src=Arrow 1->1 x1 bonus=10% roll=0.17->x1 kingDist=224.1
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=426 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=426/480 src=Arrow 1->1 x1 bonus=10% roll=0.23->x1 kingDist=224.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=425 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=425/480 src=Arrow 1->1 x1 bonus=10% roll=0.45->x1 kingDist=224.4
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=424 dead=False
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P11 [2E] cd=0.191 walk=0.65
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=424/480 src=Arrow 1->2 x1 bonus=10% roll=0.10->x2 kingDist=224.8
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=422 dead=False
+[Info   :KingdomRogue] [boarding] saved veteran Knight(Clone) land=0 x=-237.4
+[Info   :KingdomRogue] [boarding] save snapshot knights=1
+[Info   :KingdomRogue] [elite] save snapshot 10
+[Info   :KingdomRogue] [purse] game save: spare snapshot=0 (main coins 45, dawn=10, night=True)
+[Info   :KingdomRogue] Dawn 9
+[Info   :KingdomRogue] [difficulty] equiv day +1 (solo, crown ×1.00, R2 ×1.0) -> 10 (reign day 10)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P11 [2E] cd=0.273 walk=0.65
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [voyage] slots main archer=10 worker=6 farmer=4 pikeman=0 knight=5
+[Info   :KingdomRogue] Boat slots Archer 11->10 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 4/3/2/6 (archers 6 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [toast] 人口爆炸：2 名平民来到城堡
+[Info   :KingdomRogue] Blessing Knight applied
+[Info   :KingdomRogue] [toast] 黎明修缮：2 座城墙回到满血
+[Info   :KingdomRogue] Dawn fortify: 2 walls restored to full health
+[Info   :KingdomRogue] [toast] 第 9 个黎明：王国存活！
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=422/480 src=Arrow 1->1 x1 bonus=10% roll=0.80->x1 kingDist=224.4
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=421 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=421/480 src=Arrow 1->1 x1 bonus=10% roll=0.20->x1 kingDist=226.4
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=420 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=420/480 src=Arrow 1->1 x1 bonus=10% roll=0.98->x1 kingDist=225
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=419 dead=False
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=419/480 src=Arrow 1->2 x1 bonus=10% roll=0.06->x2 kingDist=227.6
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=417 dead=False
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.273 walk=0.747
+[Info   :KingdomRogue] [elite] Archer P12 [2F] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=417/480 src=Arrow 1->1 x1 bonus=10% roll=0.20->x1 kingDist=225.4
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=416 dead=False
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=416/480 src=Arrow 1->1 x1 bonus=10% roll=0.17->x1 kingDist=229.2
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=415 dead=False
+[Info   :KingdomRogue] [elite] Archer P12 [2F] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=415/480 src=Arrow 1->1 x1 bonus=10% roll=0.59->x1 kingDist=225.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=414 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=414/480 src=Arrow 1->1 x1 bonus=10% roll=0.87->x1 kingDist=225.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=413 dead=False
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=413/480 src=Arrow 1->1 x1 bonus=10% roll=0.43->x1 kingDist=226.1
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=412 dead=False
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) hp=412/480 src=Arrow 1->1 x1 bonus=10% roll=0.58->x1 kingDist=230.5
+[Info   :KingdomRogue] [dmg] Cliff Portal(Clone) after hit hp=411 dead=False
+[Info   :KingdomRogue] [fire] last 100 arrows: 10 fire arrows (chance 10%); total 10/100
+[Info   :KingdomRogue] [elite] Archer P2 [25] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Troll P19 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.19->x1 kingDist=233.1
+[Info   :KingdomRogue] [dmg] kill Troll P19 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P19 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P23 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.36->x1 kingDist=233.2
+[Info   :KingdomRogue] [dmg] kill Troll P23 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P23 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P17 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.00->x2 kingDist=232.8
+[Info   :KingdomRogue] [dmg] kill Troll P17 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P17 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [elite] Archer P2 [25] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Troll P18 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.44->x1 kingDist=233.2
+[Info   :KingdomRogue] [dmg] kill Troll P18 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P18 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P22 hp=2/1 src=Arrow 1->1 x1 bonus=10% roll=0.73->x1 kingDist=205.5
+[Info   :KingdomRogue] [dmg] Troll P22 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Troll P20 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.94->x1 kingDist=233.6
+[Info   :KingdomRogue] [dmg] kill Troll P20 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P20 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P15 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.25->x1 kingDist=233.2
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P24 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=234.9
+[Info   :KingdomRogue] [dmg] kill Troll P24 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P24 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Archer P11 [2E] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P15 hp=0/1 src=Fire 1->2 x1.5 bonus=0% roll=-->x1 kingDist=232.7
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Troll P13 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.07->x2 kingDist=235.2
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P6 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.39->x1 kingDist=235.3
+[Info   :KingdomRogue] [dmg] kill Troll P6 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Peasant P21 [53] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P12 hp=2/1 src=Arrow 1->1 x1 bonus=10% roll=0.63->x1 kingDist=235.2
+[Info   :KingdomRogue] [dmg] Troll P12 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Troll P12 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=237.2
+[Info   :KingdomRogue] [dmg] kill Troll P12 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P12 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P10 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=237.2
+[Info   :KingdomRogue] [dmg] kill Troll P10 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P10 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P16 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=237.2
+[Info   :KingdomRogue] [dmg] kill Troll P16 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P16 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Worker P1 [45] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P7 [4B] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P14 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=237.6
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P12 hp=0/1 src=Fire 1->2 x1.5 bonus=0% roll=-->x1 kingDist=235.8
+[Info   :KingdomRogue] [dmg] Troll P13 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.04->x2 kingDist=234.8
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [dmg] Troll P13 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=239.3
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P17 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=239.3
+[Info   :KingdomRogue] [dmg] kill Troll P17 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P17 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P18 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=239.3
+[Info   :KingdomRogue] [dmg] kill Troll P18 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P18 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P6 hp=2/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=239.3
+[Info   :KingdomRogue] [dmg] kill Troll P6 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P24 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=239.3
+[Info   :KingdomRogue] [dmg] kill Troll P24 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P24 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P15 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=239.3
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P20 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=239.4
+[Info   :KingdomRogue] [dmg] kill Troll P20 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P20 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Farmer P1 [4E] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [dmg] unit Worker P7 [4B] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P7 [4B] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P1 [45] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P1 [45] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P1 [45] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P2 [25] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P2 [25] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Troll P6 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=243
+[Info   :KingdomRogue] [dmg] kill Troll P6 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P18 hp=1/1 src=Knight 11->11 x1 bonus=0% roll=-->x1 kingDist=243
+[Info   :KingdomRogue] [dmg] kill Troll P18 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P18 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] unit Peasant P24 [59] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=1 (elite)
+[Info   :KingdomRogue] [debug] panel 应用配置卡组
+[Info   :KingdomRogue] [debug] set fk_double=1
+[Info   :KingdomRogue] [debug] set fk_paid=0
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [hitch] t=275.36 frame=98ms avg=16.0ms mod=91.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 step=berserkers top: StatApplier=90.0ms OnGUI=0.7ms
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [dmg] unit Peasant P23 [58] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] Archer P2 [25] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [elite] Archer P12 [2F] extra shots=2 (elite)
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Troll P13 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.20->x1 kingDist=246.9
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P18 hp=2/1 src=Arrow 1->2 x1 bonus=10% roll=0.03->x2 kingDist=246.9
+[Info   :KingdomRogue] [dmg] kill Troll P18 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P18 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P22 hp=2/1 src=Arrow 1->1 x1 bonus=10% roll=0.55->x1 kingDist=246.9
+[Info   :KingdomRogue] [dmg] Troll P22 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] unit Archer P1 [24] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P2 [25] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P13 [30] -> Troll P12 paid=free main 46->46
+[Info   :KingdomRogue] [dmg] Troll P22 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.09->x2 kingDist=247.2
+[Info   :KingdomRogue] [dmg] kill Troll P22 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P22 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P12 hp=2/1 src=Arrow 1->1 x1 bonus=10% roll=0.67->x1 kingDist=247.2
+[Info   :KingdomRogue] [dmg] Troll P12 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] unit Archer P16 [3C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P16 [3C] -> Troll P6 paid=free main 46->46
+[Info   :KingdomRogue] [elite] Archer P17 [3D] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Troll P18 hp=0/1 src=Fire 1->2 x1.5 bonus=0% roll=-->x1 kingDist=247.5
+[Info   :KingdomRogue] [dmg] Troll P12 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.63->x1 kingDist=247.2
+[Info   :KingdomRogue] [dmg] kill Troll P12 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P12 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P12 [2F] extra shots=2 (elite)
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P1 [24] -> Troll P6 paid=free main 46->46
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P1 [24] -> Troll P8 paid=free main 46->46
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P1 [24] -> Troll P8 paid=free main 46->46
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3676 fps=368 avg=2.5ms worst=98ms@t=275.4 spikes=1 modAvg=0.63ms/frame slow=berserkers 90.0ms | per s: mover=10 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=164/36/21 il2cpp=164
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [dmg] unit Peasant P27 [5D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P8 [4C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P5 [49] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P27 [5D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P24 [59] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P4 [48] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P5 [49] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P24 [59] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P26 [5B] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3811 fps=381 avg=3.0ms worst=26ms@t=294.9 spikes=0 modAvg=0.59ms/frame | per s: mover=18 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=166/37/21 il2cpp=169
+[Info   :KingdomRogue] [hitch] t=304.45 frame=60ms avg=2.6ms mod=0.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3848 fps=385 avg=4.2ms worst=60ms@t=304.5 spikes=1 modAvg=0.58ms/frame | per s: mover=9 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=168/37/21 il2cpp=173
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2378 fps=238 avg=4.2ms worst=26ms@t=308.0 spikes=0 modAvg=0.53ms/frame | per s: mover=8 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=170/37/21 il2cpp=175
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2370 fps=237 avg=4.2ms worst=24ms@t=319.6 spikes=0 modAvg=0.57ms/frame | per s: mover=9 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=171/37/21 il2cpp=178
+[Info   :KingdomRogue] [work] noon farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2374 fps=237 avg=4.2ms worst=22ms@t=331.2 spikes=0 modAvg=0.57ms/frame | per s: mover=8 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=172/37/21 il2cpp=181
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2380 fps=238 avg=4.2ms worst=23ms@t=338.9 spikes=0 modAvg=0.53ms/frame | per s: mover=10 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=174/37/21 il2cpp=183
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2368 fps=237 avg=4.2ms worst=24ms@t=353.9 spikes=0 modAvg=0.59ms/frame | per s: mover=12 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=175/37/21 il2cpp=186
+[Info   :KingdomRogue] [work] dusk farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2373 fps=237 avg=4.2ms worst=29ms@t=357.6 spikes=0 modAvg=0.57ms/frame | per s: mover=13 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=176/37/21 il2cpp=189
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2374 fps=237 avg=4.2ms worst=25ms@t=368.3 spikes=0 modAvg=0.55ms/frame | per s: mover=14 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=178/38/21 il2cpp=191
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2364 fps=236 avg=4.2ms worst=32ms@t=378.0 spikes=0 modAvg=0.59ms/frame | per s: mover=14 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=179/38/21 il2cpp=194
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=38 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P17 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=36 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P17 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P17 hp=0
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2368 fps=237 avg=4.2ms worst=24ms@t=386.1 spikes=0 modAvg=0.57ms/frame | per s: mover=18 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=180/38/21 il2cpp=197
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=35 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P23 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P23 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=34 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P16 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P16 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=33 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P2 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P2 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=32 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P11 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=30 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P4 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P4 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=29 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P22 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P22 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=28 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P15 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=27 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P12 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P12 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=26 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=25 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P20 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=23 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P8 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P8 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=22 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P18 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P18 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=21 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P19 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P19 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=20 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P11 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P11 hp=0
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2376 fps=238 avg=4.2ms worst=25ms@t=396.8 spikes=0 modAvg=0.56ms/frame | per s: mover=20 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=182/38/21 il2cpp=200
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=19 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=17 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P24 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P24 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=16 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=15 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P21 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P21 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=14 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P20 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P20 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=13 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] Nightfall (dawn 9, redMoon=False)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.191 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=2
+[Info   :KingdomRogue] [hitch] t=411.79 frame=73ms avg=4.2ms mod=70.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=1 step=prices top: RunManager=69.1ms StatApplier=0.5ms OnGUI=0.3ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2353 fps=235 avg=4.2ms worst=73ms@t=411.8 spikes=1 modAvg=0.58ms/frame | per s: mover=25 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=183/38/21 il2cpp=202
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2378 fps=238 avg=4.2ms worst=23ms@t=423.0 spikes=0 modAvg=0.52ms/frame | per s: mover=9 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=185/38/21 il2cpp=205
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2365 fps=236 avg=4.2ms worst=26ms@t=426.8 spikes=0 modAvg=0.59ms/frame | per s: mover=10 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=186/38/21 il2cpp=208
+[Info   :KingdomRogue] [hitch] t=442.75 frame=50ms avg=4.3ms mod=0.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2823 fps=282 avg=2.0ms worst=50ms@t=442.7 spikes=1 modAvg=0.53ms/frame | per s: mover=10 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=187/38/21 il2cpp=211
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=38 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P31 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P31 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=12 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P14 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=37 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P32 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P32 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=11 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P10 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P10 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=36 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P33 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P33 hp=0
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4332 fps=433 avg=2.4ms worst=25ms@t=451.2 spikes=0 modAvg=0.50ms/frame | per s: mover=16 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=190/39/21 il2cpp=215
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=35 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P34 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P34 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=10 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P10 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P10 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=9 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P6 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P6 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=34 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P35 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=32 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P36 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P36 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=31 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P35 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P35 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=30 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P39 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=8 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P15 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=6 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P30 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P30 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=5 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P25 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P25 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=4 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P26 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P26 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=3 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P27 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P27 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=2 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P14 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=28 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P37 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P37 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=27 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P39 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P39 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=1 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P15 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=26 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P40 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P40 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=25 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P42 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=23 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P38 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P38 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=22 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P42 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P42 hp=0
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #1, marked now 1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=21 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P41 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P41 hp=0
+[Info   :KingdomRogue] [dmg] unit Farmer P2 [22] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P15 [42] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P4 [1C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P18 [50] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4251 fps=425 avg=2.3ms worst=24ms@t=458.3 spikes=0 modAvg=0.50ms/frame | per s: mover=35 isSafe=2 flee=0 farm=0 getEnemies=0 | gc net=192/39/21 il2cpp=219
+[Info   :KingdomRogue] [dmg] unit Farmer P14 [41] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P17 [4F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P6 [35] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #2, marked now 1
+[Info   :KingdomRogue] [dmg] unit Farmer P11 [3A] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] blocked a monster stealing the hermit
+[Info   :KingdomRogue] [dmg] unit Worker P6 [21] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P22 [57] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #3, marked now 2
+[Info   :KingdomRogue] [dmg] unit Archer P9 [2C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #4, marked now 2
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #4, marked now 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4700 fps=470 avg=1.9ms worst=24ms@t=472.1 spikes=0 modAvg=0.50ms/frame | per s: mover=13 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=195/39/21 il2cpp=224
+[Info   :KingdomRogue] [dmg] unit Farmer P10 [39] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P9 [2C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [debug] panel 生成弓手
+[Info   :KingdomRogue] [toast] 调试：生成 1 名弓箭手
+[Info   :KingdomRogue] [dmg] unit Farmer P7 [36] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [bond] crown speed Archer P11 [2E] 1.6 -> 2 (+25%, within 8 of a monarch)
+[Info   :KingdomRogue] [dmg] unit Archer P7 [2A] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P28 hp=1/1 src=Arrow 1->1 x1 bonus=35% roll=0.66->x1 kingDist=0.1
+[Info   :KingdomRogue] [dmg] kill Troll P28 src=Arrow night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P28 after hit hp=0 dead=True
+[Info   :KingdomRogue] [work] dawn farmers 0/0 archers 6/7
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4652 fps=465 avg=1.9ms worst=22ms@t=479.2 spikes=0 modAvg=0.51ms/frame | per s: mover=10 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=197/39/21 il2cpp=228
+[Info   :KingdomRogue] Dawn 10
+[Info   :KingdomRogue] [difficulty] equiv day +1 (solo, crown ×1.00, R2 ×1.0) -> 11 (reign day 11)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.273 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [toast] 人口爆炸：2 名平民来到城堡
+[Info   :KingdomRogue] Blessing Knight applied
+[Info   :KingdomRogue] [toast] 黎明修缮：1 座城墙回到满血
+[Info   :KingdomRogue] Dawn fortify: 1 walls restored to full health
+[Info   :KingdomRogue] [toast] 第 10 个黎明：王国存活！
+[Info   :KingdomRogue] [hitch] t=486.77 frame=60ms avg=2.1ms mod=56.4ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=2 step=prices top: RunManager=54.1ms OnGUI=0.9ms StatApplier=0.5ms
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P11 [2E] -> Critter P3 paid=free main 44->44
+[Info   :KingdomRogue] [dmg] Critter P3 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.95->x1 kingDist=13.4
+[Info   :KingdomRogue] [dmg] kill Critter P3 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P3 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P11 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.98->x1 kingDist=16.3
+[Info   :KingdomRogue] [dmg] kill Critter P11 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P11 after hit hp=0 dead=True
+[Info   :KingdomRogue] [boarding] saved veteran Knight(Clone) land=0 x=-280.4
+[Info   :KingdomRogue] [boarding] save snapshot knights=1
+[Info   :KingdomRogue] [elite] save snapshot 10
+[Info   :KingdomRogue] [purse] game save: spare snapshot=0 (main coins 45, dawn=11, night=False)
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.02->x2 kingDist=18.7
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4517 fps=452 avg=2.8ms worst=60ms@t=486.8 spikes=1 modAvg=0.54ms/frame | per s: mover=3 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=200/39/21 il2cpp=232
+[Info   :KingdomRogue] [dmg] Critter P4 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.37->x1 kingDist=19.4
+[Info   :KingdomRogue] [dmg] kill Critter P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.69->x1 kingDist=22
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [debug] panel 生成弓手
+[Info   :KingdomRogue] [toast] 调试：生成 1 名弓箭手
+[Info   :KingdomRogue] [bond] crown speed Archer P19 [3F] 1.84 -> 2.3 (+25%, within 8 of a monarch)
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P11 [2E] -> Critter P15 paid=free main 45->45
+[Info   :KingdomRogue] [dmg] Critter P9 hp=1/1 src=Arrow 1->1 x1 bonus=35% roll=0.91->x1 kingDist=2.4
+[Info   :KingdomRogue] [dmg] kill Critter P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [KingdomRogue][probe] extra arrow from Archer P11 [2E] -> Critter P15 paid=free main 45->45
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4566 fps=457 avg=2.1ms worst=24ms@t=499.4 spikes=0 modAvg=0.50ms/frame | per s: mover=5 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=202/40/21 il2cpp=233
+[Info   :KingdomRogue] [dmg] Critter P15 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.01->x2 kingDist=25.7
+[Info   :KingdomRogue] [dmg] kill Critter P15 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] t=511.02 frame=141ms avg=5.0ms mod=0.6ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.3ms
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Critter P14 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.53->x1 kingDist=32
+[Info   :KingdomRogue] [dmg] kill Critter P14 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] t=512.31 frame=76ms avg=3.1ms mod=0.6ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.3ms
+[Info   :KingdomRogue] [dmg] Critter P15 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.00->x2 kingDist=32.7
+[Info   :KingdomRogue] [dmg] kill Critter P15 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4098 fps=410 avg=2.2ms worst=141ms@t=511.0 spikes=2 modAvg=0.50ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=205/40/21 il2cpp=235
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] Critter P6 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.20->x1 kingDist=35.8
+[Info   :KingdomRogue] [dmg] kill Critter P6 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P13 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.86->x1 kingDist=41.3
+[Info   :KingdomRogue] [dmg] kill Critter P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4813 fps=481 avg=2.1ms worst=24ms@t=519.0 spikes=0 modAvg=0.45ms/frame | per s: mover=4 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=207/40/21 il2cpp=237
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.17->x1 kingDist=50.3
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P4 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.94->x1 kingDist=56.9
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=2 dead=False
+[Info   :KingdomRogue] [dmg] Deer P4 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.37->x1 kingDist=56.9
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=1 dead=False
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4824 fps=482 avg=2.0ms worst=24ms@t=531.2 spikes=0 modAvg=0.44ms/frame | per s: mover=3 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=210/40/21 il2cpp=238
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P4 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.67->x1 kingDist=66.3
+[Info   :KingdomRogue] [dmg] kill Deer P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4758 fps=476 avg=2.0ms worst=24ms@t=543.4 spikes=0 modAvg=0.45ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=213/41/21 il2cpp=240
+[Info   :KingdomRogue] [dmg] Deer P4 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.87->x1 kingDist=73.8
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=2 dead=False
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P7 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.59->x1 kingDist=80.1
+[Info   :KingdomRogue] [dmg] kill Deer P7 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P7 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Deer P4 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.97->x1 kingDist=74.6
+[Info   :KingdomRogue] [dmg] Deer P4 after hit hp=1 dead=False
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4227 fps=423 avg=2.1ms worst=34ms@t=547.8 spikes=0 modAvg=0.50ms/frame | per s: mover=3 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=215/41/21 il2cpp=241
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P9 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.42->x1 kingDist=115.2
+[Info   :KingdomRogue] [dmg] Deer P9 after hit hp=2 dead=False
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4509 fps=451 avg=1.9ms worst=27ms@t=556.9 spikes=0 modAvg=0.49ms/frame | per s: mover=3 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=218/41/21 il2cpp=243
+[Info   :KingdomRogue] [work] noon farmers 0/0 archers 8/8
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P9 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.75->x1 kingDist=126.8
+[Info   :KingdomRogue] [dmg] Deer P9 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Deer P9 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.93->x1 kingDist=126.8
+[Info   :KingdomRogue] [dmg] kill Deer P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4720 fps=472 avg=2.3ms worst=29ms@t=570.5 spikes=0 modAvg=0.47ms/frame | per s: mover=3 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=220/41/21 il2cpp=244
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P2 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.47->x1 kingDist=136.3
+[Info   :KingdomRogue] [dmg] kill Deer P2 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P2 after hit hp=0 dead=True
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P6 hp=3/3 src=Arrow 1->2 x1 bonus=10% roll=0.04->x2 kingDist=143.6
+[Info   :KingdomRogue] [dmg] Deer P6 after hit hp=1 dead=False
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4995 fps=499 avg=2.0ms worst=24ms@t=575.8 spikes=0 modAvg=0.47ms/frame | per s: mover=5 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=223/41/21 il2cpp=246
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P6 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.80->x1 kingDist=153.1
+[Info   :KingdomRogue] [dmg] kill Deer P6 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P2 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.83->x1 kingDist=160.3
+[Info   :KingdomRogue] [dmg] Deer P2 after hit hp=2 dead=False
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4810 fps=481 avg=2.0ms worst=27ms@t=587.4 spikes=0 modAvg=0.47ms/frame | per s: mover=6 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=226/42/21 il2cpp=248
+[Info   :KingdomRogue] [work] dusk farmers 0/0 archers 8/8
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Deer P2 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.29->x1 kingDist=174
+[Info   :KingdomRogue] [dmg] Deer P2 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Troll P29 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.42->x1 kingDist=174
+[Info   :KingdomRogue] [dmg] kill Troll P29 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P29 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Deer P2 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.69->x1 kingDist=173.2
+[Info   :KingdomRogue] [dmg] kill Deer P2 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P2 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Troll P37 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.96->x1 kingDist=173.9
+[Info   :KingdomRogue] [dmg] kill Troll P37 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P37 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P40 hp=2/1 src=Arrow 1->1 x1 bonus=10% roll=0.39->x1 kingDist=174.9
+[Info   :KingdomRogue] [dmg] Troll P40 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Troll P15 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.25->x1 kingDist=174.9
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4706 fps=471 avg=2.1ms worst=26ms@t=598.9 spikes=0 modAvg=0.48ms/frame | per s: mover=9 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=228/42/21 il2cpp=250
+[Info   :KingdomRogue] [dmg] unit Archer P19 [3F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] Troll P42 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.06->x2 kingDist=174.7
+[Info   :KingdomRogue] [dmg] kill Troll P42 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P42 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P38 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.14->x1 kingDist=174.7
+[Info   :KingdomRogue] [dmg] kill Troll P38 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P38 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P27 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.35->x1 kingDist=175.5
+[Info   :KingdomRogue] [dmg] kill Troll P27 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P27 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P39 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.35->x1 kingDist=175.5
+[Info   :KingdomRogue] [dmg] kill Troll P39 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P39 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P14 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.13->x1 kingDist=176.2
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4820 fps=482 avg=1.9ms worst=26ms@t=610.9 spikes=0 modAvg=0.47ms/frame | per s: mover=8 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=231/42/21 il2cpp=251
+[Info   :KingdomRogue] [debug] panel 生成弓手
+[Info   :KingdomRogue] [toast] 调试：生成 1 名弓箭手
+[Info   :KingdomRogue] [bond] crown speed Archer P19 [3F] 1.84 -> 2.3 (+25%, within 8 of a monarch)
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Critter P13 hp=1/1 src=Arrow 1->1 x1 bonus=35% roll=0.46->x1 kingDist=3.8
+[Info   :KingdomRogue] [dmg] kill Critter P13 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P13 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=5010 fps=501 avg=1.9ms worst=29ms@t=622.4 spikes=0 modAvg=0.49ms/frame | per s: mover=7 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=234/42/21 il2cpp=253
+[Info   :KingdomRogue] [dmg] Deer P6 hp=3/3 src=Arrow 1->1 x1 bonus=10% roll=0.79->x1 kingDist=202.8
+[Info   :KingdomRogue] [dmg] Deer P6 after hit hp=2 dead=False
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Critter P6 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.11->x1 kingDist=11.3
+[Info   :KingdomRogue] [dmg] kill Critter P6 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P9 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.31->x1 kingDist=11.3
+[Info   :KingdomRogue] [dmg] kill Critter P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Deer P6 hp=2/3 src=Arrow 1->1 x1 bonus=10% roll=0.50->x1 kingDist=210.9
+[Info   :KingdomRogue] [dmg] Deer P6 after hit hp=1 dead=False
+[Info   :KingdomRogue] [dmg] Deer P6 hp=1/3 src=Arrow 1->1 x1 bonus=10% roll=0.51->x1 kingDist=210.9
+[Info   :KingdomRogue] [dmg] kill Deer P6 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Deer P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Critter P15 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.13->x1 kingDist=15.9
+[Info   :KingdomRogue] [dmg] kill Critter P15 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P15 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4584 fps=458 avg=2.1ms worst=28ms@t=628.4 spikes=0 modAvg=0.49ms/frame | per s: mover=7 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=237/43/22 il2cpp=255
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.65->x1 kingDist=27.5
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Critter P4 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.90->x1 kingDist=34.3
+[Info   :KingdomRogue] [dmg] kill Critter P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P14 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.78->x1 kingDist=34.3
+[Info   :KingdomRogue] [dmg] kill Critter P14 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4487 fps=449 avg=2.1ms worst=27ms@t=640.4 spikes=0 modAvg=0.49ms/frame | per s: mover=6 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=240/44/22 il2cpp=256
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [dmg] Troll P26 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.03->x2 kingDist=234.8
+[Info   :KingdomRogue] [dmg] kill Troll P26 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P26 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P14 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.04->x2 kingDist=234.8
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Troll P42 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.99->x1 kingDist=234.8
+[Info   :KingdomRogue] [dmg] kill Troll P42 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P42 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Critter P9 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.69->x1 kingDist=40.1
+[Info   :KingdomRogue] [dmg] kill Critter P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P28 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.69->x1 kingDist=234.8
+[Info   :KingdomRogue] [dmg] kill Troll P28 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P28 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Archer P11 [2E] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P10 [39] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] Nightfall (dawn 10, redMoon=False)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.191 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [hitch] t=651.80 frame=88ms avg=2.3ms mod=85.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 step=prices top: RunManager=84.0ms StatApplier=0.6ms OnGUI=0.3ms
+[Info   :KingdomRogue] [fire] last 100 arrows: 11 fire arrows (chance 10%); total 21/200
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Critter P6 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.40->x1 kingDist=44.5
+[Info   :KingdomRogue] [dmg] kill Critter P6 src=Arrow night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P6 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Farmer P10 [39] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4096 fps=410 avg=2.5ms worst=88ms@t=651.8 spikes=1 modAvg=0.51ms/frame | per s: mover=11 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=242/44/22 il2cpp=258
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3886 fps=388 avg=4.2ms worst=26ms@t=660.2 spikes=0 modAvg=0.50ms/frame | per s: mover=8 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=244/44/22 il2cpp=259
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4080 fps=408 avg=2.4ms worst=29ms@t=667.2 spikes=0 modAvg=0.52ms/frame | per s: mover=8 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=247/44/22 il2cpp=261
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4252 fps=425 avg=2.2ms worst=25ms@t=682.2 spikes=0 modAvg=0.47ms/frame | per s: mover=6 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=249/44/22 il2cpp=262
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=38 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P25 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P25 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=37 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P30 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=35 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P35 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P35 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=34 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P30 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P30 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=33 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P6 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P6 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=32 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=31 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P36 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P36 hp=0
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4513 fps=451 avg=2.5ms worst=29ms@t=688.9 spikes=0 modAvg=0.49ms/frame | per s: mover=10 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=251/45/22 il2cpp=264
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=30 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P34 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P34 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=29 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P10 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P10 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=28 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P10 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P10 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=27 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P33 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P33 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=26 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P32 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P32 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=25 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P31 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P31 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=24 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P14 hp=0
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4270 fps=427 avg=2.1ms worst=27ms@t=703.0 spikes=0 modAvg=0.51ms/frame | per s: mover=17 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=254/45/22 il2cpp=265
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4511 fps=451 avg=2.1ms worst=25ms@t=710.1 spikes=0 modAvg=0.50ms/frame | per s: mover=5 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=256/45/22 il2cpp=266
+[Info   :KingdomRogue] [work] dawn farmers 0/0 archers 6/7
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4621 fps=462 avg=2.1ms worst=26ms@t=717.0 spikes=0 modAvg=0.48ms/frame | per s: mover=3 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=259/45/22 il2cpp=268
+[Info   :KingdomRogue] [boarding] save snapshot knights=1
+[Info   :KingdomRogue] [elite] save snapshot 10
+[Info   :KingdomRogue] [purse] game save: spare snapshot=0 (main coins 47, dawn=12, night=True)
+[Info   :KingdomRogue] Dawn 11
+[Info   :KingdomRogue] [difficulty] equiv day +1 (solo, crown ×1.00, R2 ×1.0) -> 12 (reign day 12)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.273 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [toast] 人口爆炸：2 名平民来到城堡
+[Info   :KingdomRogue] Blessing Knight applied
+[Info   :KingdomRogue] [toast] 黎明修缮：1 座城墙回到满血
+[Info   :KingdomRogue] Dawn fortify: 1 walls restored to full health
+[Info   :KingdomRogue] [toast] 第 11 个黎明：王国存活！
+[Info   :KingdomRogue] [hitch] t=726.82 frame=108ms avg=1.9ms mod=86.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=2 step=prices top: RunManager=84.2ms OnGUI=0.9ms StatApplier=0.6ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4185 fps=418 avg=2.3ms worst=108ms@t=726.8 spikes=1 modAvg=0.57ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=261/45/22 il2cpp=270
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Troll P34 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.07->x2 kingDist=234.8
+[Info   :KingdomRogue] [dmg] kill Troll P34 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P34 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P32 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.23->x1 kingDist=234.8
+[Info   :KingdomRogue] [dmg] kill Troll P32 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P32 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] Troll P33 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.71->x1 kingDist=235.7
+[Info   :KingdomRogue] [dmg] kill Troll P33 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P33 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P31 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.74->x1 kingDist=235.7
+[Info   :KingdomRogue] [dmg] kill Troll P31 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P31 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] Troll P14 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.42->x1 kingDist=235.7
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P14 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] unit Archer P19 [3F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4383 fps=438 avg=2.6ms worst=26ms@t=741.8 spikes=0 modAvg=0.50ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=264/46/22 il2cpp=271
+[Info   :KingdomRogue] [elite] Archer P19 [3F] extra shots=2 (elite)
+[Info   :KingdomRogue] [dmg] unit Peasant P17 [4F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4546 fps=455 avg=2.3ms worst=26ms@t=755.7 spikes=0 modAvg=0.49ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=266/46/22 il2cpp=273
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4542 fps=454 avg=2.2ms worst=28ms@t=762.8 spikes=0 modAvg=0.49ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=269/46/22 il2cpp=274
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4651 fps=465 avg=2.2ms worst=26ms@t=769.6 spikes=0 modAvg=0.48ms/frame | per s: mover=4 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=271/46/22 il2cpp=275
+[Info   :KingdomRogue] [hitch] t=779.06 frame=52ms avg=2.7ms mod=0.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2932 fps=293 avg=4.2ms worst=52ms@t=779.1 spikes=1 modAvg=0.52ms/frame | per s: mover=3 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=273/46/22 il2cpp=276
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2380 fps=238 avg=4.2ms worst=35ms@t=787.9 spikes=0 modAvg=0.55ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=274/47/22 il2cpp=277
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2382 fps=238 avg=4.2ms worst=27ms@t=801.2 spikes=0 modAvg=0.53ms/frame | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=276/47/22 il2cpp=278
+[Info   :KingdomRogue] [work] noon farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2375 fps=237 avg=4.2ms worst=30ms@t=814.5 spikes=0 modAvg=0.54ms/frame | per s: mover=4 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=277/47/22 il2cpp=279
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2384 fps=238 avg=4.2ms worst=13ms@t=822.2 spikes=0 modAvg=0.51ms/frame | per s: mover=5 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=278/47/22 il2cpp=279
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2383 fps=238 avg=4.2ms worst=29ms@t=827.6 spikes=0 modAvg=0.52ms/frame | per s: mover=8 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=280/47/22 il2cpp=280
+[Info   :KingdomRogue] [work] dusk farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [hitch] t=838.25 frame=54ms avg=4.3ms mod=0.6ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.3ms
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3569 fps=357 avg=2.8ms worst=54ms@t=838.2 spikes=1 modAvg=0.57ms/frame | per s: mover=10 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=282/47/22 il2cpp=282
+[Info   :KingdomRogue] [debug] panel 测抱走船墙
+[Info   :KingdomRogue] [debug] set crown_dog=1
+[Info   :KingdomRogue] [debug] set crown_hermit=1
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [review] spawned dog Dog(Clone)
+[Info   :KingdomRogue] [review] spawned hermit Hermit Fire(Clone)
+[Info   :KingdomRogue] [elite] blocked a monster picking up the dog
+[Info   :KingdomRogue] [review] dog grab skipped moved=False dog=True
+[Info   :KingdomRogue] [elite] blocked a monster stealing the hermit
+[Info   :KingdomRogue] [elite] blocked a monster stealing the hermit
+[Info   :KingdomRogue] [review] hermit steal skipped moved=False hermit=True
+[Info   :KingdomRogue] [debug] set king_roundtable=1
+[Info   :KingdomRogue] [debug] set king_architect=1
+[Info   :KingdomRogue] [debug] set fk_stand=1
+[Info   :KingdomRogue] [debug] set fk_camp=0
+[Info   :KingdomRogue] [debug] set fk_double=0
+[Info   :KingdomRogue] [debug] set fk_paid=0
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [toast] 不倒：城墙回到一半生命
+[Info   :KingdomRogue] Undying wall Wall1(Clone) restored to 19
+[Info   :KingdomRogue] [review] undying ok=True hp=19
+[Info   :KingdomRogue] [toast] 黎明修缮：1 座城墙回到满血
+[Info   :KingdomRogue] Dawn fortify: 1 walls restored to full health
+[Info   :KingdomRogue] [debug] set king_searuler=1
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [review] boat Boat(Clone)
+[Info   :KingdomRogue] [boarding] restored Knight(Clone) land=0 savedX=-280.4 nowX=-280.4
+[Info   :KingdomRogue] [boarding] restore count=1
+[Info   :KingdomRogue] [review] veteran roundtrip back=True x=-280
+[Info   :KingdomRogue] [toast] 调试：抱走、城墙、船、骑士已写入 [review]
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [hitch] t=850.63 frame=163ms avg=2.4ms mod=68.9ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=1 step=berserkers top: StatApplier=65.0ms OnGUI=1.9ms RunManager=0.1ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3748 fps=375 avg=2.5ms worst=163ms@t=850.6 spikes=1 modAvg=0.68ms/frame slow=berserkers 65.0ms | per s: mover=12 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=284/47/22 il2cpp=283
+[Info   :KingdomRogue] [toast] 调试：刷出一波敌人（Regular）
+[Info   :KingdomRogue] Debug enemies redMoon=False
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3646 fps=364 avg=2.7ms worst=31ms@t=856.2 spikes=0 modAvg=0.61ms/frame | per s: mover=15 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=286/48/22 il2cpp=285
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3106 fps=311 avg=2.8ms worst=30ms@t=869.9 spikes=0 modAvg=0.61ms/frame | per s: mover=18 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=288/48/22 il2cpp=287
+[Info   :KingdomRogue] Debug: clock speed x20
+[Info   :KingdomRogue] [toast] 调试：时间 ×20
+[Info   :KingdomRogue] Nightfall (dawn 11, redMoon=False)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.191 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [hitch] t=882.28 frame=102ms avg=3.8ms mod=98.8ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 step=prices top: RunManager=97.7ms StatApplier=0.5ms OnGUI=0.3ms
+[Info   :KingdomRogue] [work] dawn farmers 0/0 archers 5/6
+[Info   :KingdomRogue] [boarding] save snapshot knights=1
+[Info   :KingdomRogue] [elite] save snapshot 10
+[Info   :KingdomRogue] [purse] game save: spare snapshot=0 (main coins 49, dawn=13, night=True)
+[Info   :KingdomRogue] Dawn 12
+[Info   :KingdomRogue] [toast] 第 12 个黎明：定期抽卡 +1
+[Info   :KingdomRogue] Periodic draft +1 at dawn 12 (every 4)
+[Info   :KingdomRogue] [difficulty] equiv day +1 (solo, crown ×1.00, R2 ×1.0) -> 13 (reign day 13)
+[Info   :KingdomRogue] [negative] 先见 choice (periodic, dawn 12): N11 门卫厚皮 / N8 歉收
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.273 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [toast] 人口爆炸：2 名平民来到城堡
+[Info   :KingdomRogue] Blessing Knight applied
+[Info   :KingdomRogue] Dawn fortify: 0 walls restored to full health
+[Info   :KingdomRogue] [toast] 第 12 个黎明：王国存活！
+[Info   :KingdomRogue] [offer] deferred: a 先见 choice or confirm popup is open, 1 draft(s) waiting
+[Info   :KingdomRogue] [negative] 先见 panel OPEN options=N11,N8 (game paused until picked: keys 1-2)
+[Info   :KingdomRogue] Contract pause: timeScale 1 -> 0
+[Info   :KingdomRogue] [pad] panel input owners=[P1:XInput Gamepad]
+[Info   :KingdomRogue] [pad] mod mode ON (panel), blocking=True maps=[Player0: Default 0/1 Menu 0/1 Menu.PS4-JP 0/1 | Player1:]
+[Info   :KingdomRogue] [hitch] t=885.93 frame=118ms avg=2.8ms mod=102.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=58 step=prices top: RunManager=89.8ms OnGUI=5.7ms StatApplier=0.6ms HandleInput=0.3ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3170 fps=317 avg=3.2ms worst=118ms@t=885.9 spikes=2 modAvg=0.67ms/frame | per s: mover=24 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=290/48/22 il2cpp=288
+[Info   :KingdomRogue] [hitch] t=885.93 frame=37ms avg=4.3ms mod=67.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+1 moverCalls=0 top: OnGUI=33.5ms
+[Info   :KingdomRogue] Debug: clock speed x1
+[Info   :KingdomRogue] [toast] 调试：时间恢复正常
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3607 fps=361 avg=4.0ms worst=37ms@t=885.9 spikes=1 modAvg=0.86ms/frame | per s: mover=0 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=293/49/22 il2cpp=292
+[Info   :KingdomRogue] [negative] 先见 picked N11 via=keyboard (declined N8)
+[Info   :KingdomRogue] [negative] N11 门卫厚皮 -> 1/5 (day 12)
+[Info   :KingdomRogue] [toast] 定期负面：门卫厚皮 1/5（传送门守卫 20% 概率生成时生命 +1）
+[Info   :KingdomRogue] [offer] fusion official wait=0 eligible=- blocked=fk_camp:已有一张,fk_double:已有一张,fk_stand:已有一张,fk_paid:已有一张 offer=unit_militia,blood_laststand,hunt_migration,harvest_market,eco_gems
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [hitch] t=885.93 frame=113ms avg=3.5ms mod=152.8ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 step=berserkers top: StatApplier=69.8ms OnGUI=40.9ms RunManager=1.1ms
+[Info   :KingdomRogue] [offer] OPEN kind=draft count=5 choiceCount=5 sea=True advisor=True cards=unit_militia,blood_laststand,hunt_migration,harvest_market,eco_gems
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3008 fps=301 avg=6.2ms worst=113ms@t=885.9 spikes=1 modAvg=1.86ms/frame slow=berserkers 69.8ms | per s: mover=0 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=318/51/22 il2cpp=294
+[Info   :KingdomRogue] [toast] 获得：民兵训练 Lv1
+[Info   :KingdomRogue] [toast] ◆ 解锁 5 张新卡：神像祝福·农、沃土、冬储粮仓、流民归心…
+[Info   :KingdomRogue] Picked unit_militia (丰收/基础) via=keyboard unlocked=[build_bless_farmer,harvest_soil,harvest_granary,harvest_rally,harvest_tireless]
+[Info   :KingdomRogue] Contract pause released (contract resolved): timeScale=1
+[Info   :KingdomRogue] [pad] mod mode OFF (waiting for buttons to be released)
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [pad] game input restored: Player0: Default 1/1 Menu 0/1 Menu.PS4-JP 0/1 | Player1:
+[Info   :KingdomRogue] [hitch] t=886.03 frame=86ms avg=5.6ms mod=81.9ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 step=berserkers top: StatApplier=81.0ms OnGUI=0.4ms
+[Info   :KingdomRogue] [toast] 调试：刷出一波敌人（Regular）
+[Info   :KingdomRogue] Debug enemies redMoon=False
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2870 fps=287 avg=3.8ms worst=86ms@t=886.0 spikes=1 modAvg=1.40ms/frame slow=berserkers 81.0ms | per s: mover=4 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=333/51/22 il2cpp=295
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3429 fps=343 avg=2.8ms worst=29ms@t=898.1 spikes=0 modAvg=0.59ms/frame | per s: mover=10 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=335/52/22 il2cpp=296
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3527 fps=353 avg=2.8ms worst=31ms@t=912.4 spikes=0 modAvg=0.58ms/frame | per s: mover=12 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=337/52/22 il2cpp=298
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3493 fps=349 avg=2.9ms worst=27ms@t=919.7 spikes=0 modAvg=0.57ms/frame | per s: mover=12 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=340/53/23 il2cpp=299
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3591 fps=359 avg=2.7ms worst=28ms@t=926.6 spikes=0 modAvg=0.58ms/frame | per s: mover=12 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=342/53/23 il2cpp=301
+[Info   :KingdomRogue] [hitch] t=939.15 frame=57ms avg=3.1ms mod=0.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3111 fps=311 avg=4.2ms worst=57ms@t=939.1 spikes=1 modAvg=0.58ms/frame | per s: mover=12 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=344/53/23 il2cpp=302
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2382 fps=238 avg=4.2ms worst=29ms@t=951.0 spikes=0 modAvg=0.60ms/frame | per s: mover=12 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=346/53/23 il2cpp=303
+[Info   :KingdomRogue] Debug: clock speed x20
+[Info   :KingdomRogue] [toast] 调试：时间 ×20
+[Info   :KingdomRogue] [hitch] t=958.23 frame=43ms avg=4.7ms mod=1.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.5ms
+[Info   :KingdomRogue] [work] noon farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [work] dusk farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] Nightfall (dawn 12, redMoon=False)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.191 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [hitch] t=962.86 frame=57ms avg=2.5ms mod=54.3ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=1 step=prices top: RunManager=53.1ms StatApplier=0.5ms OnGUI=0.3ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2849 fps=285 avg=2.9ms worst=57ms@t=962.9 spikes=2 modAvg=0.62ms/frame | per s: mover=13 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=347/53/23 il2cpp=304
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [work] dawn farmers 0/0 archers 5/6
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] Dawn 13
+[Info   :KingdomRogue] [difficulty] equiv day +1 (solo, crown ×1.00, R2 ×1.0) -> 14 (reign day 14)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.273 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [toast] 人口爆炸：2 名平民来到城堡
+[Info   :KingdomRogue] Blessing Knight applied
+[Info   :KingdomRogue] Dawn fortify: 0 walls restored to full health
+[Info   :KingdomRogue] [toast] 第 13 个黎明：王国存活！
+[Info   :KingdomRogue] [toast] 血月升起了！
+[Info   :KingdomRogue] [hitch] t=966.67 frame=113ms avg=3.1ms mod=99.7ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=54 step=prices top: RunManager=95.9ms OnGUI=1.6ms StatApplier=0.5ms
+[Info   :KingdomRogue] [boarding] save snapshot knights=1
+[Info   :KingdomRogue] [elite] save snapshot 10
+[Info   :KingdomRogue] [purse] game save: spare snapshot=0 (main coins 49, dawn=14, night=False)
+[Info   :KingdomRogue] [hitch] t=967.49 frame=54ms avg=3.2ms mod=0.9ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+1 moverCalls=0 top: OnGUI=0.4ms
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [work] noon farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [work] dusk farmers 0/0 archers 6/6
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3332 fps=333 avg=2.6ms worst=113ms@t=966.7 spikes=2 modAvg=0.65ms/frame | per s: mover=16 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=349/53/23 il2cpp=307
+[Info   :KingdomRogue] Nightfall (dawn 13, redMoon=True)
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer P13 [30] cd=0.191 walk=0.747
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] Red moon detected tonight
+[Info   :KingdomRogue] [hitch] t=974.87 frame=67ms avg=2.9ms mod=63.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 step=prices top: RunManager=61.9ms StatApplier=0.5ms OnGUI=0.3ms
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3283 fps=328 avg=3.0ms worst=67ms@t=974.9 spikes=1 modAvg=0.61ms/frame | per s: mover=13 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=351/54/23 il2cpp=309
+[Info   :KingdomRogue] Debug: clock speed x20
+[Info   :KingdomRogue] [toast] 调试：时间 ×20
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3129 fps=313 avg=3.7ms worst=29ms@t=990.6 spikes=0 modAvg=0.60ms/frame | per s: mover=15 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=353/54/23 il2cpp=310
+[Info   :KingdomRogue] Debug: clock speed x20
+[Info   :KingdomRogue] [toast] 调试：时间 ×20
+[Info   :KingdomRogue] [toast] 调试：刷出一波敌人（Regular）
+[Info   :KingdomRogue] Debug enemies redMoon=False
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3024 fps=302 avg=3.2ms worst=28ms@t=998.1 spikes=0 modAvg=0.61ms/frame | per s: mover=16 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=355/54/23 il2cpp=311
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [negative] N2 hard skin: TrollWeak +1 hp
+[Info   :KingdomRogue] [difficulty] enemy TrollWeak hp 1 -> 2
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2913 fps=291 avg=3.7ms worst=30ms@t=1005.7 spikes=0 modAvg=0.60ms/frame | per s: mover=21 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=357/54/23 il2cpp=313
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2903 fps=290 avg=3.3ms worst=28ms@t=1020.1 spikes=0 modAvg=0.61ms/frame | per s: mover=22 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=358/54/23 il2cpp=314
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3079 fps=308 avg=3.7ms worst=30ms@t=1026.9 spikes=0 modAvg=0.60ms/frame | per s: mover=22 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=360/54/23 il2cpp=315
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2920 fps=292 avg=3.6ms worst=31ms@t=1033.7 spikes=0 modAvg=0.63ms/frame | per s: mover=22 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=362/55/23 il2cpp=317
+[Info   :KingdomRogue] [hitch] t=1047.69 frame=37ms avg=3.5ms mod=68.3ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+1 moverCalls=0 top: OnGUI=34.1ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2972 fps=297 avg=4.4ms worst=37ms@t=1047.7 spikes=1 modAvg=0.61ms/frame | per s: mover=21 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=364/55/23 il2cpp=318
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2892 fps=289 avg=4.0ms worst=31ms@t=1054.7 spikes=0 modAvg=0.61ms/frame | per s: mover=22 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=365/55/23 il2cpp=320
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=38 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P20 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P20 hp=0
+[Info   :KingdomRogue] Undying wall Wall1(Clone) hp=38 incoming=1 血量还没到 0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=37 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P26 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P26 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=36 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P29 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P29 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=35 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P21 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=33 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P21 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P21 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=32 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=30 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=29 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P10 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P10 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=28 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P10 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P10 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=27 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P14 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=26 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P36 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P36 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=25 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P31 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P31 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=24 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P38 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P38 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=23 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P33 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P33 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=22 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P35 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P35 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=21 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P32 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P32 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=20 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P34 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P34 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=19 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P30 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P30 hp=0
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2871 fps=287 avg=4.0ms worst=26ms@t=1069.2 spikes=0 modAvg=0.59ms/frame | per s: mover=36 isSafe=2 flee=0 farm=0 getEnemies=0 | gc net=367/55/23 il2cpp=321
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=18 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P6 hp=9
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=16 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=15 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P25 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P25 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=14 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P15 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P15 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=13 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P41 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=11 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P23 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P23 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=10 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P18 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P18 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=9 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P39 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=7 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P13 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P13 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=6 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P6 hp=8
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=4 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P4 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P4 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=3 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P14 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=1 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P40 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P40 hp=0
+[Info   :KingdomRogue] [toast] 不倒：城墙回到一半生命
+[Info   :KingdomRogue] Undying wall Wall1(Clone) restored to 19
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=19 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P27 hp=1
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=17 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P41 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P41 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=16 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P37 hp=9
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=14 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P39 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P39 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=13 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P6 hp=7
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=11 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P14 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P14 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=10 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P27 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P27 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=9 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P8 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P8 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=8 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P24 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P24 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=7 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P12 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P12 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=6 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P48 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P48 hp=0
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=5 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P37 hp=8
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=3 hit 2->2 
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P6 hp=6
+[Info   :KingdomRogue] [dmg] wall Wall1(Clone) L1 hp=1 hit 1->1 
+[Info   :KingdomRogue] [dmg] kill Troll P11 src=Trap night=True coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] thorns 1 -> Troll P11 hp=0
+[Info   :KingdomRogue] Undying wall Wall1(Clone) skipped 今天已经用过
+[Info   :KingdomRogue] [dmg] unit Farmer P11 [3A] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P4 [33] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P22 [57] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P9 [2C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P19 [51] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P10 [39] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3282 fps=328 avg=2.6ms worst=27ms@t=1076.5 spikes=0 modAvg=0.57ms/frame | per s: mover=45 isSafe=3 flee=0 farm=0 getEnemies=0 | gc net=369/55/23 il2cpp=323
+[Info   :KingdomRogue] [dmg] unit Peasant P20 [52] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P5 [28] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P25 [5A] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P18 [50] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P17 [4F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P6 [21] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Archer P8 [2B] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #5, marked now 1
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #6, marked now 2
+[Info   :KingdomRogue] [dmg] unit Archer P7 [2A] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #7, marked now 2
+[Info   :KingdomRogue] [dmg] unit Farmer P10 [39] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P6 [35] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P2 [22] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P7 [36] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Peasant P21 [53] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #8, marked now 3
+[Info   :KingdomRogue] [dmg] unit Farmer P14 [41] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #9, marked now 3
+[Info   :KingdomRogue] [dmg] unit Archer P7 [2A] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #9, marked now 3
+[Info   :KingdomRogue] [dmg] unit Farmer P1 [1D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #9, marked now 3
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3044 fps=304 avg=3.4ms worst=26ms@t=1090.8 spikes=0 modAvg=0.60ms/frame | per s: mover=24 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=371/55/23 il2cpp=324
+[Info   :KingdomRogue] [dmg] unit Farmer P5 [34] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [elite] blocked a monster stealing the hermit
+[Info   :KingdomRogue] [hitch] t=1099.70 frame=48ms avg=4.9ms mod=0.6ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.3ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2779 fps=278 avg=4.1ms worst=48ms@t=1099.7 spikes=1 modAvg=0.65ms/frame | per s: mover=14 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=373/55/23 il2cpp=325
+[Info   :KingdomRogue] [hitch] t=1103.95 frame=48ms avg=4.9ms mod=0.7ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=1 top: OnGUI=0.3ms
+[Info   :KingdomRogue] [dmg] unit Farmer P5 [34] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P15 [42] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P1 [1D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P4 [1C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #10, marked now 3
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #10, marked now 3
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #11, marked now 4
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #12, marked now 5
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #13, marked now 6
+[Info   :KingdomRogue] [dmg] unit Farmer P1 [1D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #13, marked now 6
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #13, marked now 6
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #13, marked now 6
+[Info   :KingdomRogue] [dmg] unit Farmer P1 [1D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #13, marked now 5
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #14, marked now 6
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #14, marked now 6
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #15, marked now 7
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #16, marked now 8
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #17, marked now 9
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #17, marked now 9
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #17, marked now 9
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #17, marked now 9
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #18, marked now 10
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #19, marked now 11
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #20, marked now 12
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #21, marked now 13
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #22, marked now 14
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #23, marked now 14
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #23, marked now 13
+[Info   :KingdomRogue] [dmg] unit Farmer P1 [1D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #24, marked now 13
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #25, marked now 13
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2340 fps=234 avg=5.1ms worst=48ms@t=1103.9 spikes=1 modAvg=0.62ms/frame | per s: mover=26 isSafe=0 flee=0 farm=0 getEnemies=0 | gc net=374/56/23 il2cpp=326
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #26, marked now 14
+[Info   :KingdomRogue] [dmg] unit Farmer P15 [42] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #27, marked now 15
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #28, marked now 15
+[Info   :KingdomRogue] [dmg] unit Worker P4 [1C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P1 [1D] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P15 [42] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Farmer P5 [34] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #29, marked now 12
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #29, marked now 12
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #30, marked now 13
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #30, marked now 13
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #31, marked now 14
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #31, marked now 14
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #32, marked now 15
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #32, marked now 15
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #33, marked now 16
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #33, marked now 16
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #34, marked now 17
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #34, marked now 17
+[Info   :KingdomRogue] [coin] mark self-dropped (PrepareCurrencyObjectBeforeMoving) #35, marked now 17
+[Info   :KingdomRogue] [coin] mark self-dropped (PrepareCurrencyObjectBeforeMoving) #36, marked now 16
+[Info   :KingdomRogue] [dmg] unit Worker P4 [1C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [coin] mark self-dropped (PrepareCurrencyObjectBeforeMoving) #36, marked now 14
+[Info   :KingdomRogue] [coin] mark self-dropped (PrepareCurrencyObjectBeforeMoving) #37, marked now 15
+[Info   :KingdomRogue] [dmg] unit Worker P4 [1C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [dmg] unit Worker P4 [1C] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [bond] crown speed Archer P19 [3F] 1.84 -> 2.3 (+25%, within 8 of a monarch)
+[Info   :KingdomRogue] [dmg] unit Archer P19 [3F] hp=0 hit 1->1 src=Troll 
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2353 fps=235 avg=4.2ms worst=25ms@t=1119.0 spikes=0 modAvg=0.62ms/frame | per s: mover=15 isSafe=1 flee=0 farm=0 getEnemies=0 | gc net=376/56/23 il2cpp=327
+[Info   :KingdomRogue] [hitch] t=1124.77 frame=38ms avg=4.2ms mod=0.6ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.3ms
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #37, marked now 15
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #37, marked now 15

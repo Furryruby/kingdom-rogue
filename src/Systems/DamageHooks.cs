@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using KingdomRogue.Core;
 using KingdomRogue.Data;
@@ -23,6 +24,1072 @@ namespace KingdomRogue.Systems
 
         /// <summary>Guards against a stuck depth counter if the original method ever throws.</summary>
         public static void EndFrame() => _depth = 0;
+
+        /// <summary>Alt+Shift+F11。打开血月，对一名骑士打 14 点巨魔伤害，看血月甲胄有没有收成约 71%。</summary>
+        public static void DebugBloodMail()
+        {
+            if (!RunManager.HasRun)
+                return;
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("season_now"))
+            {
+                Seasons.DebugWalk();
+                DifficultyHooks.DebugCrownGates();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("rules_now"))
+            {
+                ShopStock.DebugRaise();
+                DifficultyHooks.DebugHpAll();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("norse_dlc"))
+            {
+                SynergyEffects.DebugEnlistExisting();
+                DifficultyHooks.DebugCaveSpawns();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("worker_pay"))
+            {
+                Promotions.DebugWorkerPay();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("voy_cards"))
+            {
+                RunManager.DebugChartRoom();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("page_aura"))
+            {
+                StatApplier.DebugPage();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("dog_walk"))
+            {
+                Promotions.DebugDogWalk();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("quarry_pack"))
+            {
+                HuntEffects.DebugQuarryPack();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("stale_hold"))
+            {
+                RunManager.DebugHoldWindow();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("spare_land"))
+            {
+                VoyageEffects.DebugClearSpare();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("gift_pool"))
+            {
+                CardRules.DebugGiftPool();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("cave_music"))
+            {
+                DraftTriggers.DebugDestroyCave();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("tech_pool"))
+            {
+                CardRules.DebugTechPool();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("elite_land"))
+            {
+                Promotions.DebugOtherLand();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("guard_respawn"))
+            {
+                BondEffects.DebugGuardRespawn();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("interest_pending"))
+            {
+                DebugInterestPending();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("abandon_guard"))
+            {
+                RunManager.DebugAbandonWithGuardQueue();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("cleanup_neg"))
+            {
+                NegativeEffects.DebugRevokeDown("R1", 0);
+                NegativeEffects.DebugRevokeDown("R10", 0);
+                RunManager.SaveNow();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("harvest_lumber"))
+            {
+                DebugLumberAndEntity();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("portal_guard"))
+            {
+                PortalGuard.DebugWave();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("fusion_pity"))
+            {
+                RunManager.DebugFusionPity();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("struct_banner"))
+            {
+                DebugBannerBatch();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("blood_sacrifice"))
+            {
+                DebugSacrifice();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("fus_sappers"))
+            {
+                DebugWorkCap();
+                return;
+            }
+            if ((Plugin.SetCardStacks?.Value ?? "").Contains("voy_veterans"))
+            {
+                DebugVeteranCap();
+                return;
+            }
+            if (RunManager.Stats.HuntDrive)
+            {
+                HitDebugDrive();
+                return;
+            }
+            if (!RunManager.IsRedMoon)
+            {
+                try { GameAccess.Mgr?.enemies?.RecvRedMoonStart(); }
+                catch (Exception ex) { RogueLog.Warn("[mail] red moon: " + ex.Message); }
+                RogueLog.Info("[mail] red moon requested, hit on the next press");
+                return;
+            }
+            if (RunManager.Stats.BloodRampart)
+            {
+                HitDebugWall();
+                return;
+            }
+            Knight knight = null;
+            Damageable d = null;
+            var bestHp = -1;
+            foreach (var k in GameAccess.FindAll<Knight>())
+            {
+                if (k == null)
+                    continue;
+                var hp = k.GetComponent<Damageable>();
+                if (hp == null || hp.hitPoints <= bestHp)
+                    continue;
+                bestHp = hp.hitPoints;
+                knight = k;
+                d = hp;
+            }
+            if (d == null)
+            {
+                RogueLog.Info("[mail] no knight");
+                return;
+            }
+            if (d.hitPoints < 20)
+                d.hitPoints = 20;
+            const int amount = 14;
+            var src = new GameObject("mail-test");
+            try
+            {
+                for (var i = 0; i < 8; i++)
+                {
+                    var before = d.hitPoints;
+                    d.ReceiveDamage(amount, src, DamageSource.Troll);
+                    if (d.hitPoints < before)
+                    {
+                        RogueLog.Info($"[mail] dealt {amount} redMoon={RunManager.IsRedMoon} mail={RunManager.Stats.BloodMail} hp {before}->{d.hitPoints} knight={knight.name}");
+                        return;
+                    }
+                }
+                RogueLog.Info($"[mail] all 8 hits blocked redMoon={RunManager.IsRedMoon} mail={RunManager.Stats.BloodMail}");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(src);
+            }
+        }
+
+        /// <summary>没有银行家时利息记到待转入；银行家出现后再转入。测完把账和卡放回去。</summary>
+        private static void DebugInterestPending()
+        {
+            var run = RunManager.Run;
+            var had = run.Picks.TryGetValue("eco_interest", out var old);
+            var pending0 = run.TreasuryPending;
+            var booked = pending0;
+            Banker spawned = null;
+            try
+            {
+                SetPick("eco_interest", 1);
+                RunManager.RebuildStats();
+                TreasuryBank.DebugIgnoreBanker = true;
+                TreasuryBank.Forget();
+                EconomyEffects.OnDawn(run, RunManager.Stats);
+                booked = run.TreasuryPending;
+                RogueLog.Info($"[bank] booked without banker pending {pending0}->{booked}");
+                TreasuryBank.DebugIgnoreBanker = false;
+                TreasuryBank.Forget();
+                if (GameAccess.FindAll<Banker>(true).Length == 0)
+                {
+                    foreach (var b in Resources.FindObjectsOfTypeAll<Banker>())
+                    {
+                        if (b == null || b.gameObject.scene.IsValid())
+                            continue;
+                        var go = UnityEngine.Object.Instantiate(b.gameObject, Vector3.zero, Quaternion.identity);
+                        spawned = go.GetComponent<Banker>();
+                        RogueLog.Info("[bank] spawned " + go.name);
+                        break;
+                    }
+                }
+                TreasuryBank.DebugFlushPending();
+                RogueLog.Info("[bank] after banker " + TreasuryBank.Dump());
+            }
+            finally
+            {
+                TreasuryBank.DebugIgnoreBanker = false;
+                var added = booked - pending0;
+                run.TreasuryPending = pending0;
+                if (spawned == null && added > 0)
+                    TreasuryBank.DebugRevertDeposit(added);
+                if (spawned != null)
+                    UnityEngine.Object.Destroy(spawned.gameObject);
+                TreasuryBank.Forget();
+                if (had)
+                    SetPick("eco_interest", old);
+                else
+                    ClearPick("eco_interest");
+                RunManager.RebuildStats();
+                RunManager.SaveNow();
+            }
+        }
+
+        /// <summary>伐木砍三棵树，再在夜里击杀三只小怪，看金币是不是落在怪身上。</summary>
+        private static void DebugLumberAndEntity()
+        {
+            var run = RunManager.Run;
+            var had = run.Picks.TryGetValue("harvest_lumber", out var old);
+            var wasNight = RunManager.IsNight;
+            var wasRed = RunManager.IsRedMoon;
+            try
+            {
+                SetPick("harvest_lumber", 2);
+                RunManager.RebuildStats();
+                HarvestEffects.DebugChop(3);
+                RunManager.DebugForcePhase(true, false);
+                RunManager.Stats.NightKillCoinChance = 1f;
+                var x = 0f;
+                if (!KingdomEffects.InsideWalls(x))
+                    x = GameAccess.MainPlayer() != null ? GameAccess.MainPlayer().transform.position.x : 0f;
+                RogueLog.Info($"[entity] inside={KingdomEffects.InsideWalls(x)} x={x:0}");
+                for (var i = 0; i < 3; i++)
+                {
+                    Enemy enemy = null;
+                    try
+                    {
+                        var bp = new EnemyBlueprint(EnemyType.TrollWeak, 0);
+                        enemy = bp.Instantiate(new Vector3(x, 0f, 0f), null);
+                        var d = enemy != null ? enemy.Damageable ?? enemy.GetComponent<Damageable>() : null;
+                        if (d != null)
+                        {
+                            d.hitPoints = Math.Max(1, d.hitPoints);
+                            d.ReceiveDamage(d.hitPoints + 5, null, DamageSource.Arrow);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        RogueLog.Warn("[entity] " + ex.Message);
+                    }
+                    finally
+                    {
+                        if (enemy != null)
+                            UnityEngine.Object.Destroy(enemy.gameObject);
+                    }
+                }
+            }
+            finally
+            {
+                RunManager.DebugForcePhase(wasNight, wasRed);
+                if (had)
+                    SetPick("harvest_lumber", old);
+                else
+                    ClearPick("harvest_lumber");
+                RunManager.RebuildStats();
+            }
+        }
+
+        /// <summary>战旗、草叉、猎手之眼、血月狂热、嗜血契约、千仓万箱、齐射。测完把卡和生成物放回去。</summary>
+        private static void DebugBannerBatch()
+        {
+            TryBatch("banner", DebugBannerAura);
+            TryBatch("fork", DebugPitchfork);
+            TryBatch("eye", DebugHunterEye);
+            TryBatch("frenzy", DebugFrenzy);
+            TryBatch("pact", DebugPact);
+            TryBatch("granary", DebugGranary);
+            TryBatch("volley", DebugVolley);
+        }
+
+        private static void TryBatch(string name, Action act)
+        {
+            try { act(); }
+            catch (Exception ex) { RogueLog.Warn($"[batch] {name} " + ex); }
+        }
+
+        private static Critter EnsurePrey(string tag)
+        {
+            foreach (var c in GameAccess.FindAll<Critter>())
+                if (c != null)
+                    return c;
+            foreach (var c in Resources.FindObjectsOfTypeAll<Critter>())
+            {
+                if (c == null || c.gameObject.scene.IsValid())
+                    continue;
+                var go = UnityEngine.Object.Instantiate(c.gameObject, new Vector3(0f, 0f, 0f), Quaternion.identity);
+                RogueLog.Info($"[{tag}] spawned " + go.name);
+                return go.GetComponent<Critter>();
+            }
+            return null;
+        }
+
+        private static float HitBonus(Damageable hp, GameObject attacker, DamageSource source)
+        {
+            if (hp != null && hp.useHitPoints)
+                hp.hitPoints = 40;
+            hp?.ReceiveDamage(2, attacker, source);
+            return LastBonus;
+        }
+
+        private static void DebugBannerAura()
+        {
+            var prey = EnsurePrey("banner");
+            var hp = prey != null ? prey.GetComponent<Damageable>() : null;
+            if (hp == null)
+            {
+                RogueLog.Info("[banner] no prey");
+                return;
+            }
+            var atk = new GameObject("banner-atk");
+            atk.transform.position = new Vector3(480f, 0f, 0f);
+            StructureRecord one = null;
+            StructureRecord two = null;
+            try
+            {
+                var none = HitBonus(hp, atk, DamageSource.Arrow);
+                one = StructureManager.DebugPlaceBanner(480f);
+                var single = HitBonus(hp, atk, DamageSource.Arrow);
+                two = StructureManager.DebugPlaceBanner(482f);
+                var both = HitBonus(hp, atk, DamageSource.Arrow);
+                RogueLog.Info($"[banner] none={none:0.00} one=+{single - none:0.00} two=+{both - none:0.00} covered={StructureManager.InBannerAura(480f)}");
+            }
+            finally
+            {
+                StructureManager.DebugRemoveStructure(one);
+                StructureManager.DebugRemoveStructure(two);
+                UnityEngine.Object.Destroy(atk);
+            }
+        }
+
+        private static void DebugPitchfork()
+        {
+            var run = RunManager.Run;
+            var had = run.Picks.TryGetValue("fus_pitchfork", out var old);
+            var spawned = new List<GameObject>();
+            try
+            {
+                var prey = EnsurePrey("fork");
+                var hp = prey != null ? prey.GetComponent<Damageable>() : null;
+                var atk = new GameObject("fork-atk");
+                try
+                {
+                    StatApplier.RefreshNow();
+                    SpawnFarmers(6, spawned);
+                    StatApplier.RefreshNow();
+                    var few = StatApplier.FarmerCount;
+                    ClearPick("fus_pitchfork");
+                    RunManager.RebuildStats();
+                    var basePike = HitBonus(hp, atk, DamageSource.Pike);
+                    var baseArrow = HitBonus(hp, atk, DamageSource.Arrow);
+                    SetPick("fus_pitchfork", 1);
+                    RunManager.RebuildStats();
+                    var fewPike = HitBonus(hp, atk, DamageSource.Pike);
+                    var fewArrow = HitBonus(hp, atk, DamageSource.Arrow);
+                    SpawnFarmers(18, spawned);
+                    StatApplier.RefreshNow();
+                    var many = StatApplier.FarmerCount;
+                    var manyPike = HitBonus(hp, atk, DamageSource.Pike);
+                    RogueLog.Info($"[fork] farmers {few}->{many} pikeFew=+{fewPike - basePike:0.00} arrowFew=+{fewArrow - baseArrow:0.00} pikeMany=+{manyPike - basePike:0.00}");
+                }
+                finally
+                {
+                    UnityEngine.Object.Destroy(atk);
+                }
+            }
+            finally
+            {
+                foreach (var go in spawned)
+                    if (go != null)
+                        UnityEngine.Object.Destroy(go);
+                if (had)
+                    SetPick("fus_pitchfork", old);
+                else
+                    ClearPick("fus_pitchfork");
+                RunManager.RebuildStats();
+                StatApplier.RefreshNow();
+            }
+        }
+
+        private static void SpawnFarmers(int want, List<GameObject> spawned)
+        {
+            if (StatApplier.FarmerCount >= want)
+                return;
+            Farmer prefab = null;
+            foreach (var f in Resources.FindObjectsOfTypeAll<Farmer>())
+            {
+                if (f != null && !f.gameObject.scene.IsValid())
+                {
+                    prefab = f;
+                    break;
+                }
+            }
+            if (prefab == null)
+            {
+                RogueLog.Info("[fork] no farmer prefab");
+                return;
+            }
+            var have = StatApplier.FarmerCount;
+            while (have < want && spawned.Count < 24)
+            {
+                var go = UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(6f + spawned.Count, 0f, 0f), Quaternion.identity);
+                spawned.Add(go);
+                have++;
+            }
+        }
+
+        private static void DebugHunterEye()
+        {
+            var run = RunManager.Run;
+            var had = run.Picks.TryGetValue("fus_huntereye", out var old);
+            GameObject enemy = null;
+            var atk = new GameObject("eye-atk");
+            try
+            {
+                var prey = EnsurePrey("eye");
+                var hp = prey != null ? prey.GetComponent<Damageable>() : null;
+                ClearPick("fus_huntereye");
+                RunManager.RebuildStats();
+                RunManager.Stats.CritChance = 0f;
+                HitBonus(hp, atk, DamageSource.Arrow);
+                var plain = LastMult;
+                SetPick("fus_huntereye", 1);
+                RunManager.RebuildStats();
+                RunManager.Stats.CritChance = 0f;
+                HitBonus(hp, atk, DamageSource.Arrow);
+                var wild = LastMult;
+                foreach (var t in Resources.FindObjectsOfTypeAll<Troll>())
+                {
+                    if (t == null || t.gameObject.scene.IsValid())
+                        continue;
+                    enemy = UnityEngine.Object.Instantiate(t.gameObject, new Vector3(500f, 0f, 0f), Quaternion.identity);
+                    break;
+                }
+                var foe = enemy != null ? enemy.GetComponent<Damageable>() : null;
+                if (foe != null && foe.useHitPoints)
+                    foe.hitPoints = 40;
+                foe?.ReceiveDamage(2, atk, DamageSource.Arrow);
+                var other = foe != null ? LastMult : -1f;
+                RogueLog.Info($"[eye] wildlife x{plain:0.00}->x{wild:0.00} other=x{other:0.00}");
+            }
+            finally
+            {
+                if (enemy != null)
+                    UnityEngine.Object.Destroy(enemy);
+                UnityEngine.Object.Destroy(atk);
+                if (had)
+                    SetPick("fus_huntereye", old);
+                else
+                    ClearPick("fus_huntereye");
+                RunManager.RebuildStats();
+            }
+        }
+
+        private static void DebugFrenzy()
+        {
+            var run = RunManager.Run;
+            var had = run.Picks.TryGetValue("blood_frenzy", out var old);
+            var wasNight = RunManager.IsNight;
+            var was = RunManager.IsRedMoon;
+            var prey = EnsurePrey("frenzy");
+            var hp = prey != null ? prey.GetComponent<Damageable>() : null;
+            var atk = new GameObject("frenzy-atk");
+            try
+            {
+                RunManager.DebugForcePhase(true, true);
+                ClearPick("blood_frenzy");
+                RunManager.RebuildStats();
+                var zero = HitBonus(hp, atk, DamageSource.Arrow);
+                SetPick("blood_frenzy", 1);
+                RunManager.RebuildStats();
+                var one = HitBonus(hp, atk, DamageSource.Arrow);
+                SetPick("blood_frenzy", 2);
+                RunManager.RebuildStats();
+                var two = HitBonus(hp, atk, DamageSource.Arrow);
+                RogueLog.Info($"[frenzy] zero={zero:0.00} one=+{one - zero:0.00} two=+{two - zero:0.00} stat={RunManager.Stats.RedMoonDamageMult:0.00}");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(atk);
+                if (had)
+                    SetPick("blood_frenzy", old);
+                else
+                    ClearPick("blood_frenzy");
+                RunManager.RebuildStats();
+                RunManager.DebugForcePhase(wasNight, was);
+            }
+        }
+
+        private static void DebugPact()
+        {
+            var run = RunManager.Run;
+            var had = run.Picks.TryGetValue("blood_pact", out var old);
+            var survived = run.RedMoonsSurvived;
+            var prey = EnsurePrey("pact");
+            var hp = prey != null ? prey.GetComponent<Damageable>() : null;
+            var atk = new GameObject("pact-atk");
+            try
+            {
+                ClearPick("blood_pact");
+                RunManager.RebuildStats();
+                var zero = HitBonus(hp, atk, DamageSource.Arrow);
+                SetPick("blood_pact", 1);
+                RunManager.RebuildStats();
+                run.RedMoonsSurvived = 1;
+                var one = HitBonus(hp, atk, DamageSource.Arrow);
+                run.RedMoonsSurvived = 2;
+                var two = HitBonus(hp, atk, DamageSource.Arrow);
+                run.RedMoonsSurvived = 4;
+                var four = HitBonus(hp, atk, DamageSource.Arrow);
+                RogueLog.Info($"[pact] zero={zero:0.00} one=+{one - zero:0.00} two=+{two - zero:0.00} four=+{four - zero:0.00}");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(atk);
+                run.RedMoonsSurvived = survived;
+                if (had)
+                    SetPick("blood_pact", old);
+                else
+                    ClearPick("blood_pact");
+                RunManager.RebuildStats();
+            }
+        }
+
+        private static void DebugGranary()
+        {
+            var run = RunManager.Run;
+            var player = GameAccess.MainPlayer();
+            var hadG = run.Picks.TryGetValue("king_granary", out var oldG);
+            var hadP = run.Picks.TryGetValue("king_population", out var oldP);
+            var shards = run.GemShards;
+            var loan = run.LoanDawnsLeft;
+            var sacrifice = run.SacrificeActive;
+            try
+            {
+                SetPick("king_population", 1);
+                SetPick("king_granary", 1);
+                RunManager.RebuildStats();
+                var flat = RunManager.Stats.FarmFlatDaily;
+                ClearPick("king_granary");
+                ClearPick("king_population");
+                RunManager.RebuildStats();
+                RunManager.Stats.FarmFlatDaily = flat;
+                var before = GameAccess.Coins(player);
+                KingdomEffects.OnDawn(run, RunManager.Stats, false);
+                var after = GameAccess.Coins(player);
+                RogueLog.Info($"[granary] flat={flat} coins {before}->{after} delta={after - before}");
+                var extra = after - before;
+                if (extra > 0)
+                    GameAccess.TakeCoins(player, extra);
+            }
+            finally
+            {
+                run.GemShards = shards;
+                run.LoanDawnsLeft = loan;
+                run.SacrificeActive = sacrifice;
+                if (hadG)
+                    SetPick("king_granary", oldG);
+                else
+                    ClearPick("king_granary");
+                if (hadP)
+                    SetPick("king_population", oldP);
+                else
+                    ClearPick("king_population");
+                RunManager.RebuildStats();
+            }
+        }
+
+        private static void DebugVolley()
+        {
+            var run = RunManager.Run;
+            var had = run.Picks.TryGetValue("knight_volley", out var old);
+            Archer squad = null;
+            Archer free = null;
+            Knight borrowed = null;
+            var borrowedKnight = false;
+            try
+            {
+                foreach (var a in GameAccess.FindAll<Archer>())
+                {
+                    if (a == null)
+                        continue;
+                    var has = false;
+                    try { has = a.HasKnight() && a._knight != null; } catch { has = false; }
+                    if (has && squad == null)
+                        squad = a;
+                    else if (!has && free == null)
+                        free = a;
+                }
+                if (squad == null && free != null)
+                {
+                    foreach (var k in GameAccess.FindAll<Knight>())
+                    {
+                        if (k != null)
+                        {
+                            borrowed = k;
+                            break;
+                        }
+                    }
+                    if (borrowed != null)
+                    {
+                        free._knight = borrowed;
+                        squad = free;
+                        free = null;
+                        borrowedKnight = true;
+                        foreach (var a in GameAccess.FindAll<Archer>())
+                        {
+                            if (a != null && a != squad)
+                            {
+                                free = a;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (squad == null || free == null)
+                {
+                    RogueLog.Info($"[volley] squad={(squad != null)} free={(free != null)}");
+                    return;
+                }
+                ClearPick("knight_volley");
+                RunManager.RebuildStats();
+                StatApplier.RefreshNow();
+                var squad0 = squad.shootCooldownTime;
+                var free0 = free.shootCooldownTime;
+                SetPick("knight_volley", 1);
+                RunManager.RebuildStats();
+                StatApplier.RefreshNow();
+                var squad1 = squad.shootCooldownTime;
+                var free1 = free.shootCooldownTime;
+                SetPick("knight_volley", 2);
+                RunManager.RebuildStats();
+                StatApplier.RefreshNow();
+                var squad2 = squad.shootCooldownTime;
+                var free2 = free.shootCooldownTime;
+                RogueLog.Info($"[volley] squad {squad0:0.00}->{squad1:0.00}->{squad2:0.00} free {free0:0.00}->{free1:0.00}->{free2:0.00}");
+            }
+            finally
+            {
+                if (borrowedKnight && squad != null)
+                    squad._knight = null;
+                if (had)
+                    SetPick("knight_volley", old);
+                else
+                    ClearPick("knight_volley");
+                RunManager.RebuildStats();
+                StatApplier.RefreshNow();
+            }
+        }
+
+        private static void SetPick(string id, int n)
+        {
+            var run = RunManager.Run;
+            run.Picks[id] = n;
+            if (!run.PickOrder.Contains(id))
+                run.PickOrder.Add(id);
+        }
+
+        private static void ClearPick(string id)
+        {
+            var run = RunManager.Run;
+            run.Picks.Remove(id);
+            run.PickOrder.RemoveAll(x => x == id);
+        }
+
+        /// <summary>献祭之火开着时，箭的双倍概率应多 25%。测完把开关放回去。</summary>
+        private static void DebugSacrifice()
+        {
+            var run = RunManager.Run;
+            Critter prey = null;
+            foreach (var c in GameAccess.FindAll<Critter>())
+            {
+                if (c != null)
+                {
+                    prey = c;
+                    break;
+                }
+            }
+            if (prey == null)
+            {
+                foreach (var c in Resources.FindObjectsOfTypeAll<Critter>())
+                {
+                    if (c == null || c.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(c.gameObject, new Vector3(0f, 0f, 0f), Quaternion.identity);
+                    prey = go.GetComponent<Critter>();
+                    RogueLog.Info("[sac] spawned " + go.name);
+                    break;
+                }
+            }
+            if (prey == null)
+            {
+                RogueLog.Info("[sac] no prey");
+                return;
+            }
+            var hp = prey.GetComponent<Damageable>();
+            var attacker = new GameObject("sac-arrow");
+            attacker.transform.position = prey.transform.position;
+            var was = run.SacrificeActive;
+            try
+            {
+                if (hp != null && hp.useHitPoints)
+                    hp.hitPoints = 30;
+                run.SacrificeActive = false;
+                hp?.ReceiveDamage(2, attacker, DamageSource.Arrow);
+                var off = LastBonus;
+                if (hp != null && hp.useHitPoints)
+                    hp.hitPoints = 30;
+                run.SacrificeActive = true;
+                hp?.ReceiveDamage(2, attacker, DamageSource.Arrow);
+                var on = LastBonus;
+                RogueLog.Info($"[sac] off={off:0.00} on={on:0.00} delta={on - off:0.00}");
+            }
+            finally
+            {
+                run.SacrificeActive = was;
+                UnityEngine.Object.Destroy(attacker);
+            }
+        }
+
+        /// <summary>工兵营把工时乘 2/3，和老兵工人一起算时，实际工时不低于原版的 70%。测完放回去。</summary>
+        private static void DebugWorkCap()
+        {
+            var run = RunManager.Run;
+            run.Veterans ??= new Dictionary<string, int>();
+            var oldN = run.Veterans.TryGetValue("Worker", out var n) ? n : 0;
+            var had = run.Picks.TryGetValue("fus_sappers", out var oldStacks);
+            Worker worker = null;
+            foreach (var w in GameAccess.FindAll<Worker>())
+            {
+                if (w != null)
+                {
+                    worker = w;
+                    break;
+                }
+            }
+            if (worker == null)
+            {
+                foreach (var w in Resources.FindObjectsOfTypeAll<Worker>())
+                {
+                    if (w == null || w.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(w.gameObject, new Vector3(0f, 0f, 0f), Quaternion.identity);
+                    worker = go.GetComponent<Worker>();
+                    RogueLog.Info("[work] spawned " + go.name);
+                    break;
+                }
+            }
+            if (worker == null)
+            {
+                RogueLog.Info("[work] no worker");
+                return;
+            }
+            void Apply(int workers, int sappers)
+            {
+                run.Veterans["Worker"] = workers;
+                if (sappers > 0)
+                {
+                    run.Picks["fus_sappers"] = sappers;
+                    if (!run.PickOrder.Contains("fus_sappers"))
+                        run.PickOrder.Add("fus_sappers");
+                }
+                else
+                {
+                    run.Picks.Remove("fus_sappers");
+                }
+                RunManager.RebuildStats();
+                StatApplier.RefreshNow();
+            }
+            Apply(0, 0);
+            var plain = worker.workTime;
+            var plainMult = RunManager.Stats.WorkerWorkTimeMult;
+            Apply(0, 1);
+            var sap = worker.workTime;
+            var sapMult = RunManager.Stats.WorkerWorkTimeMult;
+            Apply(15, 0);
+            var vet = worker.workTime;
+            var vetMult = RunManager.Stats.WorkerWorkTimeMult;
+            RogueLog.Info($"[work] plain={plain:0.00} mult={plainMult:0.00} sappers={sap:0.00} mult={sapMult:0.00} ratio={sap / plain:0.00} veterans15={vet:0.00} mult={vetMult:0.00} ratio={vet / plain:0.00}");
+            if (oldN == 0)
+                run.Veterans.Remove("Worker");
+            else
+                run.Veterans["Worker"] = oldN;
+            if (had)
+                run.Picks["fus_sappers"] = oldStacks;
+            else
+            {
+                run.Picks.Remove("fus_sappers");
+                run.PickOrder.RemoveAll(x => x == "fus_sappers");
+            }
+            RunManager.RebuildStats();
+            StatApplier.RefreshNow();
+        }
+
+        /// <summary>老兵弓 + 海军弓：2 名老兵弓手加 18%，10 名应被 30% 卡住。测完把人数和卡放回去。</summary>
+        private static void DebugVeteranCap()
+        {
+            var run = RunManager.Run;
+            run.Veterans ??= new Dictionary<string, int>();
+            var oldN = run.Veterans.TryGetValue("Archer", out var n) ? n : 0;
+            var hadV = run.Picks.TryGetValue("voy_veterans", out var oldV);
+            var hadN = run.Picks.TryGetValue("fus_navyarcher", out var oldNavy);
+            run.Picks["voy_veterans"] = 1;
+            run.Picks["fus_navyarcher"] = 1;
+            if (!run.PickOrder.Contains("voy_veterans"))
+                run.PickOrder.Add("voy_veterans");
+            if (!run.PickOrder.Contains("fus_navyarcher"))
+                run.PickOrder.Add("fus_navyarcher");
+            float Measure(int archers)
+            {
+                run.Veterans["Archer"] = archers;
+                RunManager.RebuildStats();
+                return RunManager.Stats.ArrowDamageMult;
+            }
+            var zero = Measure(0);
+            var two = Measure(2);
+            var ten = Measure(10);
+            RogueLog.Info($"[vet] arrowMult zero={zero:0.00} two={two:0.00} (+{two - zero:0.00}) ten={ten:0.00} (+{ten - zero:0.00}) pct={RunManager.Stats.VeteranArcherPct:0.00}");
+            if (oldN == 0)
+                run.Veterans.Remove("Archer");
+            else
+                run.Veterans["Archer"] = oldN;
+            if (hadV)
+                run.Picks["voy_veterans"] = oldV;
+            else
+            {
+                run.Picks.Remove("voy_veterans");
+                run.PickOrder.RemoveAll(x => x == "voy_veterans");
+            }
+            if (hadN)
+                run.Picks["fus_navyarcher"] = oldNavy;
+            else
+            {
+                run.Picks.Remove("fus_navyarcher");
+                run.PickOrder.RemoveAll(x => x == "fus_navyarcher");
+            }
+            RunManager.RebuildStats();
+        }
+
+        /// <summary>围猎：同一只猎物，墙内打一箭、墙外打一箭，墙外的双倍概率应多 20%。</summary>
+        private static void HitDebugDrive()
+        {
+            var walls = GameAccess.FindAll<Wall>();
+            if (walls == null || walls.Length == 0)
+            {
+                Wall prefab = null;
+                foreach (var w in Resources.FindObjectsOfTypeAll<Wall>())
+                {
+                    if (w != null && !w.gameObject.scene.IsValid())
+                    {
+                        prefab = w;
+                        break;
+                    }
+                }
+                if (prefab == null)
+                {
+                    RogueLog.Info("[drive] no wall prefab");
+                    return;
+                }
+                var made = new Wall[2];
+                for (var i = 0; i < 2; i++)
+                {
+                    var x = i == 0 ? -20f : 20f;
+                    var go = UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(x, 0f, 0f), Quaternion.identity);
+                    made[i] = go.GetComponent<Wall>();
+                }
+                walls = made;
+                RogueLog.Info("[drive] spawned walls at -20 and 20");
+            }
+            KingdomEffects.Remember(walls);
+            var min = float.MaxValue;
+            var max = float.MinValue;
+            foreach (var w in walls)
+            {
+                if (w == null)
+                    continue;
+                var x = w.transform.position.x;
+                if (x < min) min = x;
+                if (x > max) max = x;
+            }
+            Critter prey = null;
+            foreach (var c in GameAccess.FindAll<Critter>())
+            {
+                if (c != null)
+                {
+                    prey = c;
+                    break;
+                }
+            }
+            if (prey == null)
+            {
+                foreach (var c in Resources.FindObjectsOfTypeAll<Critter>())
+                {
+                    if (c == null || c.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(c.gameObject, new Vector3(0f, 0f, 0f), Quaternion.identity);
+                    prey = go.GetComponent<Critter>();
+                    RogueLog.Info("[drive] spawned " + go.name);
+                    break;
+                }
+            }
+            if (prey == null)
+            {
+                RogueLog.Info("[drive] no prey");
+                return;
+            }
+            var hp = prey.GetComponent<Damageable>();
+            if (hp != null && hp.useHitPoints)
+                hp.hitPoints = 30;
+            var inside = new GameObject("drive-in");
+            var outside = new GameObject("drive-out");
+            inside.transform.position = new Vector3((min + max) * 0.5f, 0f, 0f);
+            outside.transform.position = new Vector3(max + 8f, 0f, 0f);
+            try
+            {
+                prey.GetComponent<Damageable>()?.ReceiveDamage(2, inside, DamageSource.Arrow);
+                var inBonus = LastBonus;
+                if (hp != null && hp.useHitPoints)
+                    hp.hitPoints = 30;
+                prey.GetComponent<Damageable>()?.ReceiveDamage(2, outside, DamageSource.Arrow);
+                var outBonus = LastBonus;
+                RogueLog.Info($"[drive] inside={inBonus:0.00} outside={outBonus:0.00} delta={outBonus - inBonus:0.00} walls={KingdomEffects.WallCount} hunt={RunManager.Stats.HuntDrive}");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(inside);
+                UnityEngine.Object.Destroy(outside);
+            }
+        }
+
+        /// <summary>血月城垣：对最高血的城墙打 16 点，期望收成 12（-25%），打完把血量放回去。</summary>
+        private static void HitDebugWall()
+        {
+            Wall wall = null;
+            Damageable d = null;
+            var best = -1;
+            foreach (var w in GameAccess.FindAll<Wall>())
+            {
+                if (w == null)
+                    continue;
+                var hp = w._damageable != null ? w._damageable : w.GetComponent<Damageable>();
+                if (hp == null || !hp.useHitPoints || hp.isDead || hp.hitPoints <= best)
+                    continue;
+                best = hp.hitPoints;
+                wall = w;
+                d = hp;
+            }
+            if (d == null)
+            {
+                foreach (var w in Resources.FindObjectsOfTypeAll<Wall>())
+                {
+                    if (w == null || w.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(w.gameObject, new Vector3(0f, 0f, 0f), Quaternion.identity);
+                    wall = go.GetComponent<Wall>();
+                    d = wall != null ? (wall._damageable != null ? wall._damageable : wall.GetComponent<Damageable>()) : go.GetComponent<Damageable>();
+                    RogueLog.Info("[mail] spawned wall " + go.name);
+                    break;
+                }
+            }
+            if (d == null || !d.useHitPoints)
+            {
+                RogueLog.Info("[mail] no wall");
+                return;
+            }
+            const int amount = 16;
+            var original = d.hitPoints;
+            d.hitPoints = 40;
+            var src = new GameObject("mail-test");
+            try
+            {
+                for (var i = 0; i < 8; i++)
+                {
+                    d.hitPoints = 40;
+                    d.ReceiveDamage(amount, src, DamageSource.Troll);
+                    var delta = 40 - d.hitPoints;
+                    if (delta > 0)
+                    {
+                        RogueLog.Info($"[mail] wall {wall.name} L{wall.level} dealt {amount} delta={delta} redMoon={RunManager.IsRedMoon} rampart={RunManager.Stats.BloodRampart}");
+                        return;
+                    }
+                }
+                RogueLog.Info($"[mail] wall all 8 hits blocked rampart={RunManager.Stats.BloodRampart}");
+            }
+            finally
+            {
+                d.hitPoints = original;
+                UnityEngine.Object.Destroy(src);
+            }
+        }
+
+        internal static int KillCoinCap(RogueStats s)
+        {
+            if (s == null)
+                return 0;
+            var coinCap = 0;
+            if (s.NightKillCoinChance > 0f)
+                coinCap += Mathf.Max(1, Mathf.RoundToInt(s.NightKillCoinChance / 0.1f)) * 4;
+            if (s.ArrowKillCoinChance > 0f)
+                coinCap += 4;
+            if (s.KnightKillCoinChance > 0f)
+                coinCap += Mathf.Max(4, Mathf.RoundToInt(s.KnightKillCoinChance * 8f));
+            return coinCap;
+        }
+
+        /// <summary>把夜袭赏金填到当日上限，确认下一笔会被同一条上限挡住。</summary>
+        public static void DebugKillCap()
+        {
+            var s = RunManager.Stats;
+            var run = RunManager.Run;
+            if (s == null || run == null)
+            {
+                RogueLog.Info("[review] kill-coin: no run");
+                return;
+            }
+            s.NightKillCoinChance = Mathf.Max(s.NightKillCoinChance, 0.1f);
+            var cap = KillCoinCap(s);
+            run.KillCoinDay = run.DawnCount;
+            run.KillCoinsToday = cap;
+            var blocked = cap > 0 && run.KillCoinsToday >= cap;
+            RogueLog.Info($"[review] kill-coin cap={cap} filled={run.KillCoinsToday} nextBlocked={blocked}");
+        }
 
         public static void Patch(Harmony harmony)
         {
@@ -76,6 +1143,15 @@ namespace KingdomRogue.Systems
                         {
                             mods.Add(s.WildlifeDamageMult);
                             mods.Mult *= s.WildlifeDamageX;
+                            if (s.WildlifeDamageBonus > 0)
+                                __0 += s.WildlifeDamageBonus;
+                            // 围猎：人在城墙外打野生动物时，再 +20% 双倍概率。没有城墙不算。
+                            if (s.HuntDrive)
+                            {
+                                var atk = ResolveAttacker(__1);
+                                if (atk != null && KingdomEffects.OutsideWalls(atk.transform.position.x))
+                                    mods.Bonus += 0.2f;
+                            }
                         }
                         __0 = ResolveOutgoing(__0, mods, out roll, out var multiple);
                         BondEffects.OnOutgoingHit(ResolveAttacker(__1), multiple);
@@ -127,6 +1203,14 @@ namespace KingdomRogue.Systems
                 var raw = __0;
                 if (ResolveIncoming(ref __0, IncomingMods(victim, wall), out var hitRoll))
                     __0 = 0;
+                else if (__0 > 0 && BondEffects.BloodNight)
+                {
+                    var bs = RunManager.Stats;
+                    if (wall != null && bs.BloodRampart)
+                        __0 = Math.Max(1, Mathf.RoundToInt(__0 * 0.75f));
+                    else if (wall == null && bs.BloodMail)
+                        __0 = Math.Max(1, Mathf.RoundToInt(__0 / 1.4f));
+                }
                 if (Plugin.LogDamage.Value)
                     RogueLog.Info(wall != null
                         ? $"[dmg] wall {wall.name} L{wall.level} hp={__instance.hitPoints} hit {raw}->{__0} {hitRoll}"
@@ -136,7 +1220,7 @@ namespace KingdomRogue.Systems
                     var s = RunManager.Stats;
                     if (s.WallThorns)
                         Thorns(__1, victim);
-                    if (s.WallUndying && __0 > 0 && KingdomEffects.TryUndying(wall, __instance, __0))
+                    if (s.DailyRevive && KingdomEffects.TryUndying(wall, __instance, __0))
                         return false;
                 }
                 else
@@ -148,7 +1232,7 @@ namespace KingdomRogue.Systems
                         // 反伤: any melee hit that was not cancelled by protection reflects, even a blocked one.
                         if (s.KnightThorns > 0 && IsMeleeHit(__2))
                             KnightThornsHit(__1, victim);
-                        if (s.KnightUndying && __0 > 0 && KingdomEffects.TryUndyingKnight(__instance, __0))
+                        if (s.DailyRevive && KingdomEffects.TryUndyingKnight(__instance, __0))
                             return false;
                     }
                     else if (RunManager.Stats.SquadShare && RunManager.Stats.KnightThorns > 0 && IsMeleeHit(__2) && EliteUnits.IsSquadSpecial(victim))
@@ -187,6 +1271,8 @@ namespace KingdomRogue.Systems
                 var run = RunManager.Run;
                 var s = RunManager.Stats;
 
+                if (kingdomTarget)
+                    Promotions.OnDied(go);
                 if (!kingdomTarget)
                 {
                     if (s.MartyrKnights && go.GetComponent<Knight>() != null)
@@ -211,13 +1297,34 @@ namespace KingdomRogue.Systems
                     chance += s.KnightKillCoinChance;
                 if (!wildlife && RunManager.IsNight)
                     chance += s.NightKillCoinChance;
+                var coinCap = KillCoinCap(s);
+                if (run.KillCoinDay != run.DawnCount)
+                {
+                    run.KillCoinDay = run.DawnCount;
+                    run.KillCoinsToday = 0;
+                }
+                if (coinCap > 0 && run.KillCoinsToday >= coinCap)
+                    chance = 0f;
                 if (Plugin.LogDamage.Value)
-                    RogueLog.Info($"[dmg] kill {go.name} src={__2} night={RunManager.IsNight} coinChance={chance:P0}");
+                    RogueLog.Info($"[dmg] kill {go.name} src={__2} night={RunManager.IsNight} coinChance={chance:P0} coinCap={run.KillCoinsToday}/{coinCap}");
                 if (chance > 0f && UnityEngine.Random.value < chance)
                 {
-                    GameAccess.DropCoin(__instance.transform.position);
-                    if (Plugin.LogDamage.Value)
-                        RogueLog.Info($"[dmg] kill coin from {__instance.name} (chance {chance:P0})");
+                    var pos = __instance.transform.position;
+                    var inside = KingdomEffects.InsideWalls(pos.x);
+                    if (inside)
+                    {
+                        GameAccess.DropCoin(pos);
+                        RogueLog.Info($"[dmg] kill coin from {__instance.name} to=entity (chance {chance:P0})");
+                    }
+                    else
+                    {
+                        Player nearest = null;
+                        try { nearest = GameAccess.Kingdom?.GetNearestPlayer(pos.x); } catch { }
+                        nearest ??= GameAccess.MainPlayer();
+                        GameAccess.GiveCoins(nearest, 1);
+                        RogueLog.Info($"[dmg] kill coin from {__instance.name} to=purse player={GameAccess.PlayerIndex(nearest)} (chance {chance:P0})");
+                    }
+                    run.KillCoinsToday++;
                 }
                 if (!wildlife)
                     BondEffects.OnEnemyKilled(go);
@@ -227,6 +1334,7 @@ namespace KingdomRogue.Systems
                     BondEffects.OnWildlifeKilled(go, run);
                     if ((__2 & DamageSource.Arrow) != 0)
                         HuntEffects.OnArcherHunt(ResolveAttacker(__1), s);
+                    Promotions.OnHuntKill(ResolveAttacker(__1));
                 }
             }
             catch (Exception ex)
@@ -316,6 +1424,8 @@ namespace KingdomRogue.Systems
             if (d == null || d.isDead)
                 return;
             var dmg = KnightThornsDamage(RunManager.Stats);
+            if (Promotions.IsPromoted(knight))
+                dmg += 1;
             if (half && dmg > 0)
                 dmg = Math.Max(1, (int)Math.Round(dmg / 2.0, MidpointRounding.AwayFromZero));
             if (dmg <= 0)
@@ -362,6 +1472,19 @@ namespace KingdomRogue.Systems
         }
 
         private static float _lastKingDist = -1f;
+        private static bool _lastStandHit;
+        public static float LastBonus { get; private set; }
+        public static float LastMult { get; private set; }
+        public static bool HasLastBonus { get; private set; }
+
+        /// <summary>F6 line. Uses the last resolved outgoing bonus so it matches the combat log; before any hit, the standing global bonus.</summary>
+        public static string ExpectationText()
+        {
+            var s = RunManager.Stats;
+            var bonus = HasLastBonus ? LastBonus : Math.Max(0f, (s?.GlobalOutgoingMult ?? 1f) - 1f);
+            var note = HasLastBonus ? "" : "　<color=#9E9E9E>尚未打出伤害，这是常驻加成；打出后改为最近一次</color>";
+            return $"<b>加成合计</b> +{bonus * 100f:0}%　<b>总伤害倍率期望</b> ×{1f + bonus:0.##}（暴击另计）{note}";
+        }
 
         /// <summary>登陆战: the night after landing on a new island.</summary>
         private static bool LandingBattleNow => RunManager.Stats.LandingBattle && RunManager.IsNight && RunManager.Run is { LandingBattleTonight: true };
@@ -393,12 +1516,13 @@ namespace KingdomRogue.Systems
 
         private static HitMods OutgoingMods(GameObject damager, DamageSource source, GameObject victim)
         {
+            _lastStandHit = false;
             var s = RunManager.Stats;
             var run = RunManager.Run;
             var m = new HitMods { Mult = 1f };
             m.Add(s.GlobalOutgoingMult);
             if (s.BloodPact && run != null)
-                m.Bonus += 0.08f * run.RedMoonsSurvived;
+                m.Bonus += Mathf.Min(0.3f, 0.1f * run.RedMoonsSurvived);
             if (RunManager.IsNight)
             {
                 m.Add(s.NightOutgoingMult);
@@ -415,9 +1539,28 @@ namespace KingdomRogue.Systems
             var attacker = ResolveAttacker(damager);
             var elite = EliteUnits.KindOf(attacker);
             var origin = attacker != null ? attacker : damager;
-            var player = GameAccess.MainPlayer();
-            _lastKingDist = origin != null && player != null ? Mathf.Abs(origin.transform.position.x - player.transform.position.x) : -1f;
-            var nearKing = _lastKingDist >= 0f && _lastKingDist <= 8f;
+            _lastKingDist = -1f;
+            var nearKing = false;
+            var allBroke = true;
+            var anyPlayer = false;
+            if (origin != null)
+            {
+                foreach (var p in GameAccess.ActivePlayers())
+                {
+                    if (p == null)
+                        continue;
+                    anyPlayer = true;
+                    if (GameAccess.Coins(p) > 0)
+                        allBroke = false;
+                    var dist = Mathf.Abs(origin.transform.position.x - p.transform.position.x);
+                    if (_lastKingDist < 0f || dist < _lastKingDist)
+                        _lastKingDist = dist;
+                    if (dist <= 8f)
+                        nearKing = true;
+                }
+            }
+            if (!anyPlayer)
+                allBroke = false;
 
             // Map-bound unit cards: no DamageSource exists for these units, so look at who is attacking (stars/arrows resolve to their shooter).
             if (origin != null)
@@ -446,7 +1589,7 @@ namespace KingdomRogue.Systems
                 if (elite == EliteKind.Marksman)
                     m.Mult *= s.MarksmanDamageMult;
                 if (run != null && run.SacrificeActive)
-                    m.Bonus += 0.6f;
+                    m.Bonus += 0.25f;
                 var squadArcher = s.KnightArcherDamageMult > 1f || s.SquadArcherPortalMult > 1f;
                 var archer = squadArcher && attacker != null ? attacker.GetComponent<Archer>() : null;
                 if (archer != null && archer.HasKnight())
@@ -456,7 +1599,7 @@ namespace KingdomRogue.Systems
                     if (s.SquadArcherPortalMult > 1f && victim != null && IsPortal(victim))
                         m.Add(s.SquadArcherPortalMult);
                 }
-                var crit = s.CritChance + (s.PerfectAim && s.BlessArcher ? 0.15f : 0f);
+                var crit = s.CritChance;
                 if (crit > 0f && UnityEngine.Random.value < crit)
                 {
                     m.Mult *= s.CritMult;
@@ -465,11 +1608,16 @@ namespace KingdomRogue.Systems
             }
             if ((source & DamageSource.Knight) != 0)
                 m.Add(s.KnightDamageMult);
-            if ((source & (DamageSource.Bolt | DamageSource.Pike)) != 0)
+            if ((source & DamageSource.Bolt) != 0)
             {
                 m.Add(s.SiegeDamageMult);
-                m.Bonus += s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3);
                 m.Mult *= s.EngineerDamageX;
+            }
+            if ((source & DamageSource.Pike) != 0)
+            {
+                m.Add(s.PikeDamageMult);
+                m.Bonus += Mathf.Min(0.5f, s.PikePerThreeFarmers * (StatApplier.FarmerCount / 3));
+                m.Mult *= s.PikeArsenalX;
             }
             if ((source & DamageSource.BoulderFriendly) != 0)
             {
@@ -480,12 +1628,18 @@ namespace KingdomRogue.Systems
                 m.Mult *= s.RoyalArtilleryMult;
             if ((source & DamageSource.Fire) != 0)
                 m.Mult *= s.FireDamageMult;
-            if (s.LastStand && nearKing && GameAccess.Coins(player) == 0)
+            if (s.LastStand && nearKing && allBroke)
+            {
                 m.Bonus += 0.5f;
+                _lastStandHit = true;
+            }
 
+            // 战旗：人在任意一面旗的范围内只加一次，多面旗不叠加。圣骑士把这一次加成翻倍。
             if (origin != null && StructureManager.InBannerAura(origin.transform.position.x))
                 m.Bonus += elite == EliteKind.Paladin && s.BannerDoubleOnPaladin ? 0.8f : 0.4f;
             m.Bonus += BondEffects.CritBonus(origin);
+            if (s.IronKingdomMult > 1f)
+                m.Mult *= s.IronKingdomMult;
             return m;
         }
 
@@ -541,7 +1695,10 @@ namespace KingdomRogue.Systems
             var k = RollMultiple(m.Bonus, out var r1);
             multiple = k;
             d *= k;
-            roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}" : "";
+            LastBonus = m.Bonus;
+            HasLastBonus = true;
+            LastMult = m.Mult;
+            roll = log ? $"x{m.Mult:0.##}{(m.Crit ? "(crit)" : "")} bonus={m.Bonus * 100f:0}% roll={(r1 < 0f ? "-" : r1.ToString("0.00"))}->x{k}{(_lastStandHit ? " laststand" : "")}" : "";
             if (m.Reduce > 0f)
             {
                 var r2 = UnityEngine.Random.value;

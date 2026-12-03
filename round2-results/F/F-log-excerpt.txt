@@ -1,0 +1,22 @@
+﻿[Info   :KingdomRogue] Run loaded for ch0_c2: picks=19 dawns=15 pending=1
+[Info   :KingdomRogue] [synergy] points: 骑士=2(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=5(Ⅰ✔Ⅱ·) 铁壁=8(Ⅰ✔Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航海=2(Ⅰ·Ⅱ·) 国库=10(Ⅰ✔Ⅱ·) 丰收=15(Ⅰ✔Ⅱ✔) 国库=10 丰收=15 econ=25 purseLevel=4
+[Info   :KingdomRogue] [stats] dawn=15 picks=20 drafts=0 redMoons=0 loan=0 night=False redMoon=False econPoints=25 purseLevel=4 spare=180 knightThornsDmg=0 land=1 coins=73 coins1P=73 coins2P=0 gems1P=0 gems2P=0  walls=0 strongWalls=0 farmlands=14 kingX=42.0
+[Info   :KingdomRogue] [stats] picks: knight_squire,unit_militia,war_wall,war_wall,eco_hermes,eco_interest,eco_morale,eco_windfall,eco_guild,fus_plenty,harvest_lumber,harvest_market,build_bless_archer,fus_farmtax,fus_landtax,harvest_market,voy_supply,war_range,war_wall,fus_parapet
+[Info   :KingdomRogue] [synergy] points: 骑士=2(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=5(Ⅰ✔Ⅱ·) 铁壁=8(Ⅰ✔Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航海=2(Ⅰ·Ⅱ·) 国库=10(Ⅰ✔Ⅱ·) 丰收=15(Ⅰ✔Ⅱ✔) 国库=10 丰收=15 econ=25 purseLevel=4
+[Info   :KingdomRogue] Sail away with Worker=3
+[Info   :KingdomRogue] Land changed 1 -> 0 (new=False, visited=[0,1])
+[Info   :KingdomRogue] Landing #3 (new=False) with Worker=3
+[Info   :KingdomRogue] [stats] dawn=15 picks=20 drafts=0 redMoons=0 loan=0 night=False redMoon=False econPoints=25 purseLevel=4 spare=180 knightThornsDmg=0 land=0 coins=60 coins1P=60 coins2P=0 gems1P=0 gems2P=0  walls=0 strongWalls=0 farmlands=18 kingX=164.2
+[Info   :KingdomRogue] [stats] picks: knight_squire,unit_militia,war_wall,war_wall,eco_hermes,eco_interest,eco_morale,eco_windfall,eco_guild,fus_plenty,harvest_lumber,harvest_market,build_bless_archer,fus_farmtax,fus_landtax,harvest_market,voy_supply,war_range,war_wall,fus_parapet
+[Info   :KingdomRogue] [synergy] points: 骑士=2(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=5(Ⅰ✔Ⅱ·) 铁壁=8(Ⅰ✔Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航海=2(Ⅰ·Ⅱ·) 国库=10(Ⅰ✔Ⅱ·) 丰收=15(Ⅰ✔Ⅱ✔) 国库=10 丰收=15 econ=25 purseLevel=4
+[Info   :KingdomRogue] [stats] dawn=15 picks=20 drafts=0 redMoons=0 loan=0 night=False redMoon=False econPoints=25 purseLevel=4 spare=180 knightThornsDmg=0 land=0 coins=60 coins1P=60 coins2P=0 gems1P=0 gems2P=0  walls=0 strongWalls=0 farmlands=18 kingX=164.2
+[Info   :KingdomRogue] [stats] picks: knight_squire,unit_militia,war_wall,war_wall,eco_hermes,eco_interest,eco_morale,eco_windfall,eco_guild,fus_plenty,harvest_lumber,harvest_market,build_bless_archer,fus_farmtax,fus_landtax,harvest_market,voy_supply,war_range,war_wall,fus_parapet
+[Info   :KingdomRogue] [synergy] points: 骑士=2(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=5(Ⅰ✔Ⅱ·) 铁壁=8(Ⅰ✔Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航海=2(Ⅰ·Ⅱ·) 国库=10(Ⅰ✔Ⅱ·) 丰收=15(Ⅰ✔Ⅱ✔) 国库=10 丰收=15 econ=25 purseLevel=4
+[Info   :KingdomRogue] Run abandoned (manual reset): ch0_c2 id=13027524 dawns=15 picks=20 negatives=6 equivDays=26.16
+[Info   :KingdomRogue] Run loaded for ch0_c2: picks=0 dawns=0 pending=1
+[Info   :KingdomRogue] [stats] dawn=0 picks=0 drafts=1 redMoons=0 loan=0 night=False redMoon=True econPoints=0 purseLevel=0 spare=0 knightThornsDmg=0 land=0 coins=65 coins1P=65 coins2P=0 gems1P=0 gems2P=0  walls=0 strongWalls=0 farmlands=18 kingX=164.2
+[Info   :KingdomRogue] [synergy] points: 骑士=0(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=0(Ⅰ·Ⅱ·) 铁壁=0(Ⅰ·Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航海=0(Ⅰ·Ⅱ·) 国库=0(Ⅰ·Ⅱ·) 丰收=0(Ⅰ·Ⅱ·) 国库=0 丰收=0 econ=0 purseLevel=0
+[Info   :KingdomRogue] Run abandoned (manual reset): ch0_c2 id=a03f5501 dawns=0 picks=2 negatives=0 equivDays=26
+[Info   :KingdomRogue] Run loaded for ch0_c2: picks=0 dawns=0 pending=1
+[Info   :KingdomRogue] [stats] dawn=0 picks=0 drafts=0 redMoons=0 loan=0 night=False redMoon=True econPoints=0 purseLevel=0 spare=0 knightThornsDmg=0 land=0 coins=63 coins1P=63 coins2P=0 gems1P=0 gems2P=0  walls=0 strongWalls=0 farmlands=18 kingX=164.2
+[Info   :KingdomRogue] [synergy] points: 骑士=0(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=0(Ⅰ·Ⅱ·) 铁壁=0(Ⅰ·Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航海=0(Ⅰ·Ⅱ·) 国库=0(Ⅰ·Ⅱ·) 丰收=0(Ⅰ·Ⅱ·) 国库=0 丰收=0 econ=0 purseLevel=0

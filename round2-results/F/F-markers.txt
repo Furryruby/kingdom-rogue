@@ -1,0 +1,4 @@
+=== BATCH F START 2026-11-30T13:51:50.2931536+08:00 ===
+F-negatives-toast-long from computer-1796017822246-d85194.webp
+Land changed 1 -> 0 (new=False, visited=[0,1])
+Landing #3 (new=False) with Worker=3

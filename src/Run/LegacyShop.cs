@@ -48,7 +48,7 @@ namespace KingdomRogue.Run
         public static readonly IReadOnlyList<LegacyItem> Items = new List<LegacyItem>
         {
             new() { Id = Gold, Name = "王室金库", Prices = new[] { 5, 10, 15, 20, 25 },
-                Desc = n => $"开局 +5 金币/级（当前 +{5 * n}）" },
+                Desc = n => $"开局合计 +{5 * n} 金币（双人平分，余数给 1P）" },
             new() { Id = Draft, Name = "预言之卡", Prices = new[] { 15, 40 },
                 Desc = n => $"开局多 1 次抽卡/级（当前 +{n}）" },
             new() { Id = Reroll, Name = "命运丝线", Prices = new[] { 5, 10, 15, 20 },
@@ -220,9 +220,9 @@ namespace KingdomRogue.Run
             var gold = 5 * Level(Gold);
             if (gold > 0)
             {
-                foreach (var p in GameAccess.ActivePlayers())
-                    GameAccess.GiveCoins(p, gold);
-                lines.Add($"+{gold} 金币");
+                var split = Systems.CoopPayout.Give(gold);
+                lines.Add($"+{gold} 金币（{split.a}/{split.b}）");
+                RogueLog.Info($"[legacy] gold total={gold} -> {split.a}/{split.b}");
             }
             var drafts = Level(Draft);
             if (drafts > 0)

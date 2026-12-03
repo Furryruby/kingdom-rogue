@@ -1,0 +1,26 @@
+﻿
+[Info   :KingdomRogue] [debug] set harvest_lumber=2
+[Info   :KingdomRogue] [debug] set harvest_market=2
+[Info   :KingdomRogue] [debug] set harvest_soil=2
+[Info   :KingdomRogue] [debug] set harvest_granary=1
+[Info   :KingdomRogue] [debug] set harvest_tireless=1
+[Info   :KingdomRogue] [synergy] points: 骑士=0(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=0(Ⅰ·Ⅱ·) 铁壁=0(Ⅰ·Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航
+海=0(Ⅰ·Ⅱ·) 国库=0(Ⅰ·Ⅱ·) 丰收=16(Ⅰ✔Ⅱ✔) 国库=0 丰收=16 econ=16 purseLevel=2
+[Info   :KingdomRogue] [synergy] points: 骑士=0(Ⅰ·Ⅱ·) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=0(Ⅰ·Ⅱ·) 铁壁=0(Ⅰ·Ⅱ·) 攻城=0(Ⅰ·Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 血月=0(Ⅰ·Ⅱ·) 航
+海=0(Ⅰ·Ⅱ·) 国库=0(Ⅰ·Ⅱ·) 丰收=16(Ⅰ✔Ⅱ✔) 国库=0 丰收=16 econ=16 purseLevel=2
+[Info   :KingdomRogue] [bond] tiers hunt=0 blood=0 crown=0 treasury=0 voyage=0; hunt rabbit=0 deer=0 value=0%; bloodNig
+ht=False; pay dawn=-1 today=False bank=88; guards L=0 R=0 land=-1; voyage islands=0 critIslands=0 supply land=-1 until=
+0; royal speed=0% total atkspd=0%; harvest tier=2 ground=0 heldHere=0 live=0 
+[Info   :KingdomRogue] [farm] farmers=4 farmlands=22 yields=[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6] | Farmhouse2_
+norselands(Clone)@-37 lv=2 max=8 curMax=8 farmlands=8 active=True; Farmhouse2_norselands(Clone)@60 lv=2 max=8 curMax=8 
+farmlands=8 active=True; Farmhouse2_norselands(Clone)@14 lv=2 max=8 curMax=8 farmlands=6 active=True
+[Info   :KingdomRogue] [bond] harvest armor dropped at x=8 (farm)
+[Info   :KingdomRogue] [bond] harvest special coin #1 dropped at x=8 (farm)
+[Info   :KingdomRogue] [bond] special coin #1 assigned to Squire_norselands P2 [73] dist=21 (squire, coins 6/6, deadlin
+e 85s)
+[Info   :KingdomRogue] Debug: clock speed x20
+[Info   :KingdomRogue] [bond] harvest special coin #1 picked by Squire_norselands P2 [73] cap 6->12 atk 4->6 portal 1->
+3 (holds 1, coins 6)
+[Info   :KingdomRogue] Debug: clock speed x1
+
+

@@ -1,0 +1,13 @@
+[Warning:KingdomRogue] [crew] worker-cap hooks disabled: patching them crashes the runtime
+[Info   :KingdomRogue] [elite] charges reset on land -1
+[Info   :KingdomRogue] [elite] charges reset on land 1
+[Info   :KingdomRogue] Unknown card id skipped: war_trueaim
+[Info   :KingdomRogue] Unknown card id skipped: war_trueaim
+[Info   :KingdomRogue] [synergy] initial points: 骑士=9(Ⅰ✔Ⅱ·) 狩猎=2(Ⅰ·Ⅱ·) 箭雨=4(Ⅰ·Ⅱ·) 铁壁=7(Ⅰ✔Ⅱ·) 墨守=5(Ⅰ✔Ⅱ·) 王权=0(Ⅰ·Ⅱ·) 航海=0(Ⅰ·Ⅱ·) 国库=0(Ⅰ·Ⅱ·) 丰收=2(Ⅰ·Ⅱ·) 国库=0 丰收=2 econ=4 purseLevel=0
+[Info   :KingdomRogue] [elite] restore none
+[Info   :KingdomRogue] [debug] set crown_dog=1
+[Info   :KingdomRogue] [debug] set crown_hermit=1
+[Info   :KingdomRogue] [elite] save snapshot 0
+[Info   :KingdomRogue] [elite] save snapshot 0
+[Info   :KingdomRogue] [elite] save snapshot 0
+[Info   :KingdomRogue] [elite] save snapshot 0

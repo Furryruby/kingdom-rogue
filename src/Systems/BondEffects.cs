@@ -23,10 +23,10 @@ namespace KingdomRogue.Systems
         private const float PaySpeed = 0.3f;
         public const int GuardRespawnDays = 4;
         private const float GuardOffset = 6f, GuardArcherRange = 12f;
-        private const float IslandSpeed = 0.04f, IslandCrit = 0.04f;
-        private const int SupplyDays = 3, SupplyCoins = 10;
 
         private static float _royalSpeed;
+        /// <summary>Last speed we handed back for this mover. The game re-passes that value on the next SetGoal; multiplying again ramps speed and hitches every few steps.</summary>
+        private static readonly Dictionary<int, float> RoyalScaled = new();
         /// <summary>A retaliation wave (复仇血月) was spawned; counts as a blood-moon night until the next dawn.</summary>
         private static bool _retaliation;
         private static bool _bloodOn, _supplyOn;
@@ -36,6 +36,7 @@ namespace KingdomRogue.Systems
         public static void Reset()
         {
             _royalSpeed = 0f;
+            RoyalScaled.Clear();
             _retaliation = false;
             _bloodOn = _supplyOn = false;
             _loggedSpeed = -1f;
@@ -103,8 +104,7 @@ namespace KingdomRogue.Systems
                     b += BloodSpeed;
                 if (TierOf(School.Treasury) >= 1 && PaidToday(run))
                     b += PaySpeed;
-                if (TierOf(School.Voyage) >= 1)
-                    b += IslandSpeed * run.BondVoyageIslands;
+                b += RunManager.Stats.IslandLogBonus;
                 return b;
             }
         }
@@ -120,8 +120,7 @@ namespace KingdomRogue.Systems
                 b += HuntValue(run);
             if (TierOf(School.Blood) >= 2 && BloodNight)
                 b += BloodCrit;
-            if (TierOf(School.Voyage) >= 2)
-                b += IslandCrit * run.BondVoyageCritIslands;
+            b += RunManager.Stats.IslandLogBonus;
             if (TierOf(School.Crown) >= 1 && origin != null && NearMonarch(origin.transform.position.x, RoyalRange))
                 b += RoyalCrit;
             return b;
@@ -160,7 +159,7 @@ namespace KingdomRogue.Systems
                 RoyalSpeed(__instance, ref __1);
         }
 
-        // The bonus is taken when the game sets a speed, so a unit keeps it until its next speed change.
+        // Apply once per move order. Repeating SetGoal must not multiply the already-scaled speed.
         private static void RoyalSpeed(Mover m, ref float speed)
         {
             if (m == null || speed == 0f || !RunManager.HasRun)
@@ -169,7 +168,15 @@ namespace KingdomRogue.Systems
             {
                 if (!DifficultyHooks.IsFighter(m) || !NearMonarch(m.transform.position.x, RoyalRange))
                     return;
+                if (m.GetComponentInParent<Steed>() != null || m.GetComponentInParent<Player>() != null)
+                    return;
+                var id = m.GetInstanceID();
+                if (RoyalScaled.TryGetValue(id, out var prev) && Mathf.Abs(speed - prev) < 0.05f)
+                    return;
                 var to = speed * (1f + _royalSpeed);
+                if (RoyalScaled.Count > 4096)
+                    RoyalScaled.Clear();
+                RoyalScaled[id] = to;
                 if (_speedLogs++ < 10)
                     RogueLog.Info($"[bond] crown speed {m.name} {speed:0.###} -> {to:0.###} (+{_royalSpeed * 100f:0}%, within {RoyalRange:0} of a monarch)");
                 speed = to;
@@ -338,6 +345,25 @@ namespace KingdomRogue.Systems
         /// <summary>Land on which <see cref="Guards"/> hold live references (int.MinValue after a load / reset).</summary>
         private static int _guardLand = int.MinValue;
 
+        private static bool TryCastleX(out float x)
+        {
+            var castle = GameAccess.Kingdom?.castle;
+            if (castle != null)
+            {
+                x = castle.transform.position.x;
+                return true;
+            }
+            foreach (var p in GameAccess.FindAll<Payable>(true))
+            {
+                if (p == null || p.name == null || !p.name.StartsWith("Castle"))
+                    continue;
+                x = p.transform.position.x;
+                return true;
+            }
+            x = 0f;
+            return false;
+        }
+
         private static string SideName(int i) => i == 0 ? "left" : "right";
         private static string SideCn(int i) => i == 0 ? "左" : "右";
         private static int Due(RunState run, int i) => i == 0 ? run.GuardLeftDue : run.GuardRightDue;
@@ -357,15 +383,64 @@ namespace KingdomRogue.Systems
             catch { return false; }
         }
 
+        /// <summary>左侧卫队骑士算阵亡，确认 4 天后才补，补的那天会重新排队。测完把日期和卫队状态放回去。</summary>
+        public static void DebugGuardRespawn()
+        {
+            var run = RunManager.Run;
+            var s = RunManager.Stats;
+            if (run == null || s == null)
+                return;
+            if (!TryCastleX(out _))
+            {
+                RogueLog.Info($"[bond] guard respawn: no castle kingdom={(GameAccess.Kingdom != null)}");
+                return;
+            }
+            var tier = s.BondTiers[(int)School.Treasury];
+            var dawn = run.DawnCount;
+            var left = run.GuardLeftDue;
+            var right = run.GuardRightDue;
+            var land = run.GuardLand;
+            var queued = UnitSpawner.PendingCount;
+            try
+            {
+                s.BondTiers[(int)School.Treasury] = 2;
+                var here = GameAccess.CurrentLand;
+                run.GuardLand = here;
+                _guardLand = here;
+                Guards[0].Clear();
+                SetDue(run, 0, -1);
+                SetDue(run, 1, dawn + 100);
+                GuardTick(run, s);
+                var due = run.GuardLeftDue;
+                RogueLog.Info($"[bond] lost due={due} expect={dawn + GuardRespawnDays}");
+                GuardTick(run, s);
+                var waited = UnitSpawner.PendingCount - queued;
+                RogueLog.Info($"[bond] same dawn due={run.GuardLeftDue} queued={waited}");
+                run.DawnCount = due;
+                GuardTick(run, s);
+                RogueLog.Info($"[bond] respawn dawn due={run.GuardLeftDue} queued={UnitSpawner.PendingCount - queued}");
+            }
+            finally
+            {
+                UnitSpawner.CancelPending();
+                run.DawnCount = dawn;
+                run.GuardLeftDue = left;
+                run.GuardRightDue = right;
+                run.GuardLand = land;
+                _guardLand = int.MinValue;
+                Guards[0].Clear();
+                s.BondTiers[(int)School.Treasury] = tier;
+                RunManager.SaveNow();
+            }
+        }
+
         private static void GuardTick(RunState run, RogueStats s)
         {
             if (s.BondTiers[(int)School.Treasury] < 2)
                 return;
-            var castle = GameAccess.Kingdom?.castle;
-            if (castle == null)
+            if (!TryCastleX(out var cx))
                 return;
             var land = GameAccess.CurrentLand;
-            var cx = castle.transform.position.x;
             if (run.GuardLand >= 0)
                 run.GuardLands.Add(run.GuardLand);
             if (run.GuardLand != land)
@@ -523,33 +598,11 @@ namespace KingdomRogue.Systems
 
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
-            if (!newLand)
-                return;
-            var tier = s.BondTiers[(int)School.Voyage];
-            if (tier < 1)
-                return;
-            run.SupplyLand = GameAccess.CurrentLand;
-            run.SupplyUntilDawn = run.DawnCount + SupplyDays;
-            run.BondVoyageIslands++;
-            if (tier >= 2)
-                run.BondVoyageCritIslands++;
-            RunManager.MarkDirty();
-            GameAccess.GiveCoins(GameAccess.MainPlayer(), SupplyCoins);
-            RogueLog.Info($"[bond] voyage landing on land {run.SupplyLand}: +{SupplyCoins} coins, prices -1 until dawn {run.SupplyUntilDawn}; " +
-                          $"islands={run.BondVoyageIslands} -> atkspd +{IslandSpeed * run.BondVoyageIslands * 100f:0}%" +
-                          (tier >= 2 ? $", crit islands={run.BondVoyageCritIslands} -> crit +{IslandCrit * run.BondVoyageCritIslands * 100f:0}%" : ""));
-            RunManager.Push($"远航补给：+{SupplyCoins} 金币，{SupplyDays} 天内建筑与招募价格 -1；航海攻速累计 +{IslandSpeed * run.BondVoyageIslands * 100f:0}%",
-                RunManager.SchoolColor(School.Voyage), 8f);
+            // 航海羁绊改成加船位，不再在城堡旁送人。
         }
 
-        /// <summary>远航补给: coins taken off every building / upgrade / recruit price right now (StatApplier.ApplyDiscount).</summary>
-        public static int SupplyCut(RogueStats s)
-        {
-            var run = RunManager.Run;
-            if (!RunManager.HasRun || s.NoDiscounts || s.BondTiers[(int)School.Voyage] < 1)
-                return 0;
-            return run.SupplyLand >= 0 && run.SupplyLand == GameAccess.CurrentLand && run.DawnCount < run.SupplyUntilDawn ? 1 : 0;
-        }
+        /// <summary>远航补给的降价已经挪进卡牌，羁绊不再改价格。</summary>
+        public static int SupplyCut(RogueStats s) => 0;
 
         // ───────────── per second (from SynergyEffects.Tick) ─────────────
 
@@ -607,12 +660,12 @@ namespace KingdomRogue.Systems
                 case School.Hunt:
                     var v = HuntValue(run) * 100f;
                     return $"本局已累计：兔子 {run.BondHuntRabbits}、鹿 {run.BondHuntDeer} → 攻速 +{v:0.#}%" + (tier >= 2 ? $"、双倍伤害 +{v:0.#}%" : "") +
-                           (tier < 1 ? "（未达到 3 点，暂停累计）" : "");
+                           (tier < 1 ? "（未达到 5 点，暂停累计）" : "");
                 case School.Blood:
                     return tier < 1 ? null : BloodNight ? "今晚是血月夜，羁绊生效中" : "今晚不是血月夜";
                 case School.Voyage:
-                    var supply = SupplyCut(RunManager.Stats) > 0 ? $"；远航补给降价中（第 {run.SupplyUntilDawn} 个黎明结束）" : "";
-                    return $"已计入新岛：攻速 {run.BondVoyageIslands} 座 → +{IslandSpeed * run.BondVoyageIslands * 100f:0}%，双倍伤害 {run.BondVoyageCritIslands} 座 → +{IslandCrit * run.BondVoyageCritIslands * 100f:0}%{supply}";
+                    var brought = run.VoyageBroughtLands != null ? run.VoyageBroughtLands.Count : 0;
+                    return tier < 1 ? null : $"已送过人的岛 {brought} 座（每座一次：2 弓手 + 2 工人" + (tier >= 2 ? "，另加 2 农民和 1 支骑士小队" : "") + "）";
                 case School.Treasury:
                     if (tier < 1)
                         return null;

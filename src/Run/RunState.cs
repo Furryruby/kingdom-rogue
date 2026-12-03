@@ -30,6 +30,20 @@ namespace KingdomRogue.Run
         public float X { get; set; }
     }
 
+    internal sealed class VeteranPerson
+    {
+        public int Land { get; set; }
+        public string Kind { get; set; }
+        public float X { get; set; }
+    }
+
+    internal sealed class ElitePerson
+    {
+        public int Land { get; set; }
+        public string School { get; set; }
+        public float X { get; set; }
+    }
+
     internal sealed class RunState
     {
         public int Version { get; set; } = 1;
@@ -55,6 +69,8 @@ namespace KingdomRogue.Run
         public int LastLand { get; set; } = -1;
         public List<StructureRecord> Structures { get; set; } = new();
         public int Kills { get; set; }
+        public int KillCoinDay { get; set; } = -1;
+        public int KillCoinsToday { get; set; }
         public int GemShards { get; set; }
         public int RedMoonsSurvived { get; set; }
         public bool RedMoonTonight { get; set; }
@@ -70,6 +86,14 @@ namespace KingdomRogue.Run
         public bool Ended { get; set; }
         public Dictionary<string, int> LastVoyage { get; set; } = new();
         public Dictionary<string, int> Veterans { get; set; } = new();
+        /// <summary>Which people are veterans for boarding. Saved in the mod run file. Pointers do not survive a reload, so each record is the land, the unit kind and the x when they were marked.</summary>
+        public List<VeteranPerson> VeteranPeople { get; set; } = new();
+        /// <summary>精英晋升的具体的人。同岛读档按坐标认回。换岛后是新人，认不回。</summary>
+        public List<ElitePerson> ElitePeople { get; set; } = new();
+        /// <summary>每种职业已经攒下、还没花掉的全局晋升计数。</summary>
+        public Dictionary<string, int> EliteProgress { get; set; } = new();
+        /// <summary>这一局已经结束，战役开始时间没变之前不开始下一局的抽卡。</summary>
+        public bool AwaitingNewGame { get; set; }
         public int Voyages { get; set; }
         public HashSet<int> VisitedLands { get; set; } = new();
         /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
@@ -81,6 +105,10 @@ namespace KingdomRogue.Run
         // ───────────── Spare purse (H2, economy bond level II+) ─────────────
         /// <summary>Coins in the spare purse (the only bond state that is saved: it is not derivable from the cards).</summary>
         public int SpareCoins { get; set; }
+        /// <summary>How much of <see cref="SpareCoins"/> came out of 1P. Old saves leave this 0 and the whole pool is treated as 1P's.</summary>
+        public int SpareFrom0 { get; set; }
+        /// <summary>How much of <see cref="SpareCoins"/> came out of 2P.</summary>
+        public int SpareFrom1 { get; set; }
         /// <summary>SpareCoins at the last game save (IslandSaveData.SerializeObjects); restored when the game loads from a save.</summary>
         public int SpareCoinsAtSave { get; set; }
 
@@ -155,6 +183,14 @@ namespace KingdomRogue.Run
         /// <summary>航海: new islands landed on with the bond at 3 points (attack speed) / 6 points (double-damage chance).</summary>
         public int BondVoyageIslands { get; set; }
         public int BondVoyageCritIslands { get; set; }
+        /// <summary>岛志已经记过的岛。每座岛只加一次，回到没记过的岛也算。</summary>
+        public HashSet<int> IslandLogLands { get; set; } = new();
+        /// <summary>航海羁绊已经送过人的岛。每座岛只送一次。</summary>
+        public HashSet<int> VoyageBroughtLands { get; set; } = new();
+        /// <summary>已经打开过的正式抽卡次数（重抽不加）。王室顾问在奇数次多 1 个选项。</summary>
+        public int DraftSerial { get; set; }
+        /// <summary>融合王卡已经满足条件、但还没被抽到的正式抽卡次数。满 5 必须出现。</summary>
+        public int FusionKingWait { get; set; }
         /// <summary>国库 3 点: dawn count whose 5-coin pay succeeded (the bonus lasts until the next dawn).</summary>
         public int BondPayDawn { get; set; } = -1;
         /// <summary>远航补给: land and the dawn count at which the price cut ends.</summary>
@@ -187,8 +223,51 @@ namespace KingdomRogue.Run
         public int BestDawns { get; set; }
         public int BestPicks { get; set; }
         public HashSet<string> HermesForcedCampaigns { get; set; } = new();
-        /// <summary>Campaigns where the monarch bought the vanilla bag upgrade (CurrencyBagPayable): their Hermes bag is legitimate.</summary>
+        /// <summary>
+        /// Campaigns where a monarch bought the vanilla bag upgrade. A bare campaign key is player 0 (saves from before per-player keys).
+        /// New marks are "campaign#0" / "campaign#1".
+        /// </summary>
         public HashSet<string> HermesBoughtCampaigns { get; set; } = new();
+
+        public bool HermesBoughtFor(string campaign, int player)
+        {
+            if (string.IsNullOrEmpty(campaign))
+                return false;
+            HermesBoughtCampaigns ??= new HashSet<string>();
+            if (HermesBoughtCampaigns.Contains(campaign + "#" + player))
+                return true;
+            return player == 0 && HermesBoughtCampaigns.Contains(campaign);
+        }
+
+        public void MarkHermesBought(string campaign, int player)
+        {
+            HermesBoughtCampaigns ??= new HashSet<string>();
+            HermesBoughtCampaigns.Add(campaign + "#" + player);
+        }
+
+        public bool HermesForcedFor(string campaign, int player)
+        {
+            if (string.IsNullOrEmpty(campaign))
+                return false;
+            HermesForcedCampaigns ??= new HashSet<string>();
+            if (HermesForcedCampaigns.Contains(campaign + "#" + player))
+                return true;
+            return player == 0 && HermesForcedCampaigns.Contains(campaign);
+        }
+
+        public void MarkHermesForced(string campaign, int player)
+        {
+            HermesForcedCampaigns ??= new HashSet<string>();
+            HermesForcedCampaigns.Add(campaign + "#" + player);
+        }
+
+        public void ClearHermesForced(string campaign, int player)
+        {
+            HermesForcedCampaigns ??= new HashSet<string>();
+            HermesForcedCampaigns.Remove(campaign + "#" + player);
+            if (player == 0)
+                HermesForcedCampaigns.Remove(campaign);
+        }
 
         // ───────────── Difficulty manager (§4): highest unlocked crown level and wins per level ─────────────
         /// <summary>Highest unlocked crown level (0 = only the baseline). Missing in old meta.json = 0.</summary>
@@ -231,6 +310,9 @@ namespace KingdomRogue.Run
                         run.BlessingOffer ??= new List<string>();
                         run.PenaltyPool ??= new List<string>();
                         run.BlessingId ??= "";
+                        run.VeteranPeople ??= new List<VeteranPerson>();
+                        run.ElitePeople ??= new List<ElitePerson>();
+                        run.EliteProgress ??= new Dictionary<string, int>();
                         run.CrownLevel = DifficultyRules.Clamp(run.CrownLevel);
                         return run;
                     }
