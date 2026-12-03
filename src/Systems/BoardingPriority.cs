@@ -66,7 +66,7 @@ namespace KingdomRogue.Systems
                         var slot = list[i];
                         if (slot == null || !slot.IsOccupied)
                             continue;
-                        var embarkee = slot._embarkee;
+                        var embarkee = slot.Occupant;
                         var go = embarkee != null ? embarkee.gameObject : null;
                         var knight = go != null ? go.GetComponent<Knight>() : null;
                         if (knight == null)
