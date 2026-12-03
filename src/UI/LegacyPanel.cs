@@ -108,13 +108,20 @@ namespace KingdomRogue.UI
 
             var yy = top + items.Count * rowH + Px(4);
             DrawSchoolRow(x + Px(20), yy, w - Px(40));
-            yy += Px(50);
+            yy += Px(78);
 
-            var resetRect = new Rect(x + Px(20), yy + Px(6), Px(340), Px(40));
-            var confirmRect = new Rect(x + w - Px(20) - Px(340), yy + Px(6), Px(340), Px(40));
-            DrawButton(resetRect, $"全部退款（免费洗点）  {RogueKeys.Label(RogueKeys.LegacyReset)}", new Color(0.7f, 0.35f, 0.3f), meta.LegacySpent > 0);
-            DrawButton(confirmRect, dynasty ? $"确认并开始  {Key(RogueKeys.LegacyConfirm)}" : $"关闭  {Key(RogueKeys.LegacyConfirm)}", Green, true);
-            GUI.Label(new Rect(x + Px(380), yy + Px(8), w - Px(760), Px(40)),
+            var resetLabel = $"全部退款（免费洗点）  {RogueKeys.Label(RogueKeys.LegacyReset)}";
+            var confirmLabel = dynasty ? $"确认并开始  {Key(RogueKeys.LegacyConfirm)}" : $"关闭  {Key(RogueKeys.LegacyConfirm)}";
+            var font = UiKit.Title != null ? UiKit.Title.fontSize : Px(22);
+            var resetW = Mathf.Clamp(EstimateWidth(resetLabel, font) + Px(110), Px(280), w * 0.56f);
+            var confirmW = Mathf.Clamp(EstimateWidth(confirmLabel, font) + Px(28), Px(220), w * 0.34f);
+            var resetRect = new Rect(x + Px(16), yy + Px(6), resetW, Px(40));
+            var confirmRect = new Rect(x + w - Px(16) - confirmW, yy + Px(6), confirmW, Px(40));
+            DrawButton(resetRect, resetLabel, new Color(0.7f, 0.35f, 0.3f), meta.LegacySpent > 0);
+            DrawButton(confirmRect, confirmLabel, Green, true);
+            var hintX = resetRect.xMax + Px(10);
+            var hintW = Mathf.Max(Px(80), confirmRect.x - hintX - Px(10));
+            GUI.Label(new Rect(hintX, yy + Px(4), hintW, Px(44)),
                 $"<color=#9E9E9E>↑/↓ 或 1-0 选择　{Key(RogueKeys.LegacyBuy)} 买一级　{Key(RogueKeys.LegacyRefund)} 退一级　{Key(RogueKeys.LegacySchoolNext)} 切换流派　也可以用鼠标点击</color>", Small);
 
             if (Clicked(resetRect))
@@ -201,6 +208,30 @@ namespace KingdomRogue.UI
                 if (Clicked(rect))
                     LegacyShop.SetSchool(s);
             }
+            if (chosen.HasValue)
+                GUI.Label(new Rect(x + Px(14), y + Px(42), width, Px(28)),
+                    $"<color=#FFE082>{CardRules.PartnerText(chosen.Value)}</color>", Small);
+        }
+
+        private static GUIStyle _buttonText;
+        private static int _buttonTextSize = -1;
+
+        private static GUIStyle ButtonText()
+        {
+            var src = UiKit.Title;
+            if (src == null)
+                return GUI.skin.label;
+            if (_buttonText == null || _buttonTextSize != src.fontSize)
+            {
+                _buttonText = new GUIStyle(src)
+                {
+                    clipping = TextClipping.Clip,
+                    wordWrap = false,
+                    alignment = TextAnchor.MiddleCenter,
+                };
+                _buttonTextSize = src.fontSize;
+            }
+            return _buttonText;
         }
 
         private static void DrawButton(Rect rect, string text, Color color, bool enabled)
@@ -208,7 +239,7 @@ namespace KingdomRogue.UI
             var hover = enabled && Hover(rect);
             var c = enabled ? color : Grey;
             FillColor(rect, new Color(c.r, c.g, c.b, hover ? 0.95f : 0.75f));
-            GUI.Label(rect, enabled ? $"<color=#FFFFFF>{text}</color>" : $"<color=#8A8A8A>{text}</color>", UiKit.Title);
+            GUI.Label(rect, enabled ? $"<color=#FFFFFF>{text}</color>" : $"<color=#8A8A8A>{text}</color>", ButtonText());
         }
 
         // ───────────── run end summary ─────────────

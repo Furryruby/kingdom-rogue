@@ -124,6 +124,71 @@ namespace KingdomRogue.Systems
 
         public static void ForceNextTick() => _pending = true;
 
+        internal static bool LogFarmCap;
+
+        /// <summary>Ctrl+F4。造出几块田再跑一遍丰收加成，日志写出每块多出来的金币和合计。</summary>
+        public static void DebugHarvestCap()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var player = GameAccess.MainPlayer();
+            var x0 = player != null ? player.transform.position.x : 0f;
+            var y = GameAccess.GroundY();
+            Farmland seed = null;
+            try { seed = Farmland.CreateOrFindExisting(new Vector2(x0, y)); }
+            catch (Exception ex) { RogueLog.Warn("[farm] CreateOrFindExisting: " + ex.Message); }
+            var copies = 0;
+            if (seed != null)
+            {
+                for (var i = 1; i < 6; i++)
+                {
+                    try
+                    {
+                        var copy = UnityEngine.Object.Instantiate(seed, new Vector3(x0 + i * 12f, y, 0f), Quaternion.identity);
+                        if (copy != null)
+                            copies++;
+                    }
+                    catch (Exception ex)
+                    {
+                        RogueLog.Warn("[farm] clone farmland: " + ex.Message);
+                        break;
+                    }
+                }
+            }
+            var seen = GameAccess.FindAll<Farmland>(includeInactive: true);
+            var n = 0;
+            if (seen != null)
+                foreach (var f in seen)
+                    if (f != null)
+                        n++;
+            RogueLog.Info($"[farm] debug seed={(seed != null)} copies={copies} farmlandObjects={n}");
+            var houses = GameAccess.FindAll<Farmhouse>(includeInactive: true).Where(h => h != null).OrderBy(h => h.transform.position.x).ToList();
+            foreach (var h in houses)
+            {
+                try { if (!h.gameObject.activeInHierarchy) h.gameObject.SetActive(true); }
+                catch { }
+            }
+            if (houses.Count == 1)
+            {
+                try
+                {
+                    var src = houses[0];
+                    var pos = src.transform.position;
+                    var copy = UnityEngine.Object.Instantiate(src, new Vector3(pos.x + 40f, pos.y, pos.z), Quaternion.identity);
+                    if (copy != null)
+                        houses.Add(copy);
+                }
+                catch (Exception ex) { RogueLog.Warn("[farm] clone farmhouse: " + ex.Message); }
+            }
+            LogFarmCap = true;
+            RefreshNow();
+            houses = GameAccess.FindAll<Farmhouse>(includeInactive: true).Where(h => h != null).OrderBy(h => h.transform.position.x).ToList();
+            var bits = new List<string>();
+            for (var i = 0; i < houses.Count; i++)
+                bits.Add($"#{i + 1}@{houses[i].transform.position.x:0} max={houses[i].maxFarmlands}");
+            RogueLog.Info($"[farm] soil={RunManager.Stats.ExtraFarmlandsPerFarmhouse} " + string.Join(" ", bits));
+        }
+
         /// <summary>One full pass, at dawn, nightfall, or the next frame after a card, landing, portal drop or load.</summary>
         public static void RefreshNow()
         {
@@ -162,7 +227,7 @@ namespace KingdomRogue.Systems
         private static float _loggedMorale;
 
         /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气, the bonds and the crown's 迟钝 cut are summed.</summary>
-        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, 1f + MoraleBonus + BondEffects.AttackSpeedBonus - DifficultyManager.AttackSpeedCut);
+        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, (1f + MoraleBonus + BondEffects.AttackSpeedBonus - DifficultyManager.AttackSpeedCut) * Seasons.AttackSpeed);
 
         private static string _moraleSig = "";
 
@@ -360,8 +425,9 @@ namespace KingdomRogue.Systems
                 cd *= BlessingStack.TimeFactor(Statue.Deity.Archer, s);
                 if (withKnight)
                     cd *= 1f / (1f + s.SquadAtkPct + s.SquadShootPct);
-                if (withKnight && s.SquadMovePct > 0f)
-                    ScaleArcherMove(a, 1f + s.SquadMovePct);
+                var move = (withKnight && s.SquadMovePct > 0f ? 1f + s.SquadMovePct : 1f) * PageFactor(s, a.transform.position.x);
+                if (Mathf.Abs(move - 1f) > 0.001f || MoveBase.ContainsKey(a.GetInstanceID()))
+                    ScaleArcherMove(a, move);
                 cd = Mathf.Max(0.25f, cd);
                 var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
                 a.shootCooldownTime = b[0] * cd;
@@ -406,6 +472,8 @@ namespace KingdomRogue.Systems
             k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor * BlessingStack.TimeFactor(Statue.Deity.Knight, s) / Mathf.Max(0.1f, 1f + s.SquadAtkPct);
             k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult)) + extra;
             k._attackDamage = (int)b[2] + extra + (Promotions.IsPromoted(k.gameObject) ? 1 : 0);
+            ScaleStoredMove(k.GetInstanceID(), k._walkSpeed, k._runSpeed, PageFactor(s, k.transform.position.x),
+                v => k._walkSpeed = v, v => k._runSpeed = v);
             ApplyPurse(k, clampCoins);
         }
 
@@ -425,6 +493,74 @@ namespace KingdomRogue.Systems
             }
             a.walkSpeed = b.walk * mult;
             a.runSpeed = b.run * mult;
+        }
+
+        /// <summary>传令官：离任一君主 10 格以内 ×1.15，白天黑夜相同。没开卡时是 1。</summary>
+        internal static float PageFactor(RogueStats s, float x)
+        {
+            if (s == null || !s.PageAura)
+                return 1f;
+            var best = float.MaxValue;
+            var player = GameAccess.MainPlayer();
+            if (player != null)
+                best = Mathf.Abs(player.transform.position.x - x);
+            try
+            {
+                var other = GameAccess.Kingdom != null ? GameAccess.Kingdom.playerTwo : null;
+                if (other != null)
+                    best = Mathf.Min(best, Mathf.Abs(other.transform.position.x - x));
+            }
+            catch { }
+            return best <= 10f ? 1.15f : 1f;
+        }
+
+        private static void ScaleStoredMove(int id, float walk, float run, float mult, Action<float> setWalk, Action<float> setRun)
+        {
+            if (!MoveBase.TryGetValue(id, out var b))
+            {
+                b = (walk, run);
+                MoveBase[id] = b;
+            }
+            if (Mathf.Abs(mult - 1f) < 0.001f && b.walk == walk && b.run == run)
+                return;
+            setWalk(b.walk * mult);
+            setRun(b.run * mult);
+        }
+
+        public static void DebugPage()
+        {
+            if (!RunManager.HasRun || GameAccess.MainPlayer() == null)
+                return;
+            var s = RunManager.Stats;
+            var was = s.PageAura;
+            var px = GameAccess.MainPlayer().transform.position.x;
+            Archer near = null;
+            Archer far = null;
+            foreach (var a in GameAccess.FindAll<Archer>())
+            {
+                if (a == null)
+                    continue;
+                var d = Mathf.Abs(a.transform.position.x - px);
+                if (d <= 10f && near == null)
+                    near = a;
+                else if (d > 10f && far == null)
+                    far = a;
+            }
+            s.PageAura = true;
+            var nearF = PageFactor(s, px);
+            var farF = PageFactor(s, px + 30f);
+            float before = 0, after = 0;
+            if (near != null)
+            {
+                before = near.walkSpeed;
+                ScaleArcherMove(near, (s.SquadMovePct > 0f && near._knight != null ? 1f + s.SquadMovePct : 1f) * PageFactor(s, near.transform.position.x));
+                after = near.walkSpeed;
+            }
+            s.PageAura = was;
+            if (near != null)
+                ScaleArcherMove(near, (s.SquadMovePct > 0f && near._knight != null ? 1f + s.SquadMovePct : 1f) * PageFactor(s, near.transform.position.x));
+            var card = UpgradeCatalog.Get("crown_page") != null;
+            RogueLog.Info($"[page] near={nearF:0.00} far={farF:0.00} walk {before:0.00}->{after:0.00} restored={(near != null ? near.walkSpeed : -1f):0.00} card={card} farArcher={(far != null)}");
         }
 
         /// <summary>
@@ -552,6 +688,8 @@ namespace KingdomRogue.Systems
                 r.min = b[0] * AttackSpeedFactor;
                 r.max = b[1] * AttackSpeedFactor;
                 p._attackCooldown = r;
+                ScaleStoredMove(p.GetInstanceID(), p._runSpeed, p._runSpeed, PageFactor(s, p.transform.position.x),
+                    _ => { }, v => p._runSpeed = v);
             }
         }
 
@@ -566,10 +704,12 @@ namespace KingdomRogue.Systems
                     continue;
                 farmers++;
                 var b = GetBase(f, () => new float[] { f._attackDamage, f._farmTime, f._forageTime });
-                f._attackDamage = (int)b[0] + s.MilitiaAttackBonus;
+                f._attackDamage = (int)b[0];
                 var farm = BlessingStack.TimeFactor(Statue.Deity.Farmer, s);
                 f._farmTime = b[1] * farm;
                 f._forageTime = b[2] * farm;
+                ScaleStoredMove(f.GetInstanceID(), f._walkSpeed, f._runSpeed, PageFactor(s, f.transform.position.x) * Seasons.Move,
+                    v => f._walkSpeed = v, v => f._runSpeed = v);
             }
             FarmerCount = farmers;
             return;
@@ -579,15 +719,14 @@ namespace KingdomRogue.Systems
                 if (w == null)
                     continue;
                 var b = GetBase(w, () => new[] { w.attackDamage, w.workTime, w.walkSpeed, w.runSpeed });
-                w.attackDamage = (int)b[0] + s.MilitiaAttackBonus;
-                // 其他工时减免合计最多 -30%（工时不低于原版的 70%）。协同施工在封顶之后再减 1/3。
-                var work = Mathf.Max(0.7f, s.WorkerWorkTimeMult);
-                if (s.WorkerCrew)
-                    work *= 2f / 3f;
+                w.attackDamage = (int)b[0];
+                var move = (1f + Mathf.Max(0f, s.CivilianMovePct)) * PageFactor(s, w.transform.position.x) * Seasons.Move;
+                // 其他工时减免合计最多 -30%（工时不低于原版的 70%）。协同施工不改个人工时，只放宽工地上限。夏天工作再快 20%。
+                var work = Mathf.Max(0.7f, s.WorkerWorkTimeMult) * Seasons.WorkTime;
                 var elite = Promotions.IsPromoted(w.gameObject) ? 1.3f : 1f;
                 w.workTime = b[1] * work * BlessingStack.TimeFactor(Statue.Deity.Worker, s) / elite;
-                w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s) * elite;
-                w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s) * elite;
+                w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s) * elite * move;
+                w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s) * elite * move;
             }
         }
 
@@ -600,6 +739,8 @@ namespace KingdomRogue.Systems
             // 丰收祭典等正向加产：每块田按加成轮流 +1，全图额外金币合计不超过 9。减产（饥荒）不走这个上限。
             var bonus = s.FarmYieldBonus;
             var extra = bonus > 0 ? new int[lands.Count] : null;
+            var logCap = LogFarmCap;
+            LogFarmCap = false;
             if (extra != null)
             {
                 var budget = 9;
@@ -617,13 +758,17 @@ namespace KingdomRogue.Systems
                     if (!progressed)
                         break;
                 }
+                if (logCap)
+                    RogueLog.Info($"[farm] cap bonus={bonus} fields={lands.Count} extras=[{string.Join(",", extra)}] sum={extra.Sum()}");
             }
+            else if (logCap)
+                RogueLog.Info($"[farm] cap bonus={bonus} fields={lands.Count} extras=[] sum=0");
             for (var i = 0; i < lands.Count; i++)
             {
                 var f = lands[i];
                 var b = GetBase(f, () => new float[] { f.coinYield });
                 var add = extra != null ? extra[i] : bonus;
-                var yield = Mathf.RoundToInt(((int)b[0] + add) * s.FarmYieldMult);
+                var yield = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt(((int)b[0] + add) * s.FarmYieldMult)), Seasons.FarmIncome);
                 if (bonus < 0)
                     yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
                 f.coinYield = yield; // 薄田 is rolled per harvest in DifficultyHooks.Farm_Prefix
@@ -676,7 +821,7 @@ namespace KingdomRogue.Systems
                     _vanillaDeerCoins = d.numCoinsDropped;
                     return new float[] { d.numCoinsDropped };
                 });
-                var coins = Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult);
+                var coins = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult)), Seasons.HuntIncome);
                 if (d.numCoinsDropped != coins)
                 {
                     RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {(int)b[0]})");
@@ -733,6 +878,8 @@ namespace KingdomRogue.Systems
             return false;
         }
 
+        internal static bool DebugNoSteedStamina;
+
         private static void ApplySteeds(RogueStats s)
         {
             foreach (var p in GameAccess.ActivePlayers())
@@ -759,8 +906,10 @@ namespace KingdomRogue.Systems
                     RogueLog.Info($"[steed] {steed.name} walk {steed.walkSpeed:0.00}->{walk:0.00} run {steed.runSpeed:0.00}->{run:0.00} (x{speed:0.00})");
                 SetIfDiff(steed.walkSpeed, walk, v => steed.walkSpeed = v);
                 SetIfDiff(steed.runSpeed, run, v => steed.runSpeed = v);
-                SetIfDiff(steed.walkStaminaRate, b[2] * s.SteedStaminaMult, v => steed.walkStaminaRate = v);
-                SetIfDiff(steed.runStaminaRate, b[3] * s.SteedStaminaMult, v => steed.runStaminaRate = v);
+                var walkDrain = DebugNoSteedStamina ? 0f : b[2] * s.SteedStaminaMult;
+                var runDrain = DebugNoSteedStamina ? 0f : b[3] * s.SteedStaminaMult;
+                SetIfDiff(steed.walkStaminaRate, walkDrain, v => steed.walkStaminaRate = v);
+                SetIfDiff(steed.runStaminaRate, runDrain, v => steed.runStaminaRate = v);
                 var forest = s.SteedForestBoost > 0f ? Mathf.Max(1f, b[4]) : b[4];
                 SetIfDiff(steed.forestSpeedMultiplier, forest, v => steed.forestSpeedMultiplier = v);
                 SetIfDiff(steed.eatFullStaminaDelay, b[5] * s.SteedRestMult, v => steed.eatFullStaminaDelay = v);
@@ -817,6 +966,7 @@ namespace KingdomRogue.Systems
             }
 
             var discount = s.PriceDiscount;
+            var beacon = BeaconPriceFactor(s.BeaconStacks, BeaconWharf());
             if (entry.Shop)
                 discount += s.ShopDiscount;
             if (IsCastlePayable(p))
@@ -828,11 +978,112 @@ namespace KingdomRogue.Systems
             var target = Mathf.Abs(discount) > 0.001f || cut > 0 || add > 0
                 ? Mathf.Max(1, Mathf.FloorToInt((entry.Original + add) * (1f - discount) + 0.5001f) - cut)
                 : entry.Original;
+            if (beacon < 0.999f && IsLighthouse(p))
+                target = Mathf.Max(1, Mathf.FloorToInt(target * beacon + 0.0001f));
             if (add > 0)
                 DifficultyManager.NoteFirst(CrownKind.Price, $"{p.name} {entry.Original} -> {target} (+{add}, discount {discount:0.##})");
             if (target != current)
                 p.Price = target;
             entry.LastSet = target;
+        }
+
+        public static float BeaconPriceFactor(int stacks, bool wharfBuilt)
+        {
+            if (!wharfBuilt || stacks <= 0)
+                return 1f;
+            return stacks >= 2 ? 0.5f : 0.75f;
+        }
+
+        private static int _beaconFrame = -1;
+        private static bool _beaconWharf;
+
+        private static bool BeaconWharf()
+        {
+            if (RunManager.Stats == null || RunManager.Stats.BeaconStacks <= 0)
+                return false;
+            if (_beaconFrame == Time.frameCount)
+                return _beaconWharf;
+            _beaconFrame = Time.frameCount;
+            _beaconWharf = false;
+            foreach (var wharf in GameAccess.FindAll<Wharf>(true))
+            {
+                if (wharf != null && wharf.gameObject.scene.IsValid())
+                {
+                    _beaconWharf = true;
+                    break;
+                }
+            }
+            return _beaconWharf;
+        }
+
+        private static bool IsLighthouse(Payable p)
+        {
+            var name = p != null ? p.name : null;
+            return name != null && name.IndexOf("Lighthouse", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public static void DebugBeaconPrices()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var wharfs = 0;
+            foreach (var wharf in GameAccess.FindAll<Wharf>(true))
+                if (wharf != null && wharf.gameObject.scene.IsValid())
+                    wharfs++;
+            var all = GameAccess.Mgr?.payables?.AllPayables;
+            Payable light = null;
+            var names = new List<string>();
+            if (all != null)
+            {
+                for (var i = 0; i < all.Length; i++)
+                {
+                    var p = all[i];
+                    if (p == null)
+                        continue;
+                    var name = p.name ?? "";
+                    if (name.IndexOf("Light", StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf("Wharf", StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf("Dock", StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf("Tower", StringComparison.OrdinalIgnoreCase) >= 0)
+                        names.Add($"{name}@{p.transform.position.x:0} price={p.Price}");
+                    if (light == null && IsLighthouse(p))
+                        light = p;
+                }
+            }
+            if (light == null)
+            {
+                RogueLog.Info($"[beacon] no lighthouse wharfs={wharfs} nearby={string.Join("; ", names)}");
+                return;
+            }
+            Wharf temp = null;
+            if (wharfs == 0)
+            {
+                foreach (var prefab in Resources.FindObjectsOfTypeAll<Wharf>())
+                {
+                    if (prefab == null || prefab.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(9000f, 0f, 0f), Quaternion.identity);
+                    temp = go.GetComponent<Wharf>();
+                    break;
+                }
+            }
+            var was = RunManager.Stats.BeaconStacks;
+            var before = light.Price;
+            RunManager.Stats.BeaconStacks = 1;
+            _beaconFrame = -1;
+            ApplyDiscount(light, RunManager.Stats);
+            var one = light.Price;
+            RunManager.Stats.BeaconStacks = 2;
+            _beaconFrame = -1;
+            ApplyDiscount(light, RunManager.Stats);
+            var two = light.Price;
+            light.Price = before;
+            RunManager.Stats.BeaconStacks = was;
+            _beaconFrame = -1;
+            ApplyDiscount(light, RunManager.Stats);
+            if (temp != null)
+                UnityEngine.Object.Destroy(temp.gameObject);
+            RogueLog.Info($"[beacon] {light.name}@{light.transform.position.x:0} wharfs={wharfs} temp={temp != null} price {before}->{one}->{two} restored={light.Price} stacks={was}");
         }
 
         public static void DumpPrices()

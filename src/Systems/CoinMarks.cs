@@ -153,6 +153,8 @@ namespace KingdomRogue.Systems
                 if (__result == null || __instance == null || __instance._playerRef == null)
                     return;
                 Mark(__result, "PrepareCurrencyObjectBeforeMoving");
+                if (__result.CurrencyType == CurrencyType.Coins)
+                    Promotions.OnBuildingCoins(1);
             }
             catch (Exception ex) { RogueLog.Debug("Prepare_Postfix: " + ex.Message); }
         }

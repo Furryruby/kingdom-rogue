@@ -1,0 +1,16 @@
+[Info   :KingdomRogue] [steed] debug ride Griffin P1(Clone) run=4.30 walk=2.00
+[Info   :KingdomRogue] [KingdomRogue] camp beggar waiting x=-157 until castle
+[Info   :KingdomRogue] [review] camp far waiting=True x=22 castle=-8
+[Info   :KingdomRogue] [KingdomRogue] camp beggar arrived x=-4 castle=-8 -> beggar
+[Info   :KingdomRogue] [review] camp near rolled=True
+[Info   :KingdomRogue] [review] undying no wall
+[Info   :KingdomRogue] [elite] filled squadArchers=0 huntArchers=4 workers=0 farmers=0 knights=0
+[Info   :KingdomRogue] [review] elite roundtrip saved=4 back=4
+[Info   :KingdomRogue] [review] farm tax farms=0 rate=4 live=0 threeFarms=10 capped=True
+[Info   :KingdomRogue] [review] fur trade +5 coins shards 0->3
+[Info   :KingdomRogue] [review] armor chance=1.00% hits=12/1000
+[Info   :KingdomRogue] [review] kill-coin cap=4 filled=4 nextBlocked=True
+[Info   :KingdomRogue] [review] fortify hidden on day0=True dawnNow=0 seaBlocked=True advisorBlocked=True
+[Info   :KingdomRogue] [review] veteran no knight
+[Info   :KingdomRogue] [steed] debug ride Griffin P1(Clone) run=4.30 walk=2.00
+[Info   :KingdomRogue] [toast] 调试：复核已写入日志 [review]

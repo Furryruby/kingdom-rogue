@@ -21,6 +21,27 @@ namespace KingdomRogue.Systems
 
         public static bool InWave => _depth > 0 && _portal != null;
 
+        private static bool _hold;
+
+        /// <summary>波次方法里，或蓝图本身就是门户防守/接近波。防守波常常改完名单就返回，怪要等一会儿才生成。</summary>
+        public static bool ShouldThicken(EnemyBlueprint bp) =>
+            Stacks("N11") > 0 && (InWave || _hold || (bp != null && IsGuardWave(bp.waveType)));
+
+        /// <summary>Curse stacks plus the crown tier of the same gate line, capped at the curse's own maximum.</summary>
+        private static int Stacks(string id)
+        {
+            var n = NegativeEffects.Stacks(id);
+            n += id switch
+            {
+                "N9" => DifficultyManager.TierNow(CrownKind.GuardCount),
+                "N10" => DifficultyManager.TierNow(CrownKind.GuardCd),
+                "N11" => DifficultyManager.TierNow(CrownKind.GuardHp),
+                _ => 0,
+            };
+            var cap = id == "N10" ? 2 : 5;
+            return Mathf.Clamp(n, 0, cap);
+        }
+
         public static void Patch(Harmony harmony)
         {
             PatchOne(harmony, nameof(Portal.SpawnDefenseWave));
@@ -71,7 +92,7 @@ namespace KingdomRogue.Systems
             if (list == null || wave == null || !IsGuardWave(wave.type))
                 return;
             var a = list.Count;
-            var n = NegativeEffects.Stacks("N9");
+            var n = Stacks("N9");
             var cd = _portal != null ? _portal.defenseSpawnCooldown : -1f;
             var waveName = wave.type.ToString();
             if (n <= 0)
@@ -92,12 +113,12 @@ namespace KingdomRogue.Systems
         /// <summary>N11: 20% per stack, +1 hp, any enemy this guard wave spawns. Returns whether this one was buffed.</summary>
         public static bool TryBonusHp(Enemy enemy)
         {
-            if (!InWave || enemy == null)
+            if (enemy == null || Stacks("N11") <= 0)
                 return false;
             Spawned.Add(enemy.gameObject.GetInstanceID());
             if (Spawned.Count > 4096)
                 Spawned.Clear();
-            var n = NegativeEffects.Stacks("N11");
+            var n = Stacks("N11");
             if (n <= 0)
                 return false;
             _hpTotal++;
@@ -120,11 +141,113 @@ namespace KingdomRogue.Systems
         private static float _scanGap = 10f;
         private static int _idleScans;
 
+        private static float _cleanupUntil;
+        private static readonly HashSet<int> _keepEnemies = new();
+
+        /// <summary>调试：对最远的普通或海滩传送门打出防守波。先记基线，再给 1 层 N9 和 5 层 N11 打第二波，然后把这两层负面拿掉。新刷的怪在几秒内清掉。</summary>
+        public static void DebugWave()
+        {
+            if (!RunManager.HasRun)
+                return;
+            Portal portal = null;
+            var best = -1f;
+            var king = GameAccess.MainPlayer();
+            var kx = king != null ? king.transform.position.x : 0f;
+            foreach (var p in GameAccess.FindAll<Portal>(true))
+            {
+                if (p == null)
+                    continue;
+                RogueLog.Info($"[negative] portal {p.type} @{p.transform.position.x:0}");
+                if (!GuardPortal(p))
+                    continue;
+                var dist = Mathf.Abs(p.transform.position.x - kx);
+                if (dist <= best)
+                    continue;
+                best = dist;
+                portal = p;
+            }
+            if (portal == null)
+            {
+                RogueLog.Info("[negative] no regular or dock portal");
+                return;
+            }
+            ArmCleanup(8f);
+            RogueLog.Info($"[negative] defense on {portal.type} @{portal.transform.position.x:0} N9={NegativeEffects.Stacks("N9")} N11={NegativeEffects.Stacks("N11")}");
+            TryWave(portal);
+            NegativeEffects.DebugGrant("N9");
+            for (var i = 0; i < 5; i++)
+                NegativeEffects.DebugGrant("N11");
+            RogueLog.Info($"[negative] defense again N9={NegativeEffects.Stacks("N9")} N11={NegativeEffects.Stacks("N11")}");
+            TryWave(portal);
+            SpawnGuardBody(portal);
+            NegativeEffects.DebugRevokeDown("N9", 0);
+            NegativeEffects.DebugRevokeDown("N11", 0);
+            RunManager.SaveNow();
+        }
+
+        /// <summary>防守波只改名单，怪要等门户自己播才出现。这里用门户防守蓝图走同一条生成钩子，生成后立刻清掉。</summary>
+        private static void SpawnGuardBody(Portal portal)
+        {
+            _hold = true;
+            Enemy enemy = null;
+            try
+            {
+                var bp = new EnemyBlueprint(EnemyType.TrollWeak, 0) { waveType = WaveType.PortalDefence };
+                enemy = bp.Instantiate(portal.transform.position, portal.transform);
+                var d = enemy != null ? enemy.Damageable ?? enemy.GetComponent<Damageable>() : null;
+                RogueLog.Info($"[negative] N11 body hp={(d != null ? d.hitPoints : -1)} dead={(enemy == null)}");
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[negative] guard body: " + ex.Message);
+            }
+            finally
+            {
+                _hold = false;
+                if (enemy != null)
+                    UnityEngine.Object.Destroy(enemy.gameObject);
+            }
+        }
+
+        private static void TryWave(Portal portal)
+        {
+            try { portal.SpawnDefenseWave(); }
+            catch (Exception ex) { RogueLog.Warn("[negative] defense wave: " + ex.Message); }
+        }
+
+        private static void ArmCleanup(float seconds)
+        {
+            _keepEnemies.Clear();
+            foreach (var e in GameAccess.FindAll<Enemy>())
+                if (e != null)
+                    _keepEnemies.Add(e.GetInstanceID());
+            _cleanupUntil = Time.time + seconds;
+        }
+
+        public static void TickCleanup()
+        {
+            if (Time.time > _cleanupUntil)
+                return;
+            foreach (var e in GameAccess.FindAll<Enemy>())
+            {
+                if (e == null || _keepEnemies.Contains(e.GetInstanceID()))
+                    continue;
+                UnityEngine.Object.Destroy(e.gameObject);
+            }
+        }
+
+        /// <summary>One cooldown pass even if the timer has not elapsed. Used after a temporary crown change.</summary>
+        public static void DebugScan()
+        {
+            _nextCooldownScan = 0f;
+            TickCooldowns();
+        }
+
         public static void TickCooldowns()
         {
             if (!RunManager.HasRun || !GameAccess.IsPlaying || Time.time < _nextCooldownScan)
                 return;
-            var n = Mathf.Min(NegativeEffects.Stacks("N10"), 2);
+            var n = Stacks("N10");
             if (n > 0)
             {
                 _idleScans = 0;

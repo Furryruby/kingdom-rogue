@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.6.3";
+        public const string Version = "0.7.0";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
@@ -116,6 +116,7 @@ namespace KingdomRogue
             TryPatch("Hunt", () => HuntEffects.Patch(_harmony));
             TryPatch("Harvest", () => HarvestEffects.Patch(_harmony));
             TryPatch("Synergy", () => SynergyEffects.Patch(_harmony));
+            TryPatch("Crew", () => CrewWork.Patch(_harmony));
             TryPatch("Difficulty", () => DifficultyHooks.Patch(_harmony));
             TryPatch("ShopStock", () => ShopStock.Patch(_harmony));
             TryPatch("BlessingStack", () => BlessingStack.Patch(_harmony));

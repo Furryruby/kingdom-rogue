@@ -26,9 +26,9 @@ namespace KingdomRogue.UI
 
         private static bool Drop_Prefix()
         {
-            if (!RunManager.WantsPause)
-                return true;
-            return false;
+            if (RunManager.WantsPause || DebugPanel.PointerOver)
+                return false;
+            return true;
         }
 
         public static void SyncCursor(bool pause)

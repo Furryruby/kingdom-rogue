@@ -91,6 +91,24 @@ namespace KingdomRogue.Systems
             _land = GameAccess.CurrentLand;
         }
 
+        /// <summary>和登船同一套：特殊金币、铁剑、精英、老兵。数字越大越优先。</summary>
+        public static int Bonus(Knight knight)
+        {
+            if (knight == null)
+                return 0;
+            var coins = HarvestBond.SpecialCoinCount(knight);
+            var iron = HarvestBond.HasIronSword(knight);
+            var elite = Promotions.IsPromoted(knight.gameObject) ? 50000 : 0;
+            return coins * 1000000 + (iron ? 100000 : 0) + elite + (IsVeteran(knight) ? 10000 : 0);
+        }
+
+        /// <summary>跟随君主的小队。原版用 HasFormation 把他们排除在捡币之外。</summary>
+        public static bool FollowsMonarch(Knight knight)
+        {
+            try { return knight != null && knight.HasFormation(); }
+            catch { return false; }
+        }
+
         public static void Patch(Harmony harmony)
         {
             var score = AccessTools.Method(typeof(EmbarkableRegistrar), "CalculateEmbarkeeScore");
@@ -268,6 +286,105 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"[boarding] restore count={restored}");
         }
 
+        /// <summary>
+        /// 调试按钮用。先按正式规则写出谁更优先，有船就摇铃。
+        /// 正式规则一直挂在算代价的地方：特殊金币、铁剑、精英、老兵，从代价里减，减得越多越先上。
+        /// </summary>
+        public static void DebugRoundtrip()
+        {
+            Knight knight = null;
+            var knights = GameAccess.FindAll<Knight>();
+            if (knights != null)
+                foreach (var one in knights)
+                    if (one != null) { knight = one; break; }
+            if (knight == null)
+            {
+                RogueLog.Info("[review] veteran no knight");
+                return;
+            }
+            Veterans.Add(knight.Pointer);
+            Remember(knight);
+            Veterans.Remove(knight.Pointer);
+            Bound.Remove(knight.Pointer);
+            Restore();
+            RogueLog.Info($"[review] veteran roundtrip back={Veterans.Contains(knight.Pointer)} x={knight.transform.position.x:0}");
+        }
+
+        public static void DebugRing()
+        {
+            _logs = 0;
+            var rows = new List<(int bonus, string line)>();
+            void Consider(GameObject go, Knight knight, bool always)
+            {
+                if (go == null)
+                    return;
+                var elite = Promotions.IsPromoted(go);
+                if (!always && !elite)
+                    return;
+                var coins = HarvestBond.SpecialCoinCount(knight);
+                var iron = HarvestBond.HasIronSword(knight);
+                var veteran = IsVeteran(knight);
+                var bonus = coins * 1000000 + (iron ? 100000 : 0) + (elite ? 50000 : 0) + (veteran ? 10000 : 0);
+                rows.Add((bonus, $"{go.name} bonus={bonus} coins={coins} iron={iron} elite={elite} veteran={veteran}"));
+            }
+            var knights = GameAccess.FindAll<Knight>();
+            if (knights != null)
+            {
+                foreach (var knight in knights)
+                    if (knight != null)
+                        Consider(knight.gameObject, knight, true);
+            }
+            ConsiderPromoted<Archer>();
+            ConsiderPromoted<Worker>();
+            ConsiderPromoted<Farmer>();
+            rows.Sort((a, b) => b.bonus.CompareTo(a.bonus));
+            RogueLog.Info("[boarding] priority coins > iron > elite > veteran");
+            var shown = 0;
+            foreach (var row in rows)
+            {
+                if (shown++ >= 24)
+                    break;
+                RogueLog.Info("[boarding] " + row.line);
+            }
+            if (rows.Count == 0)
+                RogueLog.Info("[boarding] nobody to rank");
+
+            var rang = 0;
+            var boats = GameAccess.FindAll<Boat>();
+            if (boats != null)
+            {
+                foreach (var boat in boats)
+                {
+                    if (boat == null)
+                        continue;
+                    try
+                    {
+                        boat.state = Boat.State.WaitingForPassengers;
+                        boat.OnBoatSummonBellRang();
+                        rang++;
+                        RogueLog.Info($"[boarding] rang bell at x={boat.transform.position.x:F0}");
+                    }
+                    catch (Exception ex) { RogueLog.Warn("[boarding] ring failed: " + ex.Message); }
+                }
+            }
+            RunManager.Push(rang > 0
+                ? $"调试：已摇铃 {rang} 艘船。精英比普通人和老兵先上，比铁剑、特殊金币靠后"
+                : "调试：岛上没有船，只把登船顺序写进了日志", Color.cyan);
+
+            void ConsiderPromoted<T>() where T : Component
+            {
+                var all = GameAccess.FindAll<T>();
+                if (all == null)
+                    return;
+                foreach (var unit in all)
+                {
+                    if (unit == null || unit.GetComponent<Knight>() != null)
+                        continue;
+                    Consider(unit.gameObject, null, false);
+                }
+            }
+        }
+
         private static void Score_Postfix(EmbarkableRegistrar __instance, int embarkeeIndex, ref int __result)
         {
             if (!RunManager.HasRun || __instance == null)
@@ -286,14 +403,14 @@ namespace KingdomRogue.Systems
                 var iron = HarvestBond.HasIronSword(knight);
                 var veteran = IsVeteran(knight);
                 var elite = Promotions.IsPromoted(go) ? 50000 : 0;
-                var bonus = coins * 1000000 + (iron ? 100000 : 0) + elite + (veteran ? 10000 : 0);
+                var bonus = knight != null ? Bonus(knight) : elite;
                 if (bonus == 0)
                     return;
                 __result -= bonus;
                 if (_logs < 16)
                 {
                     _logs++;
-                    RogueLog.Info($"[boarding] {go.name} coins={coins} iron={iron} veteran={veteran} cost={__result}");
+                    RogueLog.Info($"[boarding] {go.name} coins={coins} iron={iron} elite={elite > 0} veteran={veteran} cost={__result}");
                 }
             }
             catch (Exception ex)

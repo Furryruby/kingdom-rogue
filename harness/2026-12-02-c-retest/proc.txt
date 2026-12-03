@@ -1,0 +1,16 @@
+start 2026-12-02T10:20:14.4650600+08:00
+0 dead
+1 alive pid=46836 hwnd=2037214 title=BepInEx 6.0.0-be.793+dbc82f05b8ea34833de5b6a723eb60dd8398e0b1 - KingdomTwoCrowns
+2 alive pid=46836 hwnd=1835862 title=KingdomTwoCrowns
+3 alive pid=46836 hwnd=1835862 title=KingdomTwoCrowns
+4 alive pid=20792 46836 hwnd=0 1835862 title= KingdomTwoCrowns
+5 alive pid=20792 46836 hwnd=0 1835862 title= KingdomTwoCrowns
+6 alive pid=20792 46836 hwnd=0 1835862 title= KingdomTwoCrowns
+7 alive pid=20792 46836 hwnd=0 1835862 title= KingdomTwoCrowns
+8 dead
+9 dead
+10 dead
+11 dead
+12 dead
+13 dead
+14 dead

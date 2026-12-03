@@ -215,6 +215,8 @@ namespace KingdomRogue.Systems
             }
             var half = Math.Max(1, wall.GetTotalMaxHitPoints() / 2);
             d.hitPoints = half;
+            try { wall.UpdateGraphics(); }
+            catch (Exception ex) { RogueLog.Warn($"Undying wall graphics: {ex.Message}"); }
             RunManager.Push("不倒：城墙回到一半生命", RunManager.SchoolColor(School.Bulwark));
             RogueLog.Info($"Undying wall {wall.name} restored to {half}");
             return true;
@@ -301,6 +303,34 @@ namespace KingdomRogue.Systems
 
         // ───────────── Dawn ─────────────
 
+        public static int FarmTaxAmount(RogueStats s, int farms) =>
+            s == null ? 0 : Math.Min(10, s.DawnCoinsPerFarmland * Math.Max(0, farms));
+
+        /// <summary>按下调试时跑黎明的农业税上限和皮货贸易，打出 [review] 日志。</summary>
+        public static void DebugDawnPayouts()
+        {
+            var s = RunManager.Stats;
+            var run = RunManager.Run;
+            var player = GameAccess.MainPlayer();
+            if (s == null || run == null || player == null)
+            {
+                RogueLog.Info("[review] dawn payouts: no run");
+                return;
+            }
+            s.DawnCoinsPerFarmland = Math.Max(s.DawnCoinsPerFarmland, 4);
+            var farms = StatApplier.FarmlandCount;
+            var live = FarmTaxAmount(s, farms);
+            var proof = FarmTaxAmount(s, 3);
+            if (live > 0)
+                GameAccess.GiveCoins(player, live);
+            RogueLog.Info($"[review] farm tax farms={farms} rate={s.DawnCoinsPerFarmland} live={live} threeFarms={proof} capped={proof == 10}");
+            s.FurTrade = true;
+            var shards = run.GemShards;
+            GameAccess.GiveCoins(player, 5);
+            run.GemShards += 3;
+            RogueLog.Info($"[review] fur trade +5 coins shards {shards}->{run.GemShards}");
+        }
+
         public static void OnDawn(RunState run, RogueStats s, bool survivedRedMoon)
         {
             UndyingUsed.Clear();
@@ -318,14 +348,19 @@ namespace KingdomRogue.Systems
                 RunManager.Push($"{label}：+{coins} 金币", RunManager.SchoolColor(school));
             }
 
-            Income(s.DawnCoinsPerFarmland * farms, "农业税", School.Harvest);
+            Income(FarmTaxAmount(s, farms), "农业税", School.Harvest);
             Income(s.DawnCoinsPerStrongWall * StrongWalls, "地产税", School.Bulwark);
-            if (survivedRedMoon)
-                Income(s.RedMoonDawnCoinsPerFarmland * farms, "收获之月", School.Harvest);
             if (s.WinterCoinsPerFarmland > 0 && IsWinter())
                 Income(s.WinterCoinsPerFarmland * farms, "冬储粮仓", School.Harvest);
             if (s.FarmFlatDaily > 0)
                 Income(s.FarmFlatDaily, "千仓万箱", School.Harvest);
+            if (s.FurTrade)
+            {
+                Income(5, "皮货贸易", School.Hunt);
+                run.GemShards += 3;
+                RogueLog.Info($"[hunt] fur trade dawn +5 coins +3 shards ({run.GemShards})");
+                RunManager.Push("皮货贸易：5 枚金币、3 块宝石碎片", RunManager.SchoolColor(School.Hunt));
+            }
 
             if (s.PeasantsPerDawn > 0)
             {

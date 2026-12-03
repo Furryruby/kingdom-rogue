@@ -345,6 +345,25 @@ namespace KingdomRogue.Systems
         /// <summary>Land on which <see cref="Guards"/> hold live references (int.MinValue after a load / reset).</summary>
         private static int _guardLand = int.MinValue;
 
+        private static bool TryCastleX(out float x)
+        {
+            var castle = GameAccess.Kingdom?.castle;
+            if (castle != null)
+            {
+                x = castle.transform.position.x;
+                return true;
+            }
+            foreach (var p in GameAccess.FindAll<Payable>(true))
+            {
+                if (p == null || p.name == null || !p.name.StartsWith("Castle"))
+                    continue;
+                x = p.transform.position.x;
+                return true;
+            }
+            x = 0f;
+            return false;
+        }
+
         private static string SideName(int i) => i == 0 ? "left" : "right";
         private static string SideCn(int i) => i == 0 ? "左" : "右";
         private static int Due(RunState run, int i) => i == 0 ? run.GuardLeftDue : run.GuardRightDue;
@@ -364,15 +383,64 @@ namespace KingdomRogue.Systems
             catch { return false; }
         }
 
+        /// <summary>左侧卫队骑士算阵亡，确认 4 天后才补，补的那天会重新排队。测完把日期和卫队状态放回去。</summary>
+        public static void DebugGuardRespawn()
+        {
+            var run = RunManager.Run;
+            var s = RunManager.Stats;
+            if (run == null || s == null)
+                return;
+            if (!TryCastleX(out _))
+            {
+                RogueLog.Info($"[bond] guard respawn: no castle kingdom={(GameAccess.Kingdom != null)}");
+                return;
+            }
+            var tier = s.BondTiers[(int)School.Treasury];
+            var dawn = run.DawnCount;
+            var left = run.GuardLeftDue;
+            var right = run.GuardRightDue;
+            var land = run.GuardLand;
+            var queued = UnitSpawner.PendingCount;
+            try
+            {
+                s.BondTiers[(int)School.Treasury] = 2;
+                var here = GameAccess.CurrentLand;
+                run.GuardLand = here;
+                _guardLand = here;
+                Guards[0].Clear();
+                SetDue(run, 0, -1);
+                SetDue(run, 1, dawn + 100);
+                GuardTick(run, s);
+                var due = run.GuardLeftDue;
+                RogueLog.Info($"[bond] lost due={due} expect={dawn + GuardRespawnDays}");
+                GuardTick(run, s);
+                var waited = UnitSpawner.PendingCount - queued;
+                RogueLog.Info($"[bond] same dawn due={run.GuardLeftDue} queued={waited}");
+                run.DawnCount = due;
+                GuardTick(run, s);
+                RogueLog.Info($"[bond] respawn dawn due={run.GuardLeftDue} queued={UnitSpawner.PendingCount - queued}");
+            }
+            finally
+            {
+                UnitSpawner.CancelPending();
+                run.DawnCount = dawn;
+                run.GuardLeftDue = left;
+                run.GuardRightDue = right;
+                run.GuardLand = land;
+                _guardLand = int.MinValue;
+                Guards[0].Clear();
+                s.BondTiers[(int)School.Treasury] = tier;
+                RunManager.SaveNow();
+            }
+        }
+
         private static void GuardTick(RunState run, RogueStats s)
         {
             if (s.BondTiers[(int)School.Treasury] < 2)
                 return;
-            var castle = GameAccess.Kingdom?.castle;
-            if (castle == null)
+            if (!TryCastleX(out var cx))
                 return;
             var land = GameAccess.CurrentLand;
-            var cx = castle.transform.position.x;
             if (run.GuardLand >= 0)
                 run.GuardLands.Add(run.GuardLand);
             if (run.GuardLand != land)
@@ -530,38 +598,7 @@ namespace KingdomRogue.Systems
 
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
-            var tier = s.BondTiers[(int)School.Voyage];
-            if (tier < 1)
-                return;
-            run.VoyageBroughtLands ??= new HashSet<int>();
-            var land = GameAccess.CurrentLand;
-            if (!run.VoyageBroughtLands.Add(land))
-                return;
-            var castle = GameAccess.Kingdom != null ? GameAccess.Kingdom.castle : null;
-            var x = castle != null ? castle.transform.position.x : 0f;
-            UnitSpawner.SpawnAt("Archer", x, 2);
-            UnitSpawner.SpawnAt("Worker", x, 2);
-            var msg = "航海羁绊：这座岛送来 2 名弓手、2 名工人";
-            if (tier >= 2)
-            {
-                UnitSpawner.SpawnAt("Farmer", x, 2);
-                UnitSpawner.SpawnAt("Knight", x, 1, ch =>
-                {
-                    var k = ch != null ? ch.GetComponent<Knight>() : null;
-                    if (k == null)
-                        return;
-                    UnitSpawner.SpawnAt("Archer", x, 2, a =>
-                    {
-                        var ar = a != null ? a.GetComponent<Archer>() : null;
-                        if (ar != null)
-                            ar.SetKnight(k);
-                    });
-                });
-                msg += "，以及 2 名农民和 1 支骑士小队";
-            }
-            RunManager.MarkDirty();
-            RogueLog.Info($"[bond] voyage crew on land {land} (new={newLand}) tier={tier}");
-            RunManager.Push(msg, RunManager.SchoolColor(School.Voyage), 8f);
+            // 航海羁绊改成加船位，不再在城堡旁送人。
         }
 
         /// <summary>远航补给的降价已经挪进卡牌，羁绊不再改价格。</summary>

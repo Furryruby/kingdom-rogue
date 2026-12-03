@@ -198,6 +198,25 @@ namespace KingdomRogue.Run
         }
 
         /// <summary>Adds one stack of each listed id (Ctrl+Alt+F8). Ids already at their cap are skipped.</summary>
+        /// <summary>把某个负面收回到 <paramref name="keep"/> 层。只用于调试。</summary>
+        public static void DebugRevokeDown(string id, int keep)
+        {
+            if (!RunManager.HasRun || Run.Negatives == null)
+                return;
+            var left = Stacks(id);
+            for (var i = Run.Negatives.Count - 1; i >= 0 && left > keep; i--)
+            {
+                if (Run.Negatives[i].Id != id)
+                    continue;
+                Run.Negatives.RemoveAt(i);
+                left--;
+            }
+            if (left == 0 && Run.NegativeNew != null)
+                Run.NegativeNew.Remove(id);
+            RunManager.RebuildStats();
+            RogueLog.Info($"[negative] revoke {id} -> {Stacks(id)}");
+        }
+
         public static void DebugGrant(string csv)
         {
             if (!RunManager.HasRun || string.IsNullOrWhiteSpace(csv))

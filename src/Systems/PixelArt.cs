@@ -75,6 +75,18 @@ namespace KingdomRogue.Systems
             return sprite;
         }
 
+        public static Sprite EliteRing()
+        {
+            return FromAscii("elite_ring", new[]
+            {
+                "..yyyyyy..",
+                ".yGGGGGGy.",
+                "yGG....GGy",
+                ".yGGGGGGy.",
+                "..yyyyyy..",
+            }, 14f);
+        }
+
         public static Sprite Star(Color32 color)
         {
             return FromAscii($"star_{color.r}_{color.g}_{color.b}", new[]

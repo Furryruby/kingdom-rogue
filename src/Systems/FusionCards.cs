@@ -143,6 +143,101 @@ namespace KingdomRogue.Systems
         }
 
         private static int _campNoneLogs;
+        private static readonly List<Beggar> Pending = new();
+        private const float HomeDistance = 8f;
+
+        /// <summary>把一名流民先放到城堡 30 格外，再放到 4 格内，确认只有靠近才掷职业。</summary>
+        public static void DebugHomeDistance()
+        {
+            if (RunManager.Stats != null)
+                RunManager.Stats.CampTools = true;
+            var castle = GameAccess.Kingdom?.castle;
+            if (castle == null)
+            {
+                RogueLog.Info("[review] camp no castle");
+                return;
+            }
+            var cx = castle.transform.position.x;
+            Beggar beggar = null;
+            var camps = GameAccess.FindAll<BeggarCamp>(true);
+            if (camps != null)
+            {
+                foreach (var camp in camps)
+                {
+                    if (camp == null)
+                        continue;
+                    var list = camp._beggars;
+                    if (list != null)
+                        for (var i = list.Count - 1; i >= 0; i--)
+                            if (list[i] != null) { beggar = list[i]; break; }
+                    if (beggar == null)
+                    {
+                        try { camp.SpawnBeggar(); }
+                        catch (Exception ex) { RogueLog.Warn("[review] camp spawn " + ex.Message); }
+                        list = camp._beggars;
+                        if (list != null && list.Count > 0)
+                            beggar = list[list.Count - 1];
+                    }
+                    if (beggar != null)
+                        break;
+                }
+            }
+            if (beggar == null)
+            {
+                RogueLog.Info("[review] camp no beggar");
+                return;
+            }
+            var known = false;
+            for (var i = 0; i < Pending.Count; i++)
+                if (Pending[i] != null && Pending[i].Pointer == beggar.Pointer) known = true;
+            if (!known)
+                Pending.Add(beggar);
+            var y = beggar.transform.position.y;
+            var z = beggar.transform.position.z;
+            beggar.transform.position = new Vector3(cx + 30f, y, z);
+            Tick();
+            var waiting = false;
+            for (var i = 0; i < Pending.Count; i++)
+                if (Pending[i] != null && Pending[i].Pointer == beggar.Pointer) waiting = true;
+            RogueLog.Info($"[review] camp far waiting={waiting} x={beggar.transform.position.x:0} castle={cx:0}");
+            beggar.transform.position = new Vector3(cx + 4f, y, z);
+            Tick();
+            var still = false;
+            for (var i = 0; i < Pending.Count; i++)
+                if (Pending[i] != null && Pending[i].Pointer == beggar.Pointer) still = true;
+            RogueLog.Info($"[review] camp near rolled={!still}");
+        }
+
+        /// <summary>只看已经记下的流民，不搜全图。人走到城堡旁才掷职业。</summary>
+        public static void Tick()
+        {
+            if (!RunManager.HasRun || RunManager.Stats == null || !RunManager.Stats.CampTools)
+            {
+                if (Pending.Count > 0)
+                    Pending.Clear();
+                return;
+            }
+            if (Pending.Count == 0)
+                return;
+            var castle = GameAccess.Kingdom?.castle;
+            if (castle == null)
+                return;
+            var cx = castle.transform.position.x;
+            for (var i = Pending.Count - 1; i >= 0; i--)
+            {
+                var beggar = Pending[i];
+                if (beggar == null || !beggar.isActiveAndEnabled)
+                {
+                    Pending.RemoveAt(i);
+                    continue;
+                }
+                var x = beggar.transform.position.x;
+                if (Mathf.Abs(x - cx) > HomeDistance)
+                    continue;
+                Pending.RemoveAt(i);
+                PromoteArrived(beggar, x, cx);
+            }
+        }
 
         private static void SpawnBeggar_Postfix(BeggarCamp __instance)
         {
@@ -161,22 +256,33 @@ namespace KingdomRogue.Systems
                     }
                     return;
                 }
-                var tag = RollTag();
-                if (tag == null)
+                for (var i = 0; i < Pending.Count; i++)
                 {
-                    RogueLog.Info("[KingdomRogue] camp beggar -> beggar");
-                    return;
+                    if (Pending[i] != null && Pending[i].Pointer == beggar.Pointer)
+                        return;
                 }
-                var character = beggar.GetComponent<Character>();
-                var promoted = character != null ? character.Promote(tag, null) : null;
-                RogueLog.Info(promoted != null
-                    ? $"[KingdomRogue] camp beggar -> {tag} {promoted.name}"
-                    : $"[KingdomRogue] camp beggar -> {tag} failed, left as beggar");
+                Pending.Add(beggar);
+                RogueLog.Info($"[KingdomRogue] camp beggar waiting x={beggar.transform.position.x:0} until castle");
             }
             catch (Exception ex)
             {
                 RogueLog.Warn("[KingdomRogue] camp beggar roll failed: " + ex.Message);
             }
+        }
+
+        private static void PromoteArrived(Beggar beggar, float x, float castleX)
+        {
+            var tag = RollTag();
+            if (tag == null)
+            {
+                RogueLog.Info($"[KingdomRogue] camp beggar arrived x={x:0} castle={castleX:0} -> beggar");
+                return;
+            }
+            var character = beggar.GetComponent<Character>();
+            var promoted = character != null ? character.Promote(tag, null) : null;
+            RogueLog.Info(promoted != null
+                ? $"[KingdomRogue] camp beggar arrived x={x:0} castle={castleX:0} -> {tag} {promoted.name}"
+                : $"[KingdomRogue] camp beggar arrived x={x:0} -> {tag} failed, left as beggar");
         }
 
         /// <summary>10/10/10/5/10，其余流民。没有长矛兵也没有狂战士时，那 10% 分给前四类。</summary>

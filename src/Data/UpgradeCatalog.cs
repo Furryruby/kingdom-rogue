@@ -87,7 +87,7 @@ namespace KingdomRogue.Data
                 n => $"单个弓手累计猎杀 30 只动物后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停，有人阵亡立刻补位，阵亡者不再保留晋升。晋升后 50% 再射一支，持有连珠时改为必发三连",
                 (s, n) => s.HuntElite = n, tag: "★特殊单位");
             AddCard("work_promote", School.Bulwark, Tier.Advanced, Rarity.Epic, 2, "巧匠",
-                n => $"单个工匠累计有效锤击 50 次（约 50 枚金币的工程）后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停。晋升后工作速度 +30%，移动速度 +30%",
+                n => $"单个工匠累计付进建筑 50 枚金币后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停。晋升后工作速度 +30%，移动速度 +30%",
                 (s, n) => s.WorkerElite = n, tag: "★特殊单位");
             AddCard("farm_promote", School.Harvest, Tier.Advanced, Rarity.Epic, 2, "丰农",
                 n => $"单个农民累计收获 50 枚金币后晋升。每级每座岛最多 {4 * n} 人。满员后计数不停。晋升后这块田的金币 ×1.5，挖出铁剑和特殊金币的概率 ×2",
@@ -116,7 +116,6 @@ namespace KingdomRogue.Data
             MapCard("siege_ninja", UnitKind.Ninja, null);
             MapCard("siege_berserker", UnitKind.Berserker, null);
             // 兵工厂不再改火焰，文本只列工程兵种。
-            MapCard("king_arsenal", UnitKind.None, _ => "投石机和弩炮伤害 ×1.5，长矛兵伤害 ×1.38");
         }
 
         private static void MapCard(string id, UnitKind units, Func<int, string> desc)
@@ -172,8 +171,6 @@ namespace KingdomRogue.Data
             });
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",
                 "在城堡附近的空位自动建造铸币所：每天黎明产出 2 枚金币");
-            AddCard("eco_hermes", School.Treasury, Tier.Basic, Rarity.Rare, 1, "赫尔墨斯钱袋",
-                _ => Systems.SynergyEffects.HermesDesc());
             // Was Harvest; commerce / resource cash — counts as Treasury for school points & 钱袋经济点.
             AddCard("harvest_lumber", School.Treasury, Tier.Basic, Rarity.Common, 2, "伐木",
                 n => n <= 1 ? "每棵树 50% 概率多掉 1 枚金币（不改变原掉落）" : "每棵树必定多掉 1 枚金币（不改变原掉落）",
@@ -217,8 +214,8 @@ namespace KingdomRogue.Data
             {
                 Id = "unit_militia", School = School.Harvest, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 2, Tag = "★特殊单位",
                 Name = "民兵训练",
-                Desc = n => $"农民与工人攻击力 +{n}，工人建造速度 +{20 * n}%",
-                Apply = (s, n) => { s.MilitiaAttackBonus += n; s.WorkerWorkTimeMult *= 1f / (1f + 0.2f * n); },
+                Desc = n => $"农民与工人移动速度 +{10 * n}%，工人建造速度 +{20 * n}%",
+                Apply = (s, n) => { s.CivilianMovePct += 0.10f * n; s.WorkerWorkTimeMult *= 1f / (1f + 0.2f * n); },
             });
             AddBlessing("build_bless_farmer", School.Harvest, "神像祝福·农", "农民", s => s.BlessFarmer = true);
             AddCard("harvest_soil", School.Harvest, Tier.Advanced, Rarity.Rare, 2, "沃土",
@@ -244,8 +241,8 @@ namespace KingdomRogue.Data
             {
                 Id = "hunt_instinct", School = School.Hunt, Tier = Tier.Basic, Rarity = Rarity.Common, MaxStacks = 3,
                 Name = "猎人本能",
-                Desc = n => $"弓手对野生动物的加成 +{100 * n}%：每满 100% 必定多 1 倍，即必定造成 {1 + n} 倍伤害（与其他双倍伤害概率相加）",
-                Apply = (s, n) => s.WildlifeDamageMult += 1f * n,
+                Desc = n => $"弓手对野生动物伤害 +{n}",
+                Apply = (s, n) => s.WildlifeDamageBonus += n,
             });
             Add(new UpgradeDef
             {
@@ -261,6 +258,12 @@ namespace KingdomRogue.Data
                 Desc = n => $"每天黎明，在离城堡最近的草地上多出现最多 {6 * n} 只兔子（全图上限 30 只，冬天不生成）",
                 Apply = (s, n) => s.RabbitsPerDawn += 2 * n,
             });
+            AddCard("hunt_quarry", School.Hunt, Tier.Basic, Rarity.Common, 2, "猎场开辟",
+                n => $"本岛可猎的兔和鹿合计上限 +{(n >= 2 ? 8 : 4)}（兔、鹿各一半，不超过全图硬顶）",
+                (s, n) => s.QuarryStacks = n);
+            AddCard("hunt_trophy", School.Hunt, Tier.Advanced, Rarity.Rare, 1, "战利品架",
+                _ => "每天黎明，若上一天猎杀了至少 5 只野生动物，在城堡旁掉 2 枚金币",
+                (s, _) => s.TrophyRack = true);
             AddCard("hunt_training", School.Hunt, Tier.Basic, Rarity.Common, 2, "猎手训练",
                 n => $"弓手每天猎杀的前 {HuntEffects.TrainingKills} 只野生动物，每只使这名弓手当晚射击间隔 -{5 * n}%（次日黎明清零）",
                 (s, n) => s.HunterTrainingPct += 0.05f * n);
@@ -272,8 +275,8 @@ namespace KingdomRogue.Data
                 _ => $"每天黎明森林里再多 3 头鹿（全图鹿最多 {HuntEffects.MaxDeer} 头），鹿被猎杀时再多掉 3 枚金币（需要已拥有鹿群）",
                 (s, _) => { s.DeerPerDawn += 3; s.DeerCoinBonus += 3; }, requires: "hunt_herd");
             AddCard("hunt_snare", School.Hunt, Tier.Advanced, Rarity.Rare, 1, "猎兔陷阱",
-                _ => "弓手射向兔子的箭必定命中（原版兔子本来就不会被吓跑，所以只强化命中）",
-                (s, _) => s.RabbitSnare = true);
+                _ => "弓手攻击必定命中",
+                (s, _) => s.PerfectAim = true);
             Add(new UpgradeDef
             {
                 Id = "hunt_hound", School = School.Hunt, Tier = Tier.Advanced, Rarity = Rarity.Rare, MaxStacks = 1,
@@ -324,9 +327,6 @@ namespace KingdomRogue.Data
             AddBlessing("build_bless_archer", School.Archery, "神像祝福·弓", "弓手", s => s.BlessArcher = true);
             AddStructure("struct_barracks", School.Archery, StructureKind.Barracks, Rarity.Epic, "兵营",
                 "获得 1 座兵营放入背包（{B} 切换，{G} 在君主位置放下，放下后不能收回）：每 2 个黎明训练 1 名弓手");
-            AddCard("war_trueaim", School.Archery, Tier.Advanced, Rarity.Rare, 1, "必中之誓",
-                _ => "所有弓手百发百中",
-                (s, _) => s.PerfectAim = true);
         }
 
         // ───────────── ⚪ 铁壁 ─────────────
@@ -358,7 +358,7 @@ namespace KingdomRogue.Data
             {
                 Id = "build_iron", School = School.Bulwark, Tier = Tier.Advanced, Rarity = Rarity.Epic, MaxStacks = 1, Requires = "build_stone",
                 Name = "铁匠技艺",
-                Desc = _ => "解锁铁制建筑（需要石匠技艺）",
+                Desc = _ => "解锁铁制建筑（石制建筑已经解锁即可，不必先抽到石匠技艺）",
                 Apply = (s, _) => s.IronTech = true,
                 OnAcquire = _ => TechUnlocker.ApplyNow(),
             });
@@ -366,9 +366,6 @@ namespace KingdomRogue.Data
             AddCard("wall_mend", School.Bulwark, Tier.Basic, Rarity.Common, 2, "快速修缮",
                 n => $"夜间城墙每 10 秒自动回复 {n} 点生命",
                 (s, n) => s.WallRegenPerTick += n);
-            AddCard("build_crew", School.Bulwark, Tier.Advanced, Rarity.Epic, 1, "协同施工",
-                _ => "有工人在施工时，该建筑工时再减 1/3。其他工时减免先结算，合计最多把工时降到原来的 70%，这张卡的减免在那之后再乘",
-                (s, _) => s.WorkerCrew = true);
         }
 
         // ───────────── 🔵 骑士 ─────────────
@@ -387,13 +384,6 @@ namespace KingdomRogue.Data
                 Name = "锁子甲",
                 Desc = n => $"我方单位 {15 * n}% 概率挡下伤害",
                 Apply = (s, n) => s.UnitDamageTakenMult -= 0.15f * n,
-            });
-            Add(new UpgradeDef
-            {
-                Id = "unit_paladin", School = School.Knight, Tier = Tier.Advanced, Rarity = Rarity.Epic, MaxStacks = 1, Tag = "★特殊单位",
-                Name = "圣骑士团",
-                Desc = _ => "所有骑士晋升为圣骑士：头顶白星，50% 概率挡下伤害，反伤伤害 ×2",
-                Apply = (s, _) => { s.Paladins = true; s.KnightThornsMult *= 2f; },
             });
             AddBlessing("build_bless_knight", School.Knight, "神像祝福·骑", "骑士", s => s.BlessKnight = true);
             AddStructure("struct_banner", School.Knight, StructureKind.Banner, Rarity.Rare, "战旗",
@@ -460,6 +450,12 @@ namespace KingdomRogue.Data
                 Desc = n => $"每登上一个新岛，重抽次数 +{n}",
                 Apply = (s, n) => s.RerollsPerIsland += n,
             });
+            AddCard("crown_edict", School.Crown, Tier.Basic, Rarity.Rare, 2, "王室敕令",
+                n => $"每次抽卡重抽少付 {n} 枚金币（最低 0）",
+                (s, n) => s.EdictDiscount = n);
+            AddCard("crown_page", School.Crown, Tier.Advanced, Rarity.Epic, 1, "传令官",
+                _ => "君主 10 格内的友军移速 +15%，白天和黑夜都生效",
+                (s, _) => s.PageAura = true);
             Add(new UpgradeDef
             {
                 Id = "eco_gems", School = School.Crown, Tier = Tier.Basic, Rarity = Rarity.Epic, MaxStacks = 1,
@@ -478,7 +474,7 @@ namespace KingdomRogue.Data
             {
                 Id = "eco_advisor", School = School.Crown, Tier = Tier.Advanced, Rarity = Rarity.Epic, MaxStacks = 1,
                 Name = "王室顾问",
-                Desc = _ => "每隔一次正式抽卡多 1 个选项（重抽不算；和远洋商路不会在同一次抽卡里叠成 +2）",
+                Desc = _ => "选中之后，每次抽卡都多 1 个选项（不再隔一次才加；和远洋商路同时拥有时各加 1）",
                 Apply = (s, _) => s.ExtraDraftChoices += 1,
             });
             AddCard(SynergyEffects.MajestyCardId, School.Crown, Tier.Advanced, Rarity.Epic, 1, "王冠威仪",
@@ -489,31 +485,31 @@ namespace KingdomRogue.Data
         // ───────────── ⚫ 血月 ─────────────
         private static void AddBlood()
         {
-            AddCard("blood_bounty", School.Blood, Tier.Basic, Rarity.Common, 3, "夜袭赏金",
+            AddCard("blood_bounty", School.Siege, Tier.Basic, Rarity.Common, 3, "夜袭赏金",
                 n => $"夜间击杀敌人时 {10 * n}% 概率掉落 1 枚金币",
                 (s, n) => s.NightKillCoinChance += 0.1f * n);
-            AddCard("blood_frenzy", School.Blood, Tier.Basic, Rarity.Rare, 2, "血月狂热",
+            AddCard("blood_frenzy", School.Siege, Tier.Basic, Rarity.Rare, 2, "血月狂热",
                 n => n >= 2 ? "血月当晚全体友军 60% 概率造成双倍伤害" : "血月当晚全体友军 40% 概率造成双倍伤害",
                 (s, n) => s.RedMoonDamageMult += n >= 2 ? 0.6f : 0.4f * n);
-            AddCard("blood_laststand", School.Blood, Tier.Basic, Rarity.Rare, 1, "背水一战",
+            AddCard("blood_laststand", School.Siege, Tier.Basic, Rarity.Rare, 1, "背水一战",
                 _ => "两位君主的钱袋都没有金币时，任一君主 8 格内友军 50% 概率造成双倍伤害",
                 (s, _) => s.LastStand = true);
-            AddCard("blood_omen", School.Blood, Tier.Basic, Rarity.Rare, 1, "猩红预兆",
+            AddCard("blood_omen", School.Siege, Tier.Basic, Rarity.Rare, 1, "猩红预兆",
                 _ => "血月当晚获得 1 次王冠护符（抵挡 1 次对君主的攻击，不留到下一晚）",
                 (s, _) => s.CrimsonOmen = true);
-            AddCard("blood_gift", School.Blood, Tier.Advanced, Rarity.Epic, 1, "血之馈赠",
+            AddCard("blood_gift", School.Siege, Tier.Advanced, Rarity.Epic, 1, "血之馈赠",
                 _ => "每熬过一个血月，黎明时额外抽卡 1 次",
                 (s, _) => s.BloodGift = true);
-            AddCard("blood_sacrifice", School.Blood, Tier.Advanced, Rarity.Epic, 1, "献祭之火",
+            AddCard("blood_sacrifice", School.Siege, Tier.Advanced, Rarity.Epic, 1, "献祭之火",
                 _ => "每天黎明自动献出 3 枚金币（先扣 1P，不够再扣 2P；合计不足 3 则不扣）；献祭成功后，到下个黎明前弓箭 25% 概率造成双倍伤害",
                 (s, _) => s.SacrificeFire = true);
-            AddCard("blood_pact", School.Blood, Tier.Advanced, Rarity.Epic, 1, "嗜血契约",
+            AddCard("blood_pact", School.Siege, Tier.Advanced, Rarity.Epic, 1, "嗜血契约",
                 _ => "本局每存活一个血月，全体友军双倍伤害概率永久 +10%，合计最多 +30%（拿卡前存活的也算）",
                 (s, _) => s.BloodPact = true);
-            AddCard("blood_mail", School.Blood, Tier.Advanced, Rarity.Epic, 1, "血月甲胄",
+            AddCard("blood_mail", School.Siege, Tier.Advanced, Rarity.Epic, 1, "血月甲胄",
                 _ => "血月当晚（含复仇血月），友军受到的伤害约为原来的 71%（相当于生命 +40%）",
                 (s, _) => s.BloodMail = true);
-            AddCard("blood_rampart", School.Blood, Tier.Advanced, Rarity.Epic, 1, "血月城垣",
+            AddCard("blood_rampart", School.Siege, Tier.Advanced, Rarity.Epic, 1, "血月城垣",
                 _ => "血月当晚（含复仇血月），城墙受到的伤害 -25%",
                 (s, _) => s.BloodRampart = true);
         }
@@ -521,21 +517,16 @@ namespace KingdomRogue.Data
         // ───────────── 双色融合 ─────────────
         private static void AddVoyage()
         {
-            // J2: three cumulative levels. Peasants and special units cannot board (docs/调研/v3调研_单位.md), VoyageEffects turns those slots into archers.
-            AddCard("voy_fleet", School.Voyage, Tier.Basic, Rarity.Rare, 3, "远洋舰队",
-                n => FleetDesc(n),
-                (s, n) =>
-                {
-                    s.BoatExtraArchers = n >= 1 ? 2 : 0;
-                    s.BoatExtraPeasants = 0;
-                    s.BoatExtraSpecials = 0;
-                    s.BoatExtraWorkers = n >= 2 ? 1 : 0;
-                    s.BoatExtraFarmers = n >= 2 ? 1 : 0;
-                    s.BoatExtraKnights = n >= 3 ? 1 : 0;
-                });
+            // 远洋舰队已从卡池删除（2026-12-03）。船上多带的人只来自航海羁绊和海上霸主。
             AddCard("voy_shipwright", School.Voyage, Tier.Basic, Rarity.Common, 2, "造船工坊",
                 n => $"造船每个部件的工时 -{25 * n}%；修好码头时额外送 {8 * n} 块船板",
                 (s, n) => { s.WharfWorkMult *= Mathf.Pow(0.75f, n); s.ExtraBoatParts += 8 * n; });
+            AddCard("voy_beacon", School.Voyage, Tier.Basic, Rarity.Common, 2, "航标灯塔",
+                n => $"修好码头后，本岛灯塔价格 −{(n >= 2 ? 50 : 25)}%",
+                (s, n) => s.BeaconStacks = n);
+            AddCard("voy_chart", School.Voyage, Tier.Advanced, Rarity.Rare, 1, "海图室",
+                _ => "每座已访问的岛使定期抽卡中的航海卡权重 ×1.15，最多 ×1.6",
+                (s, _) => s.ChartRoom = true);
             AddCard("voy_supply", School.Voyage, Tier.Basic, Rarity.Common, 3, "随船补给",
                 n => $"登陆新岛时，每名随船单位带来 {n} 枚金币",
                 (s, n) => s.LandingCoinsPerPassenger += n);
@@ -550,14 +541,8 @@ namespace KingdomRogue.Data
                 _ => "登陆新岛的当晚，全体友军 30% 概率造成双倍伤害、30% 概率挡下伤害",
                 (s, _) => s.LandingBattle = true);
             AddCard("voy_searoute", School.Voyage, Tier.Advanced, Rarity.Rare, 1, "远洋商路",
-                _ => $"拿卡后每登陆一个新岛，每 {Run.Intervals.DraftDays()} 天一次的定期抽卡永久多 1 个选项（最多 +{VoyageEffects.SeaRouteMax}；和王室顾问不会在同一次抽卡里叠成 +2）{SeaRouteNow()}",
+                _ => "选中之后，每次抽卡都多 1 个选项（不再等登岛，也不再隔一次才加；和王室顾问同时拥有时各加 1）",
                 (s, _) => s.SeaRoute = true);
-        }
-
-        private static string SeaRouteNow()
-        {
-            try { return Run.RunManager.HasRun && Run.RunManager.Stats.SeaRoute ? $"。当前 +{Run.RunManager.Run.SeaRouteBonus}" : ""; }
-            catch { return ""; }
         }
 
         private static void AddFusions()
@@ -581,7 +566,7 @@ namespace KingdomRogue.Data
                 "每名老兵长枪兵再使攻城双倍伤害概率 +5%（按人数累加，最多 15 名，合计每名 +11%）",
                 s => s.VeteranPikemanPct += 0.05f);
             AddFusion("fus_farmtax", School.Treasury, School.Harvest, "农业税",
-                "每天黎明，每块农田上交 1 枚金币",
+                "每天黎明，每块农田上交 1 枚金币，全图每天最多 10 枚",
                 s => s.DawnCoinsPerFarmland += 1);
             AddFusion("fus_landtax", School.Treasury, School.Bulwark, "地产税",
                 "每天黎明，每座 3 级及以上的城墙上交 1 枚金币",
@@ -589,7 +574,7 @@ namespace KingdomRogue.Data
             AddFusion("fus_arms", School.Treasury, School.Siege, "军火订单",
                 "商店与工坊（弓、锤、镰刀、盾牌等）价格再 -30%",
                 s => s.ShopDiscount += 0.3f);
-            AddFusion("fus_loan", School.Treasury, School.Blood, "高利贷",
+            AddFusion("fus_loan", School.Treasury, School.Siege, "高利贷",
                 "立即获得 30 枚金币；之后 10 个黎明每天还 2 枚",
                 _ => { },
                 () =>
@@ -605,9 +590,6 @@ namespace KingdomRogue.Data
                 "农民每天获得农夫神像祝福，每块农田收获多 1 枚金币",
                 s => { s.BlessFarmer = true; s.FarmYieldBonus += 1; },
                 TechUnlocker.ApplyBlessings);
-            AddFusion("fus_harvestmoon", School.Harvest, School.Blood, "收获之月",
-                "血月过后的黎明，每块农田上交 3 枚金币",
-                s => s.RedMoonDawnCoinsPerFarmland += 3);
             AddFusion("fus_tamer", School.Hunt, School.Crown, "驯兽师",
                 "坐骑在森林里不减速，吃草恢复体力的时间减半，速度 +10%",
                 s => { s.SteedForestBoost = 1f; s.SteedRestMult *= 0.5f; s.SteedSpeedMult += 0.1f; });
@@ -617,29 +599,29 @@ namespace KingdomRogue.Data
             AddFusion("fus_horsearcher", School.Archery, School.Knight, "骑射手",
                 "跟随骑士出征的弓手 50% 概率造成双倍伤害",
                 s => s.KnightArcherDamageMult += 0.5f);
-            AddFusion("fus_arrownight", School.Archery, School.Blood, "箭雨之夜",
+            AddFusion("fus_arrownight", School.Archery, School.Siege, "箭雨之夜",
                 "夜间弓手射击间隔 -30%",
                 s => s.NightArcherCooldownMult *= 0.7f);
             AddFusion("fus_royalcity", School.Bulwark, School.Crown, "王城",
                 "城堡升级价格 -30%，并立即将所有城墙与箭塔提升一级",
                 s => s.CastleDiscount += 0.3f,
                 TechUnlocker.FortifyAll);
-            AddFusion("fus_thorns", School.Bulwark, School.Blood, "荆棘墙",
+            AddFusion("fus_thorns", School.Bulwark, School.Siege, "荆棘墙",
                 "敌人每次攻击城墙都会受到 1 点反伤",
                 s => s.WallThorns = true);
             AddFusion("fus_siegeknight", School.Knight, School.Siege, "攻城盾卫",
                 "远征小队（攻打传送门）里的骑士 50% 概率挡下伤害；同队弓手对传送门 50% 概率造成双倍伤害",
                 s => { s.SquadKnightTakenMult -= 0.5f; s.SquadArcherPortalMult += 0.5f; });
-            AddFusion("fus_martyr", School.Knight, School.Blood, "殉道者",
+            AddFusion("fus_martyr", School.Knight, School.Siege, "殉道者",
                 "骑士阵亡时，周围 8 格内的友军 10 秒内无敌",
                 s => s.MartyrKnights = true);
             AddFusion("fus_artillery", School.Siege, School.Crown, "王室炮兵",
                 "任一君主 8 格内，投石机、弩炮与长矛兵伤害 ×1.5",
                 s => s.RoyalArtilleryMult *= 1.5f);
-            AddFusion("fus_scorch", School.Siege, School.Blood, "焦土",
+            AddFusion("fus_scorch", School.Siege, School.Siege, "焦土",
                 "火焰伤害 ×2（四舍五入），但夜间城墙 20% 概率受到双倍伤害",
                 s => { s.FireDamageMult *= 2f; s.WallDamageTakenNightMult += 0.2f; });
-            AddFusion("fus_crownsac", School.Crown, School.Blood, "王冠献祭",
+            AddFusion("fus_crownsac", School.Crown, School.Siege, "王冠献祭",
                 "王冠护符挡下攻击时，君主周围 15 格内的敌人受到 3 点伤害（需要已拥有王冠护符）",
                 s => s.CrownSacrifice = true, requires: "war_ward");
             AddFusion("fus_goldlegion", School.Treasury, School.Archery, "黄金军团",
@@ -653,8 +635,8 @@ namespace KingdomRogue.Data
                 s => s.MintBonusCoins += 1,
                 () => StructureManager.PlaceMintNearCastle());
             AddFusion("fus_furtrade", School.Treasury, School.Hunt, "皮货贸易",
-                "兔子被猎杀时 33% 概率多掉 1 枚金币（可与皮毛商人相加）、鹿多掉 1 枚金币；猎杀野生动物 20% 概率得到宝石碎片，5 片合成 1 颗宝石",
-                s => { s.RabbitExtraCoinChance += 0.33f; s.DeerCoinBonus += 1; s.GemShardChance += 0.2f; });
+                "每天黎明发现 5 枚金币和 3 块宝石碎片",
+                s => s.FurTrade = true);
             AddFusion("fus_huntereye", School.Hunt, School.Archery, "猎手之眼",
                 "弓手对野生动物伤害 ×3",
                 s => s.WildlifeDamageX *= 3f);
@@ -662,8 +644,8 @@ namespace KingdomRogue.Data
                 "每块农田使城墙挡下伤害概率 +3%（最多 +30%）",
                 s => s.WallDamagePerFarmland += 0.03f);
             AddFusion("fus_militia", School.Harvest, School.Knight, "全民皆兵",
-                "农民与工人 30% 概率挡下伤害，攻击力 +1",
-                s => { s.CivilianDamageTakenMult -= 0.3f; s.MilitiaAttackBonus += 1; });
+                "农民与工人 30% 概率挡下伤害，移动速度 +10%",
+                s => { s.CivilianDamageTakenMult -= 0.3f; s.CivilianMovePct += 0.1f; });
             AddFusion("fus_firerain", School.Archery, School.Siege, "火焰箭雨",
                 "弓手每次射击有 30% 概率射出火箭（原版火箭：命中后灼烧，吃火油桶、焦土加成）；与箭雨流派羁绊的火箭概率相加，同一支箭只算一次",
                 s => s.FireArrowChance += 0.3f);
@@ -679,7 +661,7 @@ namespace KingdomRogue.Data
                 () => StructureManager.AddToBackpack(StructureKind.Banner));
 
             // K7: the boons of the removed demon contracts, without their costs.
-            AddFusion("fus_bloodhunt", School.Hunt, School.Blood, "猎血",
+            AddFusion("fus_bloodhunt", School.Hunt, School.Siege, "猎血",
                 "全体友军 10% 概率造成双倍伤害",
                 s => s.GlobalOutgoingMult += 0.1f);
             AddFusion("fus_drive", School.Hunt, School.Bulwark, "围猎",
@@ -691,7 +673,7 @@ namespace KingdomRogue.Data
             AddFusion("fus_loneking", School.Crown, School.Voyage, "孤王",
                 "每晚任一君主 8 格内的友军第一次受击时，那名君主附近 8 格友军 5 秒无敌",
                 s => s.LoneKing = true);
-            AddFusion("fus_usurp", School.Blood, School.Voyage, "篡位",
+            AddFusion("fus_usurp", School.Siege, School.Voyage, "篡位",
                 "立即获得 1 张随机王卡（无视前置，但受王卡上限限制）",
                 _ => { }, () => Run.RunManager.UsurpKing());
         }
@@ -700,8 +682,8 @@ namespace KingdomRogue.Data
         private static void AddKings()
         {
             AddKing("king_searuler", School.Voyage, Tier.King, "海上霸主",
-                "远洋舰队给的船位加成 ×2（原版船位不变）",
-                s => s.BoatFleetMult *= 2f);
+                "大船再多带 2 名弓手、2 名工匠、2 名农民，再多 1 支骑士小队。小队带着的弓手不受船上弓手坑数量限制",
+                s => s.SquadArchersUncapped = true);
             AddKing("king_islandlog", School.Voyage, Tier.KingAdvanced, "岛志",
                 "需要海上霸主。每登上一个还没记过的岛，全体攻击速度 +5%，双倍伤害概率 +5%（不是暴击）。同一座岛只记一次，最多 6 座",
                 s => s.IslandLog = true, "king_searuler");
@@ -723,9 +705,6 @@ namespace KingdomRogue.Data
             AddKing("king_roundtable", School.Knight, Tier.King, "圆桌骑士",
                 "骑士 40% 概率挡下伤害，反伤伤害 ×2，并每天获得骑士神像祝福",
                 s => { s.KnightTakenMult -= 0.4f; s.KnightThornsMult *= 2f; s.BlessKnight = true; });
-            AddKing("king_arsenal", School.Siege, Tier.King, "兵工厂",
-                "投石机和弩炮伤害 ×1.5，长矛兵伤害 ×1.38。火焰伤害仍由火油桶决定",
-                s => { s.EngineerDamageX *= 1.5f; s.PikeArsenalX *= 1.38f; });
             AddKing("king_destiny", School.Crown, Tier.King, "天命之子",
                 "每座岛上君主第一次受到攻击时免疫，并让周围 8 格内的友军 5 秒内无敌",
                 s => s.DestinyChild = true);
@@ -748,16 +727,9 @@ namespace KingdomRogue.Data
             AddKing("king_excalibur", School.Knight, Tier.KingAdvanced, "王者之剑",
                 "骑士反伤伤害再 ×3，钱袋上限 +50%；骑士反伤击杀敌人必定掉落 1 枚金币",
                 s => { s.KnightThornsMult *= 3f; s.KnightLifeMult *= 1.5f; s.KnightKillCoinChance += 1f; }, "king_roundtable");
-            AddKing("king_doomcannon", School.Siege, Tier.KingAdvanced, "末日火炮",
-                "特殊建筑效果 ×2（烽火台灼烧范围与伤害、铸币所产出、战旗范围）",
-                s => s.StructurePowerMult *= 2f, "king_arsenal");
             AddKing("king_dynasty", School.Crown, Tier.KingAdvanced, "王朝传承",
                 "本局结束时获得的传承点 ×2",
                 s => s.LegacyDouble = true, "king_destiny");
-            AddKing("king_nightless", School.Blood, Tier.KingAdvanced, "不夜城",
-                "夜间友军 50% 概率造成双倍伤害；白天 20% 概率伤害减半",
-                s => { s.NightOutgoingMult += 0.5f; s.DayOutgoingMult -= 0.2f; });
-
             AddFusionKing("fk_camp", School.Harvest, School.Voyage, null, "登岛民兵",
                 "难民营刷出的人：10% 弓箭手、10% 工匠、10% 农民、5% 侍从、10% 守城兵（长矛兵或狂战士）。这张图没有这两种人时，那 10% 分给前四类各 2.5%。其余仍是流民",
                 s => s.CampTools = true);
@@ -765,7 +737,7 @@ namespace KingdomRogue.Data
                 "每射出一支箭，50% 概率再射一支，不花钱",
                 s => s.ExtraArrowChance = 0.5f);
             AddFusionKing("fk_stand", School.Knight, School.Bulwark, School.Siege, "不倒",
-                "骑士、铁壁、攻城有两派拿过王卡即可。城墙和骑士每天第一次生命降到 0 时，回到 50% 最大生命",
+                "骑士、铁壁、守城有两派拿过王卡即可。守城原有的王卡已取消，所以这一派算作没有王卡。城墙和骑士每天第一次生命降到 0 时，回到 50% 最大生命",
                 s => s.DailyRevive = true);
             AddFusionKing("fk_paid", School.Treasury, School.Crown, null, "金矢",
                 "弓箭手射击时，若弓手钱袋、国库或备用钱袋有金币，花 1 枚再射一支。不扣君主主钱袋。顺序是弓手、国库、备用钱袋",
@@ -797,18 +769,6 @@ namespace KingdomRogue.Data
         public static readonly string[] RemovedCurseIds = { "pact_atone", "curse_leak", "curse_cowardice", "curse_rot", "curse_famine", "curse_fog" };
 
         public static int MarksmanEvery(int stacks) => stacks switch { <= 0 => 0, 1 => 4, _ => 3 };
-
-        /// <summary>远洋舰队 card text for level <paramref name="n"/> (what this level adds; levels accumulate).</summary>
-        private static string FleetDesc(int n)
-        {
-            var gain = n switch
-            {
-                <= 1 => "大船多 2 个弓手位",
-                2 => "大船多 2 个弓手位、1 个工人位、1 个农民位",
-                _ => "大船多 2 个弓手位、1 个工人位、1 个农民位、1 个骑士位",
-            };
-            return $"{gain}（共 3 级，只加大船；海上霸主让这些加成 ×2）";
-        }
 
         private static void AddBlessing(string id, School school, string name, string role, Action<RogueStats> apply)
         {
@@ -868,7 +828,7 @@ namespace KingdomRogue.Data
             School.Archery => "箭雨",
             School.Bulwark => "铁壁",
             School.Knight => "骑士",
-            School.Siege => "攻城",
+            School.Siege => "守城",
             School.Crown => "王权",
             School.Blood => "血月",
             School.Voyage => "航海",

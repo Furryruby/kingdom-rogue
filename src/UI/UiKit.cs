@@ -296,6 +296,22 @@ namespace KingdomRogue.UI
         }
 
         /// <summary>Wrapped line count: CJK / full-width glyphs count one em, the rest about half; rich-text tags take no room.</summary>
+        public static float EstimateWidth(string text, int fontSize)
+        {
+            var em = Mathf.Max(1, fontSize);
+            var w = 0f;
+            var inTag = false;
+            if (string.IsNullOrEmpty(text))
+                return 0f;
+            foreach (var ch in text)
+            {
+                if (ch == '<') { inTag = true; continue; }
+                if (inTag) { if (ch == '>') inTag = false; continue; }
+                w += ch >= 0x2E80 ? em : ch == ' ' ? em * 0.3f : em * 0.58f;
+            }
+            return w * 1.08f;
+        }
+
         public static int EstimateLines(string text, float width, int fontSize)
         {
             var em = Mathf.Max(1, fontSize);

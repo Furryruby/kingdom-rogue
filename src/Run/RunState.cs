@@ -37,6 +37,13 @@ namespace KingdomRogue.Run
         public float X { get; set; }
     }
 
+    internal sealed class ElitePerson
+    {
+        public int Land { get; set; }
+        public string School { get; set; }
+        public float X { get; set; }
+    }
+
     internal sealed class RunState
     {
         public int Version { get; set; } = 1;
@@ -62,6 +69,8 @@ namespace KingdomRogue.Run
         public int LastLand { get; set; } = -1;
         public List<StructureRecord> Structures { get; set; } = new();
         public int Kills { get; set; }
+        public int KillCoinDay { get; set; } = -1;
+        public int KillCoinsToday { get; set; }
         public int GemShards { get; set; }
         public int RedMoonsSurvived { get; set; }
         public bool RedMoonTonight { get; set; }
@@ -79,6 +88,12 @@ namespace KingdomRogue.Run
         public Dictionary<string, int> Veterans { get; set; } = new();
         /// <summary>Which people are veterans for boarding. Saved in the mod run file. Pointers do not survive a reload, so each record is the land, the unit kind and the x when they were marked.</summary>
         public List<VeteranPerson> VeteranPeople { get; set; } = new();
+        /// <summary>精英晋升的具体的人。同岛读档按坐标认回。换岛后是新人，认不回。</summary>
+        public List<ElitePerson> ElitePeople { get; set; } = new();
+        /// <summary>每种职业已经攒下、还没花掉的全局晋升计数。</summary>
+        public Dictionary<string, int> EliteProgress { get; set; } = new();
+        /// <summary>这一局已经结束，战役开始时间没变之前不开始下一局的抽卡。</summary>
+        public bool AwaitingNewGame { get; set; }
         public int Voyages { get; set; }
         public HashSet<int> VisitedLands { get; set; } = new();
         /// <summary>Special buildings waiting to be placed by hand (key = StructureKind name).</summary>
@@ -296,6 +311,8 @@ namespace KingdomRogue.Run
                         run.PenaltyPool ??= new List<string>();
                         run.BlessingId ??= "";
                         run.VeteranPeople ??= new List<VeteranPerson>();
+                        run.ElitePeople ??= new List<ElitePerson>();
+                        run.EliteProgress ??= new Dictionary<string, int>();
                         run.CrownLevel = DifficultyRules.Clamp(run.CrownLevel);
                         return run;
                     }

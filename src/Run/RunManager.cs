@@ -34,6 +34,7 @@ namespace KingdomRogue.Run
         private static float _staleCheckAt;
         private static int _staleHits;
         private static bool _staleReported;
+        private static bool _holdLogged;
         private static readonly System.Random Rng = new();
 
         public static bool HasRun => Run != null && !Run.Ended;
@@ -77,6 +78,27 @@ namespace KingdomRogue.Run
         /// <summary>Refreshed every frame from the director and enemy manager.</summary>
         public static bool IsNight { get; private set; }
         public static bool IsRedMoon { get; private set; }
+
+        /// <summary>调试：立刻把血月开关拨到指定状态，下一帧仍以游戏里的血月为准。</summary>
+        public static void DebugForcePhase(bool night, bool red)
+        {
+            IsNight = night;
+            DebugForceRedMoon(red);
+        }
+
+        public static void DebugForceRedMoon(bool on)
+        {
+            try
+            {
+                if (GameAccess.Mgr?.enemies != null)
+                    GameAccess.Mgr.enemies.isRedMoon = on;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("DebugForceRedMoon: " + ex.Message);
+            }
+            IsRedMoon = on;
+        }
 
         /// <summary>mod 总开关关闭时调用：本局进度落盘并卸下，所有加成清零（存档文件保留，重新开启后继续）。</summary>
         public static void Suspend()
@@ -126,7 +148,10 @@ namespace KingdomRogue.Run
 
             if (Run == null || Run.CampaignKey != key || Run.Ended)
                 LoadRunFor(key);
+            TryStartDeferredDynasty();
             CheckStaleRun(key);
+            if (HoldOldEffects)
+                return;
 
             DetectLandChange();
             DetectDayPhase();
@@ -141,7 +166,7 @@ namespace KingdomRogue.Run
             {
                 OfferOpenedAt = Time.realtimeSinceStartup;
                 _offerRemindAt = OfferOpenedAt + 20f;
-                RogueLog.Info($"[offer] OPEN kind={OfferKind} cards={string.Join(",", Run.CurrentOffer)} (game paused until picked: keys 1-{Math.Min(Run.CurrentOffer.Count, MaxOfferSize)})");
+                RogueLog.Info($"[offer] OPEN kind={OfferKind} count={Run.CurrentOffer.Count} choiceCount={ChoiceCount} sea={Stats != null && Stats.SeaRoute} advisor={Stats != null && Stats.ExtraDraftChoices > 0} cards={string.Join(",", Run.CurrentOffer)}");
             }
             else if (offerOpenNow && Time.realtimeSinceStartup >= _offerRemindAt)
             {
@@ -156,7 +181,11 @@ namespace KingdomRogue.Run
                 _offerDeferDawn = Run.DawnCount;
                 RogueLog.Info($"[offer] deferred: a 先见 choice or confirm popup is open, {Run.PendingDrafts} draft(s) waiting");
             }
-            if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen && !NegativeEffects.ChoicePending && !NegativeEffects.NoticePending)
+            if (Run.AwaitingNewGame)
+            {
+                // 结算之后停在这一局里，不开下一局的抽卡。
+            }
+            else if (Run.CurrentOffer.Count == 0 && !Run.LegacyOpen && !Run.CrownOpen && !NegativeEffects.ChoicePending && !NegativeEffects.NoticePending)
             {
                 debugOfferOpen = false;
                 if (Run.PendingHeirloom > 0)
@@ -179,8 +208,34 @@ namespace KingdomRogue.Run
             if (_dirtySaveAt > 0 && Time.realtimeSinceStartup >= _dirtySaveAt)
             {
                 _dirtySaveAt = -1f;
+                Systems.Promotions.WriteSave();
                 RunStore.SaveRun(Run);
             }
+        }
+
+        private static void TryStartDeferredDynasty()
+        {
+            if (Run == null || !Run.AwaitingNewGame)
+                return;
+            var stamp = GameAccess.CampaignStamp;
+            if (stamp == 0 || stamp == Run.CampaignStamp)
+                return;
+            RogueLog.Info($"[KingdomRogue] [run] new game stamp {Run.CampaignStamp} -> {stamp}");
+            Run.AwaitingNewGame = false;
+            Run.CampaignStamp = stamp;
+            Run.RewardedDawns?.Remove("start");
+            Run.PendingDrafts += Math.Max(1, Plugin.StartingDrafts.Value);
+            Run.RerollCharges += BaseRerollsPerIsland;
+            Run.PaidRerolls = 0;
+            Run.RerollMigrated = true;
+            Run.LastLand = GameAccess.CurrentLand;
+            Run.LegacyOpen = true;
+            Run.LegacyApplied = false;
+            Run.CrownOpen = !DifficultyManager.Practice;
+            Run.CrownLocked = !Run.CrownOpen;
+            Run.CrownApplied = !Run.CrownOpen;
+            Push($"新的王朝开始了！可用传承点 {LegacyShop.Available}", new Color(1f, 0.85f, 0.3f));
+            RunStore.SaveRun(Run);
         }
 
         private static void LoadRunFor(string key)
@@ -194,8 +249,21 @@ namespace KingdomRogue.Run
             DifficultyManager.MigratePenalties(Run);
             if (Run.Ended)
             {
+                var endedStamp = Run.CampaignStamp;
                 RunStore.ArchiveRun(Run);
-                Run = new RunState { CampaignKey = key };
+                if (endedStamp != 0 && GameAccess.CampaignStamp == endedStamp)
+                {
+                    Run = new RunState
+                    {
+                        CampaignKey = key,
+                        CampaignStamp = endedStamp,
+                        AwaitingNewGame = true,
+                    };
+                    Run.RewardedDawns.Add("start");
+                    RogueLog.Info("[KingdomRogue] [run] ended, draft waits for a new game");
+                }
+                else
+                    Run = new RunState { CampaignKey = key };
             }
 
             if (Run.PickOrder.Count == 0 && !Run.RewardedDawns.Contains("start"))
@@ -607,6 +675,19 @@ namespace KingdomRogue.Run
 
         public static void ResetRunManually() => AbandonRun("manual reset", "本局 Rogue 进度已重置：下次进入游戏时重新开始（传承点与王冠解锁保留）");
 
+        /// <summary>排一个王室卫队骑士，马上放弃本局，看这次排队有没有被清掉。</summary>
+        public static void DebugAbandonWithGuardQueue()
+        {
+            if (!HasRun)
+                return;
+            var castle = GameAccess.Kingdom?.castle;
+            var x = (castle != null ? castle.transform.position.x : 0f) - 6f;
+            Systems.UnitSpawner.SpawnAt("Knight", x, 1, ch =>
+                RogueLog.Info("[bond] royal guard LATE after abandon " + (ch != null ? ch.name : "null")));
+            RogueLog.Info($"[guard-abandon] queued={Systems.UnitSpawner.PendingCount} before abandon");
+            ResetRunManually();
+        }
+
         /// <summary>
         /// The save menu deleted, restarted or started a new game in campaign slot <paramref name="campaignIndex"/>: archive that slot's run
         /// (no legacy points) so the next game there starts a new dynasty.
@@ -678,6 +759,7 @@ namespace KingdomRogue.Run
             if (Run == null)
                 return;
             RogueLog.Info($"Run abandoned ({why}): {Run.CampaignKey} id={Run.RunId} dawns={Run.DawnCount} picks={Run.PickOrder.Count} negatives={Run.Negatives?.Count ?? 0} equivDays={Run.EquivDays:0.##}");
+            Run.CampaignStamp = 0;
             Run.Ended = true;
             RunStore.SaveRun(Run);
             RunStore.ArchiveRun(Run);
@@ -707,25 +789,50 @@ namespace KingdomRogue.Run
         /// start time when both are known — or when the campaign start time changed and the game is on its first day. Needs two checks in a row,
         /// a few seconds after the game started playing, so a half-loaded save is never mistaken for a new game.
         /// </summary>
-        private static void CheckStaleRun(string key)
-        {
-            if (Run == null || Run.Ended)
-                return;
-            var now = Time.realtimeSinceStartup;
-            if (now < _staleCheckAt || now - _playingSince < StaleSettleSeconds)
-                return;
-            _staleCheckAt = now + 1f;
+        /// <summary>True while the loaded run looks like a previous game. Effects stay off until the new-game check settles.</summary>
+        public static bool HoldOldEffects { get; private set; }
 
-            var reignDays = GameAccess.ReignDays;
+        private static bool TryReadReign(out int reignDays, out int stamp, out bool stale)
+        {
+            reignDays = -1;
+            stamp = 0;
+            stale = false;
+            if (Run == null || Run.Ended)
+                return false;
+            reignDays = GameAccess.ReignDays;
             if (reignDays < 0)
-                return;
-            var stamp = GameAccess.CampaignStamp;
+                return false;
+            stamp = GameAccess.CampaignStamp;
             var progress = Run.PickOrder.Count > 0 || Run.DawnCount > 0 || (Run.Negatives?.Count ?? 0) > 0;
             var stampKnown = stamp != 0 && Run.CampaignStamp != 0;
             var stampDiffers = stampKnown && stamp != Run.CampaignStamp;
             var regressed = Run.DawnCount > reignDays + StaleDawnSlack;
+            stale = progress && ((regressed && (!stampKnown || stampDiffers)) || (stampDiffers && reignDays <= 1));
+            return true;
+        }
 
-            var stale = progress && ((regressed && (!stampKnown || stampDiffers)) || (stampDiffers && reignDays <= 1));
+        private static void CheckStaleRun(string key)
+        {
+            if (Run == null || Run.Ended)
+            {
+                HoldOldEffects = false;
+                return;
+            }
+            if (!TryReadReign(out var reignDays, out var stamp, out var stale))
+                return;
+            HoldOldEffects = stale;
+            if (stale && !_holdLogged)
+            {
+                _holdLogged = true;
+                RogueLog.Info($"[run] effects held: dawns={Run.DawnCount} reign={reignDays} stamp {Run.CampaignStamp}->{stamp}");
+            }
+            if (!stale)
+                _holdLogged = false;
+            var now = Time.realtimeSinceStartup;
+            if (now < _staleCheckAt || now - _playingSince < StaleSettleSeconds)
+                return;
+            _staleCheckAt = now + 1f;
+            var regressed = Run.DawnCount > reignDays + StaleDawnSlack;
             if (!stale)
             {
                 _staleHits = 0;
@@ -749,6 +856,23 @@ namespace KingdomRogue.Run
             RogueLog.Warn($"[run] {key}: left-over run from an earlier game (run dawns {Run.DawnCount}, reign days {reignDays}, run start {Run.CampaignStamp}, campaign start {stamp}) -> archived, new dynasty");
             AbandonRun("new game", "检测到这是一局新游戏：上一局的 Rogue 进度已归档，本局重新开始");
             LoadRunFor(key);
+        }
+
+        /// <summary>假装战役开局时间变了、黎明数也远超在位天数，确认旧效果会被按住，然后放回去。</summary>
+        public static void DebugHoldWindow()
+        {
+            if (!HasRun)
+                return;
+            var stamp = Run.CampaignStamp;
+            var dawn = Run.DawnCount;
+            Run.CampaignStamp = stamp == 1 ? 2 : 1;
+            Run.DawnCount = Math.Max(dawn, GameAccess.ReignDays + StaleDawnSlack + 5);
+            var held = TryReadReign(out var reign, out var nowStamp, out var stale);
+            RogueLog.Info($"[run] hold test read={held} suspect={stale} dawns={Run.DawnCount} reign={reign} stamp {stamp}->{nowStamp}");
+            Run.CampaignStamp = stamp;
+            Run.DawnCount = dawn;
+            TryReadReign(out _, out _, out var after);
+            RogueLog.Info($"[run] hold test restored suspect={after} dawns={Run.DawnCount}");
         }
 
         public static void DebugGrantDraft()
@@ -968,18 +1092,19 @@ namespace KingdomRogue.Run
 
         public const int MaxOfferSize = 6;
 
-        /// <summary>3 + extra choices (never below 2).</summary>
-        /// <summary>王室顾问：奇数次正式抽卡多 1 个选项。重抽不另算一次。</summary>
-        private static int AdvisorExtra =>
-            Stats.ExtraDraftChoices > 0 && Run != null && (Run.DraftSerial % 2 == 1) ? Stats.ExtraDraftChoices : 0;
+        /// <summary>3 + extra choices (never below 2). 王室顾问、远洋商路：选中之后每次抽卡都多 1 个，不再隔一次。</summary>
+        private static int ChoiceBonus =>
+            (Stats != null && Stats.ExtraDraftChoices > 0 ? 1 : 0) + (Stats != null && Stats.SeaRoute ? 1 : 0);
 
-        public static int ChoiceCount => Math.Max(2, Math.Min(MaxOfferSize, 3 + AdvisorExtra));
+        public static int ChoiceCount => Math.Max(2, Math.Min(MaxOfferSize, 3 + ChoiceBonus));
 
         public static bool IsAvailable(UpgradeDef def) => CardRules.IsAvailable(def, Run.Picks);
 
         private static float Weight(UpgradeDef def)
         {
             float w = def.IsKing || def.FusionKing ? 2f : def.Rarity switch { Rarity.Common => 10f, Rarity.Rare => 6f, _ => 3f };
+            if (def.IsKing && CardRules.KingWeightBoost(Run, def))
+                w *= 5f;
             if (def.IsRepeatable && Run.Stacks(def.Id) > 0)
                 w *= 0.6f;
             if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
@@ -987,14 +1112,40 @@ namespace KingdomRogue.Run
             // 流派偏好 (legacy): the chosen school of this dynasty is drawn more often (fusions count for both schools).
             if (!string.IsNullOrEmpty(Run.PreferredSchool) && Enum.TryParse<School>(Run.PreferredSchool, out var pref) && def.HasSchool(pref))
                 w *= LegacyShop.SchoolWeight;
+            if (Run.OfferIsPeriodic && Stats != null && Stats.ChartRoom && def.HasSchool(School.Voyage))
+                w *= ChartMultiplier(Run.VisitedLands?.Count ?? 0);
             return w;
         }
 
         private static bool IsEpic(UpgradeDef def) => def != null && def.Rarity == Rarity.Epic;
 
-        /// <summary>远洋商路: extra choices of the open periodic draft.</summary>
-        private static int PeriodicExtraChoices =>
-            Run.OfferIsPeriodic && Stats.SeaRoute && AdvisorExtra <= 0 ? Run.SeaRouteBonus : 0;
+        /// <summary>海图室：1.15 的已访问岛数次方，封顶 1.6。</summary>
+        public static float ChartMultiplier(int islands) =>
+            (float)Math.Min(1.6, Math.Pow(1.15, Math.Max(0, islands)));
+
+        public static void DebugChartRoom()
+        {
+            if (!HasRun)
+                return;
+            var was = Stats.ChartRoom;
+            var periodic = Run.OfferIsPeriodic;
+            var voy = UpgradeCatalog.All.FirstOrDefault(u => u.HasSchool(School.Voyage) && u.Tier == Tier.Basic);
+            var other = UpgradeCatalog.Get("eco_tax");
+            Stats.ChartRoom = false;
+            Run.OfferIsPeriodic = true;
+            var off = voy != null ? Weight(voy) : 0f;
+            var otherOff = other != null ? Weight(other) : 0f;
+            Stats.ChartRoom = true;
+            var on = voy != null ? Weight(voy) : 0f;
+            var otherOn = other != null ? Weight(other) : 0f;
+            var n = Run.VisitedLands?.Count ?? 0;
+            Stats.ChartRoom = was;
+            Run.OfferIsPeriodic = periodic;
+            RogueLog.Info($"[chart] islands={n} expect={ChartMultiplier(n):0.00} {voy?.Id} {off:0.00}->{on:0.00} ratio={(off > 0 ? on / off : 0):0.00} other {other?.Id} {otherOff:0.00}->{otherOn:0.00} card={UpgradeCatalog.Get("voy_chart") != null} beacon={UpgradeCatalog.Get("voy_beacon") != null} beacon1={StatApplier.BeaconPriceFactor(1, true):0.00} beacon2={StatApplier.BeaconPriceFactor(2, true):0.00}");
+        }
+
+        /// <summary>远洋商路的加选项已经算进 <see cref="ChoiceCount"/>，定期抽卡不再另加一次。</summary>
+        private static int PeriodicExtraChoices => 0;
 
         private static List<string> BuildOffer()
         {
@@ -1018,6 +1169,12 @@ namespace KingdomRogue.Run
                 if (pick == null)
                     break;
                 offer.Add(pick.Id);
+            }
+            foreach (var id in offer)
+            {
+                var shown = UpgradeCatalog.Get(id);
+                if (shown != null && shown.IsKing && CardRules.KingWeightBoost(Run, shown))
+                    RogueLog.Info($"[KingdomRogue] [offer] king weight x5 {shown.Id}");
             }
 
             // 史诗保底 (legacy): after PityThreshold picked drafts without an Epic card, this one must contain one.
@@ -1140,6 +1297,55 @@ namespace KingdomRogue.Run
             Push($"调试：模拟 {n} 次抽卡，结果已写入日志", Color.cyan);
         }
 
+        /// <summary>临时补一张箭雨王卡，看第 5 次正式抽卡是不是必有融合王卡。测完把卡和计数放回去。</summary>
+        public static void DebugFusionPity()
+        {
+            if (!HasRun)
+                return;
+            var run = Run;
+            var wait = run.FusionKingWait;
+            var had = run.Picks.TryGetValue("king_volley", out var old);
+            try
+            {
+                run.Picks["king_volley"] = Math.Max(1, old);
+                if (!run.PickOrder.Contains("king_volley"))
+                    run.PickOrder.Add("king_volley");
+                var early = 0;
+                run.FusionKingWait = 0;
+                for (var i = 0; i < 20; i++)
+                {
+                    if (BuildOffer().Any(id => UpgradeCatalog.Get(id)?.FusionKing == true))
+                        early++;
+                }
+                var fifth = 0;
+                for (var trial = 0; trial < 20; trial++)
+                {
+                    run.FusionKingWait = 0;
+                    List<string> last = null;
+                    for (var d = 0; d < 5; d++)
+                    {
+                        if (UpgradeCatalog.All.Any(u => u.FusionKing && IsAvailable(u)))
+                            run.FusionKingWait++;
+                        last = BuildOffer();
+                    }
+                    if (last != null && last.Any(id => UpgradeCatalog.Get(id)?.FusionKing == true))
+                        fifth++;
+                }
+                RogueLog.Info($"[fusion] wait0 {early}/20 fifth {fifth}/20");
+            }
+            finally
+            {
+                run.FusionKingWait = wait;
+                if (had)
+                    run.Picks["king_volley"] = old;
+                else
+                {
+                    run.Picks.Remove("king_volley");
+                    run.PickOrder.RemoveAll(x => x == "king_volley");
+                }
+            }
+        }
+
         /// <summary>篡位 (K7, former 背叛之约 without its cost): one random king the rules would not yet allow, within the king cap.</summary>
         public static void UsurpKing()
         {
@@ -1204,7 +1410,7 @@ namespace KingdomRogue.Run
         }
 
         /// <summary>Coins one reroll costs now: 2 + 2 per reroll already used on this island.</summary>
-        public static int RerollCost => 2 + Run.PaidRerolls * 2;
+        public static int RerollCost => Math.Max(0, 2 + Run.PaidRerolls * 2 - (Stats?.EdictDiscount ?? 0));
 
         /// <summary>A reroll needs a charge AND the coins; the offer panel greys the reroll hint out otherwise.</summary>
         public static bool CanReroll
@@ -1296,6 +1502,7 @@ namespace KingdomRogue.Run
                 Systems.VoyageEffects.ApplyVeterans(Run, stats);
             NegativeEffects.Apply(stats);
             Systems.Promotions.Refresh(stats);
+            Systems.CrewWork.Refresh(stats);
             stats.RerollsPerIsland += LegacyShop.Level(LegacyShop.Reroll);
             stats.InterestCap = Mathf.RoundToInt(stats.InterestCap * stats.InterestCapMult);
             if (stats.NoDiscounts)
@@ -1319,6 +1526,7 @@ namespace KingdomRogue.Run
             if (Run == null)
                 return;
             _dirtySaveAt = -1f;
+            Systems.Promotions.WriteSave();
             RunStore.SaveRun(Run);
         }
 

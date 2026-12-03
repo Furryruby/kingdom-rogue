@@ -32,8 +32,9 @@ namespace KingdomRogue.Systems
             HunterKills.Clear();
             try { SpawnRabbits(stats, false); }
             catch (Exception ex) { RogueLog.Error("SpawnRabbits: " + ex); }
+            PayTrophy(stats);
             if (stats.DeerHerdPerDawn > 0)
-                CloneDeer(stats.DeerHerdPerDawn, MaxHerdDeer, "鹿群", false, capClonesOnly: true);
+                CloneDeer(stats.DeerHerdPerDawn, HerdCap(stats), "鹿群", false, capClonesOnly: true);
             SpawnDeer(stats, false);
         }
 
@@ -71,10 +72,7 @@ namespace KingdomRogue.Systems
         /// <summary>每级每天最多 6 只，优先放在离城堡最近的草地上。森林之王把这个上限 ×2。全图仍不超过 30。冬天不生成。</summary>
         public static int SpawnRabbits(RogueStats stats, bool debug)
         {
-            var stacks = stats.RabbitsPerDawn / 2;
-            var cap = 6 * Math.Max(0, stacks);
-            if (stats.RabbitDoubling)
-                cap *= 2;
+            var cap = RabbitCap(stats);
             if (!debug && cap <= 0)
                 return 0;
             if (IsWinter())
@@ -112,13 +110,79 @@ namespace KingdomRogue.Systems
             if (spawned > 0)
             {
                 RunManager.Push($"兔群繁衍：{spawned} 只兔子出现在草地上", RunManager.SchoolColor(School.Hunt));
-                RogueLog.Info($"Rabbits spawned +{spawned} on {patches.Count} grass patches (total {alive.Count + spawned})");
+                RogueLog.Info($"Rabbits spawned +{spawned} on {patches.Count} grass patches (total {alive.Count + spawned}, cap={cap}, doubling={stats.RabbitDoubling})");
             }
             else if (debug)
             {
                 RunManager.Push("调试：没有活兔子，也找不到兔子预制体/流民营地", Color.cyan);
             }
             return spawned;
+        }
+
+        /// <summary>Alt+Shift+F9。对一只兔子反复走猎金结算，把皮毛商人的每日上限写进日志。</summary>
+        public static void DebugQuarryPack()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var s = RunManager.Stats;
+            var quarry = s.QuarryStacks;
+            var trophy = s.TrophyRack;
+            var edict = s.EdictDiscount;
+            var paid = RunManager.Run.PaidRerolls;
+            try
+            {
+                s.QuarryStacks = 0;
+                var r0 = RabbitCap(s);
+                var d0 = HerdCap(s);
+                s.QuarryStacks = 1;
+                var r1 = RabbitCap(s);
+                var d1 = HerdCap(s);
+                s.QuarryStacks = 2;
+                var r2 = RabbitCap(s);
+                var d2 = HerdCap(s);
+                s.TrophyRack = true;
+                var pay4 = TrophyPayout(s, 4);
+                var pay5 = TrophyPayout(s, 5);
+                RunManager.Run.PaidRerolls = 0;
+                s.EdictDiscount = 0;
+                var c0 = RunManager.RerollCost;
+                s.EdictDiscount = 1;
+                var c1 = RunManager.RerollCost;
+                s.EdictDiscount = 2;
+                var c2 = RunManager.RerollCost;
+                var cards = UpgradeCatalog.Get("hunt_quarry") != null && UpgradeCatalog.Get("hunt_trophy") != null && UpgradeCatalog.Get("crown_edict") != null;
+                RogueLog.Info($"[quarry] rabbits {r0}->{r1}->{r2} deerHerd {d0}->{d1}->{d2} trophy 4={pay4} 5={pay5} reroll {c0}->{c1}->{c2} cards={cards}");
+            }
+            finally
+            {
+                s.QuarryStacks = quarry;
+                s.TrophyRack = trophy;
+                s.EdictDiscount = edict;
+                RunManager.Run.PaidRerolls = paid;
+            }
+        }
+
+        public static void DebugFurCap()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var rabbits = AliveRabbits();
+            if (rabbits.Count == 0)
+                SpawnRabbits(RunManager.Stats, true);
+            rabbits = AliveRabbits();
+            if (rabbits.Count == 0)
+            {
+                RogueLog.Info("[hunt] fur cap: no rabbit");
+                return;
+            }
+            var damageable = rabbits[0]._damageable;
+            if (damageable == null)
+            {
+                RogueLog.Info("[hunt] fur cap: rabbit has no damageable");
+                return;
+            }
+            for (var i = 0; i < 40; i++)
+                OnWildlifeKilled(damageable, RunManager.Run, RunManager.Stats);
         }
 
         /// <summary>Leftmost blade of each linked grass run. One meadow, not one sprite.</summary>
@@ -302,13 +366,54 @@ namespace KingdomRogue.Systems
             var room = Math.Max(0, cap - _huntGoldUsed);
             var give = Math.Min(want, room);
             _huntGoldUsed += give;
+            RogueLog.Info($"[hunt] fur gold cap={cap} used={_huntGoldUsed} give={give} doubling={stats.RabbitDoubling}");
             return give;
         }
 
         // ───────────── Kill rewards ─────────────
 
+        private static int _wildlifeToday;
+
+        public static int QuarryBonus(RogueStats stats) =>
+            stats == null || stats.QuarryStacks <= 0 ? 0 : stats.QuarryStacks >= 2 ? 8 : 4;
+
+        public static int RabbitCap(RogueStats stats)
+        {
+            var stacks = stats.RabbitsPerDawn / 2;
+            var cap = 6 * Math.Max(0, stacks);
+            if (stats.RabbitDoubling)
+                cap *= 2;
+            var bonus = QuarryBonus(stats);
+            cap += (bonus + 1) / 2;
+            return Math.Min(MaxRabbits, Math.Max(0, cap));
+        }
+
+        public static int HerdCap(RogueStats stats) =>
+            Math.Min(MaxDeer, MaxHerdDeer + QuarryBonus(stats) / 2);
+
+        public static int TrophyPayout(RogueStats stats, int kills) =>
+            stats != null && stats.TrophyRack && kills >= 5 ? 2 : 0;
+
+        private static void PayTrophy(RogueStats stats)
+        {
+            var kills = _wildlifeToday;
+            _wildlifeToday = 0;
+            var pay = TrophyPayout(stats, kills);
+            if (pay <= 0)
+                return;
+            var x = 0f;
+            var castle = GameAccess.Kingdom != null ? GameAccess.Kingdom.castle : null;
+            if (castle != null)
+                x = castle.transform.position.x;
+            else if (GameAccess.MainPlayer() != null)
+                x = GameAccess.MainPlayer().transform.position.x;
+            GameAccess.DropCoin(new Vector3(x, 0f, 0f), pay);
+            RogueLog.Info($"[trophy] dawn pay {pay} at x={x:0} (yesterday kills {kills})");
+        }
+
         public static void OnWildlifeKilled(Damageable victim, RunState run, RogueStats stats)
         {
+            _wildlifeToday++;
             // Vanilla drops exactly one coin per rabbit; the bonus is dropped on top ((1 + bonus) x mult in total).
             if (IsRabbit(victim.gameObject))
             {
@@ -318,7 +423,7 @@ namespace KingdomRogue.Systems
                 var frac = chance - sure;
                 var bonus = sure + (frac > 1e-4f && UnityEngine.Random.value < frac ? 1 : 0);
                 bonus = TakeHuntGold(stats, bonus);
-                var total = Mathf.RoundToInt((1 + bonus) * stats.RabbitCoinMult);
+                var total = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt((1 + bonus) * stats.RabbitCoinMult)), Seasons.HuntIncome);
                 var extra = total - 1;
                 if (extra > 0)
                 {

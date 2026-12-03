@@ -349,6 +349,51 @@ namespace KingdomRogue.Systems
 
         // ───────────── 伐木: vanilla coin range is left alone; the card drops one extra coin on top ─────────────
 
+        /// <summary>调试：对还没砍倒的树调用完工，让伐木钩子打出 [lumber]。</summary>
+        public static int DebugChop(int trees)
+        {
+            Worker worker = null;
+            foreach (var w in GameAccess.FindAll<Worker>())
+            {
+                if (w != null)
+                {
+                    worker = w;
+                    break;
+                }
+            }
+            if (worker == null)
+            {
+                foreach (var w in Resources.FindObjectsOfTypeAll<Worker>())
+                {
+                    if (w == null || w.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(w.gameObject, Vector3.zero, Quaternion.identity);
+                    worker = go.GetComponent<Worker>();
+                    RogueLog.Info("[lumber] spawned " + go.name);
+                    break;
+                }
+            }
+            var n = 0;
+            foreach (var t in GameAccess.FindAll<WorkableTree>(true))
+            {
+                if (t == null || t._chopped || !t.gameObject.activeInHierarchy)
+                    continue;
+                try
+                {
+                    t._chopped = true;
+                    t.OnJobFinish(worker);
+                }
+                catch (Exception ex) { RogueLog.Warn("[lumber] finish: " + ex.Message); }
+                RogueLog.Info($"[lumber] called finish @{t.transform.position.x:0} chopped={t._chopped}");
+                n++;
+                if (n >= trees)
+                    break;
+            }
+            if (n == 0)
+                RogueLog.Info("[lumber] no standing tree");
+            return n;
+        }
+
         private static void TreeJobFinish_Postfix(WorkableTree __instance)
         {
             try

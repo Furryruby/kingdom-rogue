@@ -97,7 +97,7 @@ namespace KingdomRogue.Run
         public static float CoinVanishChance => Now(CrownKind.CoinVanish, 1f);
         public static float AttackSpeedCut => Now(CrownKind.AttackSpeed, 0.9f);
         public static int PriceAdd => Mathf.RoundToInt(Now(CrownKind.Price, 99f));
-        /// <summary>Hit points added to every spawned small minion (<see cref="DifficultyHooks.IsSmallMinion"/>; 5 级 +1, 10 级 +2).</summary>
+        /// <summary>Hit points added to every spawned monster except bosses (5 级 +1, 10 级 +2). Portals are not enemies.</summary>
         public static int HealthBonus => Mathf.RoundToInt(Now(CrownKind.EnemyHp, 99f));
         public static float FarmSpeedCut => Now(CrownKind.FarmSpeed, 0.9f);
         /// <summary>Walking speed factor of the friendly fighters (7 级 ×0.9, 15 级 ×0.8).</summary>
@@ -657,10 +657,13 @@ namespace KingdomRogue.Run
                 CrownKind.CoinVanish => $"拾取金币时 {Pct(v)} 概率消失（只对新产生的世界金币；自己丢下/钱袋溢出的不算）",
                 CrownKind.AttackSpeed => $"我方攻击速度 −{Pct(v)}（与金库士气相加）",
                 CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1；北欧之地弓手和工人用的盾牌固定原价）",
-                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（仅普通小怪和弓手；偷王冠怪、强力怪、Boss、碾压者、传送门不加）",
+                CrownKind.EnemyHp => $"所有怪物血量 +{Mathf.RoundToInt(v)}（Boss 不加）",
                 CrownKind.FarmSpeed => $"农田产出速度 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
                 CrownKind.WallHp => $"城墙血量与骑士/侍从钱袋上限 −{Pct(v)}（四舍五入，城墙最低 1、钱袋最低 {StatApplier.MinKnightPurse}）",
+                CrownKind.GuardCount => $"传送门守卫波次数量 +{Pct(v)}（至少 +1，只含普通与海滩传送门的防守和接近波）",
+                CrownKind.GuardCd => $"传送门守卫冷却 −{Pct(v)}（1 层为原来的 85%）",
+                CrownKind.GuardHp => $"传送门守卫 {Pct(v)} 概率生成时生命 +1",
                 _ => tier >= 2
                     ? $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
                     : $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）",
@@ -679,10 +682,13 @@ namespace KingdomRogue.Run
                 CrownKind.CoinVanish => $"拾金消失 {Pct(v)}",
                 CrownKind.AttackSpeed => $"攻速 −{Pct(v)}",
                 CrownKind.Price => $"价格 +{Mathf.RoundToInt(v)}",
-                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}",
+                CrownKind.EnemyHp => $"所有怪物血量 +{Mathf.RoundToInt(v)}",
                 CrownKind.FarmSpeed => $"农田产出 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"单位移速 −{Pct(v)}",
                 CrownKind.WallHp => $"城墙血量/骑士钱袋 −{Pct(v)}",
+                CrownKind.GuardCount => $"守门数量 +{Pct(v)}",
+                CrownKind.GuardCd => $"守门冷却 −{Pct(v)}",
+                CrownKind.GuardHp => $"守门厚皮 {Pct(v)}",
                 _ => $"巢穴 强力怪 {Pct(v)}" + (tier >= 2 ? $"/最强 {Pct(DifficultyConfig.CaveTopChance.Value)}" : ""),
             };
         }
@@ -745,6 +751,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { sb.Append("\n[difficulty]   (read failed: " + ex.Message + ")"); }
             sb.Append($"\n[difficulty]   blessing={Run.BlessingId} penalties=[{string.Join(",", ActivePenalties.Select(k => DifficultyRules.Def(k).Id))}] pool=[{string.Join(",", Run.PenaltyPool)}] terrainBonus x{TerrainBonus:0.#} locked={Run.CrownLocked}");
             sb.Append("\n[difficulty]   table: " + string.Join(" | ", new[] { 0, 5, 10, 15 }.Select(l => $"L{l}: {StepSummary(l)}")));
+            sb.Append("\n[difficulty]   gates: " + string.Join(" | ", new[] { 8, 11, 12 }.Select(l => $"L{l} {DifficultyRules.Rule(l).Text}")));
+            sb.Append("\n[season] calendar " + string.Join(" ", new[] { 0, 15, 16, 31, 32, 47, 48, 64 }.Select(d => $"{d}={Systems.Seasons.Name(Systems.Seasons.OfDay(d))}")));
             RogueLog.Info(sb.ToString());
             LogEffects(why);
             DifficultyHooks.DumpBloodMoons();

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using KingdomRogue.Core;
 
 namespace KingdomRogue.Data
 {
@@ -21,26 +23,249 @@ namespace KingdomRogue.Data
         public static int KingCards(IReadOnlyDictionary<string, int> picks) => Owned(picks).Count(d => d.IsKing);
 
         /// <summary>A card whose required card is no longer owned (e.g. taken by the old 背叛之约) stays in the run but has no effect.</summary>
-        public static bool IsDormant(UpgradeDef def, IReadOnlyDictionary<string, int> picks) =>
-            def != null && def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r <= 0);
+        public static bool IsDormant(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
+        {
+            if (def == null || def.Requires == null)
+                return false;
+            if (def.Id == "build_iron" && TechUnlocked(iron: false))
+                return false;
+            return !picks.TryGetValue(def.Requires, out var r) || r <= 0;
+        }
+
+        private static void WriteFlags(Kingdom kingdom, bool wantStone, bool wantIron)
+        {
+            try { kingdom.SendTechState(wantStone, wantIron); }
+            catch { }
+            kingdom.StoneBuildingUnlocked = wantStone;
+            kingdom.IronBuildingUnlocked = wantIron;
+            kingdom.clientsideStoneTechCapture = wantStone;
+            kingdom.clientsideIronTechCapture = wantIron;
+        }
+
+        /// <summary>DebugTools cannot be used as a generic argument; its singleton base fails to load. Find the behaviour by name.</summary>
+        private static bool PressAge(string method)
+        {
+            try
+            {
+                var hinted = new List<string>();
+                foreach (var b in GameAccess.FindAll<UnityEngine.MonoBehaviour>(includeInactive: true))
+                {
+                    if (b == null)
+                        continue;
+                    Type type;
+                    try { type = b.GetType(); }
+                    catch { continue; }
+                    if (type.Name.IndexOf("Debug", StringComparison.Ordinal) >= 0 || type.Name.IndexOf("Tech", StringComparison.Ordinal) >= 0)
+                    {
+                        if (hinted.Count < 12 && !hinted.Contains(type.Name))
+                            hinted.Add(type.Name);
+                    }
+                    if (type.Name != "DebugTools")
+                        continue;
+                    var found = type.GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (found == null)
+                    {
+                        RogueLog.Info("[tech] " + method + " missing");
+                        return false;
+                    }
+                    found.Invoke(b, null);
+                    RogueLog.Info("[tech] pressed " + method);
+                    return true;
+                }
+                RogueLog.Info("[tech] DebugTools not in scene hints=" + string.Join(",", hinted));
+                return false;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[tech] press " + method + ": " + ex.GetType().Name + " " + ex.Message);
+                return false;
+            }
+        }
+
+        private static bool Reach(Kingdom kingdom, bool wantStone, bool wantIron, bool allowRaise)
+        {
+            var button = !wantStone && !wantIron ? "OnButtonSetTechAgeNone"
+                : wantStone && !wantIron ? "OnButtonSetTechAgeStone"
+                : "OnButtonSetTechAgeIron";
+            PressAge(button);
+            WriteFlags(kingdom, wantStone, wantIron);
+            if (kingdom.StoneBuildingUnlocked == wantStone && kingdom.IronBuildingUnlocked == wantIron)
+                return true;
+            if (!allowRaise || (!wantStone && !wantIron))
+            {
+                RogueLog.Info($"[tech] could not reach stone={wantStone} iron={wantIron} now stone={kingdom.StoneBuildingUnlocked} iron={kingdom.IronBuildingUnlocked}");
+                return false;
+            }
+            foreach (TechnologyAge age in Enum.GetValues(typeof(TechnologyAge)))
+            {
+                try { kingdom.SetMinimumTechAge(age); }
+                catch { continue; }
+                WriteFlags(kingdom, wantStone, wantIron);
+                if (kingdom.StoneBuildingUnlocked == wantStone && kingdom.IronBuildingUnlocked == wantIron)
+                    return true;
+            }
+            RogueLog.Info($"[tech] could not reach stone={wantStone} iron={wantIron} now stone={kingdom.StoneBuildingUnlocked} iron={kingdom.IronBuildingUnlocked}");
+            return false;
+        }
+
+        private static bool TechUnlocked(bool iron)
+        {
+            var kingdom = GameAccess.Kingdom;
+            if (kingdom == null)
+                return false;
+            try { return iron ? kingdom.IronBuildingUnlocked : kingdom.StoneBuildingUnlocked; }
+            catch { return false; }
+        }
+
+        /// <summary>石头已解锁则石匠卡退出；钢铁已解锁则铁匠卡退出；只有石头时铁匠卡不必先抽到石匠技艺。</summary>
+        public static void DebugTechPool()
+        {
+            var kingdom = GameAccess.Kingdom;
+            var run = Run.RunManager.Run;
+            if (kingdom == null || run == null)
+            {
+                RogueLog.Info("[tech] no kingdom");
+                return;
+            }
+            var stone = false;
+            var iron = false;
+            try
+            {
+                stone = kingdom.StoneBuildingUnlocked;
+                iron = kingdom.IronBuildingUnlocked;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[tech] read: " + ex.Message);
+                return;
+            }
+            var picks = run.Picks;
+            bool Had(string id, out int n) => picks.TryGetValue(id, out n);
+            var hadWall = Had("war_wall", out var wall);
+            var hadStone = Had("build_stone", out var stoneCard);
+            var hadIron = Had("build_iron", out var ironCard);
+            UpgradeDef Card(string id) => UpgradeCatalog.Get(id);
+            var canLower = false;
+            try
+            {
+                picks["war_wall"] = Math.Max(1, wall);
+                picks.Remove("build_stone");
+                picks.Remove("build_iron");
+                RogueLog.Info($"[tech] start stone={stone} iron={iron}");
+                var pressedNone = PressAge("OnButtonSetTechAgeNone");
+                WriteFlags(kingdom, false, false);
+                var cleared = !kingdom.StoneBuildingUnlocked && !kingdom.IronBuildingUnlocked;
+                canLower = pressedNone && cleared;
+                RogueLog.Info($"[tech] clear pressed={pressedNone} cleared={cleared} stone={kingdom.StoneBuildingUnlocked} iron={kingdom.IronBuildingUnlocked}");
+                var stoneOff = IsAvailable(Card("build_stone"), picks);
+                var ironOff = IsAvailable(Card("build_iron"), picks);
+                var stoneOn = false;
+                var ironOn = false;
+                var ironDone = true;
+                if (canLower)
+                {
+                    if (Reach(kingdom, true, false, allowRaise: true))
+                    {
+                        stoneOn = IsAvailable(Card("build_stone"), picks);
+                        ironOn = IsAvailable(Card("build_iron"), picks);
+                    }
+                    if (Reach(kingdom, true, true, allowRaise: true))
+                        ironDone = IsAvailable(Card("build_iron"), picks);
+                }
+                RogueLog.Info($"[tech] flags stone={kingdom.StoneBuildingUnlocked} iron={kingdom.IronBuildingUnlocked} canLower={canLower} noTech stoneCard={stoneOff} ironCard={ironOff} stoneUnlocked stoneCard={stoneOn} ironCard={ironOn} ironUnlocked ironCard={ironDone}");
+            }
+            finally
+            {
+                try
+                {
+                    if (canLower || stone || iron)
+                        Reach(kingdom, stone, iron, allowRaise: stone || iron);
+                }
+                catch (Exception ex) { RogueLog.Warn("[tech] restore: " + ex.Message); }
+                if (hadWall)
+                    picks["war_wall"] = wall;
+                else
+                    picks.Remove("war_wall");
+                if (hadStone)
+                    picks["build_stone"] = stoneCard;
+                else
+                    picks.Remove("build_stone");
+                if (hadIron)
+                    picks["build_iron"] = ironCard;
+                else
+                    picks.Remove("build_iron");
+            }
+        }
 
         /// <summary>A held card whose units do not exist on this island: kept, still counted for school points, but has nothing to act on (F6 shows 本岛无效).</summary>
         public static bool IsMapInvalid(UpgradeDef def) => MapUnits.Blocks(def);
+
+        /// <summary>一次性赠送。熬过第二个血月之后不再进入抽卡；已经拿在手里的不收回。</summary>
+        private static readonly HashSet<string> GiftOnce = new()
+        {
+            "eco_windfall", "unit_merc", "fus_loan",
+            "struct_mint", "struct_barracks", "struct_banner", "struct_brazier",
+        };
+
+        public static void DebugGiftPool()
+        {
+            var run = Run.RunManager.Run;
+            if (run == null)
+            {
+                RogueLog.Info("[gift] no run");
+                return;
+            }
+            var survived = run.RedMoonsSurvived;
+            var before = string.Join(",", GiftOnce.Select(id => id + "=" + (run.Picks.TryGetValue(id, out var n) ? n : 0)));
+            string Line(int moons)
+            {
+                run.RedMoonsSurvived = moons;
+                var parts = GiftOnce.Select(id =>
+                {
+                    var def = UpgradeCatalog.Get(id);
+                    return id + "=" + (def != null && IsAvailable(def, run.Picks));
+                });
+                return string.Join(" ", parts);
+            }
+            try
+            {
+                var one = Line(1);
+                var two = Line(2);
+                RogueLog.Info($"[gift] moons1 {one}");
+                RogueLog.Info($"[gift] moons2 {two}");
+            }
+            finally
+            {
+                run.RedMoonsSurvived = survived;
+            }
+            var after = string.Join(",", GiftOnce.Select(id => id + "=" + (run.Picks.TryGetValue(id, out var n) ? n : 0)));
+            RogueLog.Info($"[gift] held before {before} after {after} restoredMoons={run.RedMoonsSurvived}");
+        }
 
         public static bool IsAvailable(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
         {
             var have = picks.TryGetValue(def.Id, out var n) ? n : 0;
             if (have >= def.MaxStacks)
                 return false;
+            if (GiftOnce.Contains(def.Id) && (Run.RunManager.Run?.RedMoonsSurvived ?? 0) >= 2)
+                return false;
             if (MapUnits.Blocks(def))
             {
                 MapUnits.LogFiltered(def);
                 return false;
             }
-            if (def.Requires != null && (!picks.TryGetValue(def.Requires, out var r) || r == 0))
+            if (def.Id == "build_stone" && TechUnlocked(iron: false))
                 return false;
-            // 赫尔墨斯钱袋 = purse level +1: pointless once the purse is already level IV.
-            if (def.Id == Systems.SynergyEffects.HermesCardId && Systems.SynergyEffects.PurseLevelOf(picks) >= 4)
+            if (def.Id == "build_iron" && TechUnlocked(iron: true))
+                return false;
+            if (def.Requires != null && !(def.Id == "build_iron" && TechUnlocked(iron: false))
+                && (!picks.TryGetValue(def.Requires, out var r) || r == 0))
+                return false;
+            if (def.Id == "build_fortify" && (Run.RunManager.Run == null || Run.RunManager.Run.DawnCount <= 0))
+                return false;
+            if (def.Id == "eco_advisor" && picks.TryGetValue("voy_searoute", out var sea) && sea > 0)
+                return false;
+            if (def.Id == "voy_searoute" && picks.TryGetValue("eco_advisor", out var advisor) && advisor > 0)
                 return false;
             if (def.FusionKing)
                 return FusionKingOk(def, picks);
@@ -116,6 +341,58 @@ namespace KingdomRogue.Data
 
         private static string KingMark(School school, IReadOnlyDictionary<string, int> picks) =>
             UpgradeCatalog.SchoolName(school) + (HasKing(picks, school) ? "有" : "无");
+
+        /// <summary>选定流派之后，能和这个流派融合成大王卡的王卡权重 ×5。</summary>
+        public static bool KingWeightBoost(Run.RunState run, UpgradeDef def)
+        {
+            if (run == null || def == null || !def.IsKing || string.IsNullOrEmpty(run.PreferredSchool))
+                return false;
+            if (!Enum.TryParse<School>(run.PreferredSchool, out var pref))
+                return false;
+            if (def.FusionKing)
+                return def.HasSchool(pref);
+            return Partners(pref).Contains(def.School);
+        }
+
+        /// <summary>传承里选定流派时，写出能融合的流派。</summary>
+        public static string PartnerText(School school)
+        {
+            var names = Partners(school);
+            if (names.Length == 0)
+                return "这个流派目前没有能融合的大王卡";
+            return "可融合的流派：" + string.Join("、", names.Select(UpgradeCatalog.SchoolName));
+        }
+
+        /// <summary>已经有一张普通王卡，再看到另一张王卡时，写出能不能融合。</summary>
+        public static string SecondKingHint(IReadOnlyDictionary<string, int> picks, UpgradeDef offered)
+        {
+            if (offered == null || !offered.IsKing || offered.FusionKing)
+                return "";
+            var owned = Owned(picks).Where(d => d.IsKing && !d.FusionKing).ToList();
+            if (owned.Count != 1)
+                return "";
+            var have = owned[0];
+            if (!Partners(have.School).Contains(offered.School))
+                return $"不能与已有王卡「{have.Name}」融合";
+            var fusion = UpgradeCatalog.All.FirstOrDefault(d => d != null && d.FusionKing && d.HasSchool(have.School) && d.HasSchool(offered.School));
+            return fusion != null
+                ? $"可以与「{have.Name}」融合成「{fusion.Name}」"
+                : $"可以与「{have.Name}」融合";
+        }
+
+        private static School[] Partners(School school) => school switch
+        {
+            School.Harvest => new[] { School.Voyage },
+            School.Voyage => new[] { School.Harvest },
+            School.Archery => new[] { School.Hunt },
+            School.Hunt => new[] { School.Archery },
+            School.Knight => new[] { School.Bulwark, School.Siege },
+            School.Bulwark => new[] { School.Knight, School.Siege },
+            School.Siege => new[] { School.Knight, School.Bulwark },
+            School.Treasury => new[] { School.Crown },
+            School.Crown => new[] { School.Treasury },
+            _ => Array.Empty<School>(),
+        };
 
         /// <summary>Cards that become draftable only after picking <paramref name="def"/>.</summary>
         public static List<UpgradeDef> UnlockedBy(UpgradeDef def, IReadOnlyDictionary<string, int> picks)

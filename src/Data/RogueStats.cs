@@ -27,8 +27,17 @@ namespace KingdomRogue.Data
 
         // Hunt
         public float WildlifeDamageMult = 1f;
+        public int WildlifeDamageBonus;
         // Rabbits (small critters): common hunt cards act on these.
         public int RabbitsPerDawn;
+        /// <summary>猎场开辟：1 层兔鹿合计 +4，2 层 +8。</summary>
+        public int QuarryStacks;
+        /// <summary>战利品架：昨日猎杀至少 5 只野生动物时，黎明在城堡旁掉 2 金。</summary>
+        public bool TrophyRack;
+        /// <summary>王室敕令：每次重抽少收的金币，1 层 1 枚，2 层 2 枚。</summary>
+        public int EdictDiscount;
+        /// <summary>传令官：君主 10 格内友军移速 +15%，白天黑夜都算。</summary>
+        public bool PageAura;
         public bool RabbitDoubling;
         /// <summary>Chance that a rabbit drops one extra coin; each full 1.0 is a guaranteed extra coin, the remainder is the chance for one more.</summary>
         public float RabbitExtraCoinChance;
@@ -40,6 +49,7 @@ namespace KingdomRogue.Data
         public float DeerCoinMult = 1f;
         public float HuntRangeMult = 1f;
         public float GemShardChance;
+        public bool FurTrade;
         /// <summary>猎手训练: night cooldown cut per wildlife kill of that archer today (first HuntEffects.TrainingKills kills).</summary>
         public float HunterTrainingPct;
         /// <summary>鹿群: deer cloned at dawn, up to HuntEffects.MaxHerdDeer alive.</summary>
@@ -67,6 +77,10 @@ namespace KingdomRogue.Data
         /// <summary>岛志：每座记过的岛 +5% 攻速，同时 +5% 双倍伤害概率。最多 6 座。</summary>
         public bool IslandLog;
         public float IslandLogBonus;
+        /// <summary>海图室：定期抽卡里，每座已访问岛让航海卡权重 ×1.15，最多 ×1.6。</summary>
+        public bool ChartRoom;
+        /// <summary>航标灯塔：修好码头后灯塔价格，1 层 ×0.75，2 层 ×0.5。</summary>
+        public int BeaconStacks;
         public bool BloodMail;
         public bool BloodRampart;
         public bool HuntDrive;
@@ -97,6 +111,8 @@ namespace KingdomRogue.Data
         public bool Paladins;
         public float PaladinDamageTakenMult = 0.5f;
         public int MilitiaAttackBonus;
+        /// <summary>农民和工人的移动速度加成。民兵训练、全民皆兵写入。0.15 表示 +15%。</summary>
+        public float CivilianMovePct;
         public float WorkerWorkTimeMult = 1f;
         public float CivilianDamageTakenMult = 1f;
 
@@ -215,6 +231,8 @@ namespace KingdomRogue.Data
         // J2 远洋舰队: 弓手 / 村民 / 特殊单位 slots. Peasants and special units cannot board (no Embarkee), so VoyageEffects folds them into archers.
         public int BoatExtraArchers;
         public int BoatExtraPeasants;
+        /// <summary>航海羁绊第二档或海上霸主：跟着骑士的弓手不受船上弓手坑数量限制。</summary>
+        public bool SquadArchersUncapped;
         public int BoatExtraSpecials;
         /// <summary>海上霸主: multiplies only the fleet bonus (slots = vanilla + bonus x mult).</summary>
         public float BoatFleetMult = 1f;

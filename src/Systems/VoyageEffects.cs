@@ -158,6 +158,8 @@ namespace KingdomRogue.Systems
             }
             if (ArcherBase.TryGetValue(b.Pointer, out var archerBase))
                 want["Archer"] = Cap(archerBase, ArcherExtra(s));
+            if (s.SquadArchersUncapped && want.ContainsKey("Archer"))
+                want["Archer"] += SquadArchers();
             var present = new HashSet<string>();
             foreach (var kv in slots)
                 if (kv.Key != null)
@@ -228,6 +230,27 @@ namespace KingdomRogue.Systems
                 if (b.HasSummonedPassengers)
                     r.DistributeEmbarkees();
             }
+        }
+
+        /// <summary>跟着骑士的弓手。只在改船位时数一次，好让小队弓手不受坑位上限限制。</summary>
+        private static int SquadArchers()
+        {
+            var n = 0;
+            var archers = GameAccess.FindAll<Archer>();
+            if (archers == null)
+                return 0;
+            foreach (var archer in archers)
+            {
+                if (archer == null)
+                    continue;
+                try
+                {
+                    if (archer.HasKnight())
+                        n++;
+                }
+                catch { }
+            }
+            return n;
         }
 
         private static string _lastSlots;
@@ -385,6 +408,7 @@ namespace KingdomRogue.Systems
 
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
+            ClearSpare(run);
             NoteIslandLog(run, s);
             if (newLand && s.LandingBattle)
             {
@@ -392,12 +416,7 @@ namespace KingdomRogue.Systems
                 RunManager.Push("登陆战：今晚全体友军 30% 概率双倍伤害、30% 概率挡下伤害", RunManager.SchoolColor(School.Voyage), 8f);
                 RogueLog.Info("[landing] 登陆战 active until the next dawn");
             }
-            if (newLand && s.SeaRoute && run.SeaRouteBonus < SeaRouteMax)
-            {
-                run.SeaRouteBonus++;
-                RunManager.Push($"远洋商路：定期抽卡选项 +{run.SeaRouteBonus}", RunManager.SchoolColor(School.Voyage), 8f);
-                RogueLog.Info($"[landing] 远洋商路 periodic draft choices +{run.SeaRouteBonus}");
-            }
+            // 远洋商路的 +1 选项在选卡时就固定生效，登岛不再另加。
             run.Veterans ??= new Dictionary<string, int>();
             var voyage = run.LastVoyage ?? new Dictionary<string, int>();
             var player = GameAccess.MainPlayer();
@@ -649,6 +668,37 @@ namespace KingdomRogue.Systems
 
         // ───────────── Debug ─────────────
 
+        /// <summary>登岛把备用钱袋清成 0。已经存进快照的也一起清，避免读档又加回来。</summary>
+        private static void ClearSpare(RunState run)
+        {
+            if (run == null)
+                return;
+            var before = run.SpareCoins;
+            run.SpareCoins = 0;
+            run.SpareFrom0 = 0;
+            run.SpareFrom1 = 0;
+            run.SpareCoinsAtSave = 0;
+            RogueLog.Info($"[purse] landing cleared spare {before} -> 0");
+        }
+
+        /// <summary>只跑清备用这一步，测完把原来的枚数放回去。</summary>
+        public static void DebugClearSpare()
+        {
+            var run = RunManager.Run;
+            if (run == null)
+                return;
+            var coins = run.SpareCoins;
+            var from0 = run.SpareFrom0;
+            var from1 = run.SpareFrom1;
+            var saved = run.SpareCoinsAtSave;
+            ClearSpare(run);
+            run.SpareCoins = coins;
+            run.SpareFrom0 = from0;
+            run.SpareFrom1 = from1;
+            run.SpareCoinsAtSave = saved;
+            RogueLog.Info($"[purse] landing spare restored {run.SpareCoins} snapshot={run.SpareCoinsAtSave}");
+        }
+
         public static void DebugSimulateLanding()
         {
             var run = RunManager.Run;
@@ -672,7 +722,7 @@ namespace KingdomRogue.Systems
             RunManager.MarkDirty();
         }
 
-        /// <summary>F3: launch the boat of every wharf that has not launched yet (skips collecting parts and building).</summary>
+        /// <summary>F3: launch every unlaunched wharf. With no wharf, spawn one boat from a lighthouse or sail point, or reapply capacity to a boat already on the island.</summary>
         public static void DebugLaunchBoat()
         {
             var n = 0;
@@ -688,7 +738,63 @@ namespace KingdomRogue.Systems
                 }
                 catch (Exception ex) { RogueLog.Warn("LaunchBoat: " + ex.Message); }
             }
-            RunManager.Push(n > 0 ? $"调试：码头直接造好了船（{n}）" : "调试：没有可下水的码头", Color.cyan);
+            if (n > 0)
+            {
+                RunManager.Push($"调试：码头直接造好了船（{n}）", Color.cyan);
+                return;
+            }
+            var boats = GameAccess.FindAll<Boat>(includeInactive: true);
+            var haveBoat = false;
+            if (boats != null)
+            {
+                foreach (var b in boats)
+                    if (b != null)
+                        haveBoat = true;
+            }
+            if (haveBoat)
+            {
+                ApplyScene(RunManager.Stats);
+                RogueLog.Info("Debug: boat already on the island, capacity reapplied");
+                RunManager.Push("调试：岛上已有船，已重写船位", Color.cyan);
+                return;
+            }
+            if (TrySpawnDebugBoat())
+                RunManager.Push("调试：灯塔造了一艘船", Color.cyan);
+            else
+                RunManager.Push("调试：没有可下水的码头", Color.cyan);
+        }
+
+        /// <summary>Pressed only. Uses the lighthouse or sail point's own SpawnBoat, then the boat's awake hook writes the slot log.</summary>
+        private static bool TrySpawnDebugBoat()
+        {
+            foreach (var light in GameAccess.FindAll<Lighthouse>(includeInactive: true))
+            {
+                if (light == null)
+                    continue;
+                try
+                {
+                    var boat = light.SpawnBoat();
+                    RogueLog.Info($"Debug: lighthouse SpawnBoat={(boat != null ? boat.name : "null")} x={(boat != null ? boat.transform.position.x : light.transform.position.x):F0}");
+                    if (boat != null)
+                        return true;
+                }
+                catch (Exception ex) { RogueLog.Warn("lighthouse SpawnBoat: " + ex.Message); }
+            }
+            foreach (var sail in GameAccess.FindAll<BoatSailPosition>(includeInactive: true))
+            {
+                if (sail == null)
+                    continue;
+                try
+                {
+                    var boat = sail.SpawnBoat();
+                    RogueLog.Info($"Debug: sail SpawnBoat={(boat != null ? boat.name : "null")} x={(boat != null ? boat.transform.position.x : sail.transform.position.x):F0}");
+                    if (boat != null)
+                        return true;
+                }
+                catch (Exception ex) { RogueLog.Warn("sail SpawnBoat: " + ex.Message); }
+            }
+            RogueLog.Info("Debug: no lighthouse or sail position spawned a boat");
+            return false;
         }
 
         /// <summary>Ctrl+Shift+F3: spawn 8 farmers, workers, pikemen, knights and archers at the monarch (boat capacity tests).</summary>

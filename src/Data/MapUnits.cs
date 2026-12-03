@@ -39,11 +39,14 @@ namespace KingdomRogue.Data
         private static readonly Dictionary<int, UnitKind> Table = new()
         {
             [OakAndBirch] = Core4,
-            [Shogun] = Core4 | UnitKind.Ninja,
+            // Shogun 有投石机和弩炮，墙边是忍者，没有长矛兵。
+            [Shogun] = UnitKind.Catapult | UnitKind.Ballista | UnitKind.Bomb | UnitKind.Ninja,
             [Deadlands] = Core4,
+            // 北欧公开页没有投石机、弩炮塔、长矛兵。火焰塔不在这张单位表里。
             [Norselands] = UnitKind.Bomb | UnitKind.Berserker | UnitKind.Ghost,
             [K80s] = Core4,
-            [Greece] = UnitKind.Catapult | UnitKind.Ballista | UnitKind.Pikeman | UnitKind.Ghost,
+            // 奥林匹斯的陆地弩炮两份资料对不上，长矛兵公开页是重装步兵。留下弩炮、去掉长矛，使现在的出卡结果保持不变。
+            [Greece] = UnitKind.Catapult | UnitKind.Ballista | UnitKind.Ghost,
         };
 
         private static readonly (UnitKind kind, string name)[] Names =
@@ -82,7 +85,7 @@ namespace KingdomRogue.Data
                 case Shogun:
                     return UnitKind.Pikeman;
                 case Norselands:
-                    return UnitKind.Ballista;
+                    return UnitKind.None;
                 default:
                     return UnitKind.None;
             }
@@ -189,7 +192,10 @@ namespace KingdomRogue.Data
             var biome = Biome;
             if (biome < 0)
                 return false;
-            return (CardUnits(biome) & def.RequiresUnits) == UnitKind.None;
+            // 卡上写到的单位，静态表里至少要有一种。场上临时扫到的单位不参与挡卡。
+            if (!Table.TryGetValue(biome, out var table))
+                return true;
+            return (table & def.RequiresUnits) == UnitKind.None;
         }
 
         /// <summary>Logs (once per card and biome) that a card was kept out of the pool.</summary>
@@ -215,7 +221,7 @@ namespace KingdomRogue.Data
         public static string NamesOf(UnitKind mask)
         {
             var biome = Biome;
-            var avail = biome >= 0 ? CardUnits(biome) : UnitKind.All;
+            var avail = biome >= 0 && Table.TryGetValue(biome, out var table) ? table : UnitKind.All;
             var list = Names.Where(n => (mask & n.kind) != 0 && (avail & n.kind) != 0).Select(n => UnitName(n.kind)).ToList();
             if (list.Count == 0)
                 list = Names.Where(n => (mask & n.kind) != 0).Select(n => UnitName(n.kind)).ToList();
@@ -229,7 +235,7 @@ namespace KingdomRogue.Data
                 return "";
             var maps = new List<string>();
             for (var b = 0; b < BiomeNames.Length; b++)
-                if ((CardUnits(b) & mask) != UnitKind.None)
+                if (Table.TryGetValue(b, out var table) && (table & mask) != UnitKind.None)
                     maps.Add(BiomeNames[b]);
             return maps.Count == 0 ? "不会出现（既不是守城单位也不是特殊单位）" : string.Join("、", maps);
         }

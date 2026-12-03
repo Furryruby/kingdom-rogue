@@ -7,7 +7,7 @@ namespace KingdomRogue.Run
     internal enum RuleKind { Minor, Major, Ultimate }
 
     /// <summary>The effect lines of the 15-level table (v4 K11). Each has 2-3 tiers; a higher tier replaces the lower one.</summary>
-    internal enum CrownKind { FarmGold, CoinVanish, AttackSpeed, Price, EnemyHp, FarmSpeed, UnitSpeed, WallHp, Cave }
+    internal enum CrownKind { FarmGold, CoinVanish, AttackSpeed, Price, EnemyHp, FarmSpeed, UnitSpeed, WallHp, Cave, GuardCount, GuardCd, GuardHp }
 
     internal sealed class CrownKindDef
     {
@@ -55,14 +55,17 @@ namespace KingdomRogue.Run
         public static readonly IReadOnlyList<CrownKindDef> Kinds = new List<CrownKindDef>
         {
             K(CrownKind.FarmGold, "farm_gold", "薄田", 1, 13),
-            K(CrownKind.CoinVanish, "coin_vanish", "漏财", 2, 8, 14),
-            K(CrownKind.AttackSpeed, "attack_speed", "迟钝", 3, 12),
+            K(CrownKind.CoinVanish, "coin_vanish", "漏财", 2, 14),
+            K(CrownKind.AttackSpeed, "attack_speed", "迟钝", 3),
             K(CrownKind.Price, "price", "物价", 4, 9),
             K(CrownKind.EnemyHp, "enemy_hp", "强健", 5, 10),
             K(CrownKind.FarmSpeed, "farm_speed", "缓耕", 6, 13),
             K(CrownKind.UnitSpeed, "unit_speed", "疲兵", 7, 15),
-            K(CrownKind.WallHp, "wall_hp", "脆墙", 11, 15),
+            K(CrownKind.WallHp, "wall_hp", "脆墙", 15),
             K(CrownKind.Cave, "cave", "巢穴", 9, 15),
+            K(CrownKind.GuardCount, "guard_count", "门庭若市", 8),
+            K(CrownKind.GuardCd, "guard_cd", "门隙", 11),
+            K(CrownKind.GuardHp, "guard_hp", "门卫厚皮", 12),
         };
 
         public static CrownKindDef Def(CrownKind k) => Kinds[(int)k];

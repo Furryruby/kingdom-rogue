@@ -419,6 +419,50 @@ namespace KingdomRogue.Core
         }
 
         private static bool _keyboardBlocked;
+        private static bool _mouseBlocked;
+
+        /// <summary>
+        /// While the pointer is over the debug panel, mouse maps stay off so a button click does not also command the monarch.
+        /// Keyboard maps are left alone.
+        /// </summary>
+        public static void SetMouseBlocked(bool on)
+        {
+            try
+            {
+                if (!ReInput.isReady)
+                    return;
+                if (on)
+                {
+                    if (_mouseBlocked)
+                        return;
+                    BlockMaps(ControllerType.Mouse, ownersOnly: false);
+                    _mouseBlocked = true;
+                    return;
+                }
+                if (!_mouseBlocked)
+                    return;
+                var drop = new List<IntPtr>();
+                foreach (var kv in Blocked)
+                {
+                    try
+                    {
+                        if (kv.Value != null && kv.Value.controllerType == ControllerType.Mouse)
+                        {
+                            kv.Value.enabled = true;
+                            drop.Add(kv.Key);
+                        }
+                    }
+                    catch (Exception ex) { RogueLog.Warn("[pad] restore mouse map: " + ex.Message); }
+                }
+                foreach (var k in drop)
+                    Blocked.Remove(k);
+                _mouseBlocked = false;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[pad] SetMouseBlocked(" + on + "): " + ex.Message);
+            }
+        }
 
         /// <summary>
         /// Gameplay keyboard maps (coin drop, move) while a mod panel is open. Menu maps stay so Esc still works.
