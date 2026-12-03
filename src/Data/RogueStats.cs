@@ -79,8 +79,6 @@ namespace KingdomRogue.Data
         public float IslandLogBonus;
         /// <summary>海图室：定期抽卡里，每座已访问岛让航海卡权重 ×1.15，最多 ×1.6。</summary>
         public bool ChartRoom;
-        /// <summary>航标灯塔：修好码头后灯塔价格，1 层 ×0.75，2 层 ×0.5。</summary>
-        public int BeaconStacks;
         public bool BloodMail;
         public bool BloodRampart;
         public bool HuntDrive;

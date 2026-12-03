@@ -48,11 +48,6 @@ namespace KingdomRogue.Systems
                 DifficultyHooks.DebugCaveSpawns();
                 return;
             }
-            if ((Plugin.SetCardStacks?.Value ?? "").Contains("beacon_price"))
-            {
-                StatApplier.DebugBeaconPrices();
-                return;
-            }
             if ((Plugin.SetCardStacks?.Value ?? "").Contains("worker_pay"))
             {
                 Promotions.DebugWorkerPay();

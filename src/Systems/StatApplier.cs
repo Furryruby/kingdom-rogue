@@ -966,7 +966,6 @@ namespace KingdomRogue.Systems
             }
 
             var discount = s.PriceDiscount;
-            var beacon = BeaconPriceFactor(s.BeaconStacks, BeaconWharf());
             if (entry.Shop)
                 discount += s.ShopDiscount;
             if (IsCastlePayable(p))
@@ -978,112 +977,11 @@ namespace KingdomRogue.Systems
             var target = Mathf.Abs(discount) > 0.001f || cut > 0 || add > 0
                 ? Mathf.Max(1, Mathf.FloorToInt((entry.Original + add) * (1f - discount) + 0.5001f) - cut)
                 : entry.Original;
-            if (beacon < 0.999f && IsLighthouse(p))
-                target = Mathf.Max(1, Mathf.FloorToInt(target * beacon + 0.0001f));
             if (add > 0)
                 DifficultyManager.NoteFirst(CrownKind.Price, $"{p.name} {entry.Original} -> {target} (+{add}, discount {discount:0.##})");
             if (target != current)
                 p.Price = target;
             entry.LastSet = target;
-        }
-
-        public static float BeaconPriceFactor(int stacks, bool wharfBuilt)
-        {
-            if (!wharfBuilt || stacks <= 0)
-                return 1f;
-            return stacks >= 2 ? 0.5f : 0.75f;
-        }
-
-        private static int _beaconFrame = -1;
-        private static bool _beaconWharf;
-
-        private static bool BeaconWharf()
-        {
-            if (RunManager.Stats == null || RunManager.Stats.BeaconStacks <= 0)
-                return false;
-            if (_beaconFrame == Time.frameCount)
-                return _beaconWharf;
-            _beaconFrame = Time.frameCount;
-            _beaconWharf = false;
-            foreach (var wharf in GameAccess.FindAll<Wharf>(true))
-            {
-                if (wharf != null && wharf.gameObject.scene.IsValid())
-                {
-                    _beaconWharf = true;
-                    break;
-                }
-            }
-            return _beaconWharf;
-        }
-
-        private static bool IsLighthouse(Payable p)
-        {
-            var name = p != null ? p.name : null;
-            return name != null && name.IndexOf("Lighthouse", StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        public static void DebugBeaconPrices()
-        {
-            if (!RunManager.HasRun)
-                return;
-            var wharfs = 0;
-            foreach (var wharf in GameAccess.FindAll<Wharf>(true))
-                if (wharf != null && wharf.gameObject.scene.IsValid())
-                    wharfs++;
-            var all = GameAccess.Mgr?.payables?.AllPayables;
-            Payable light = null;
-            var names = new List<string>();
-            if (all != null)
-            {
-                for (var i = 0; i < all.Length; i++)
-                {
-                    var p = all[i];
-                    if (p == null)
-                        continue;
-                    var name = p.name ?? "";
-                    if (name.IndexOf("Light", StringComparison.OrdinalIgnoreCase) >= 0
-                        || name.IndexOf("Wharf", StringComparison.OrdinalIgnoreCase) >= 0
-                        || name.IndexOf("Dock", StringComparison.OrdinalIgnoreCase) >= 0
-                        || name.IndexOf("Tower", StringComparison.OrdinalIgnoreCase) >= 0)
-                        names.Add($"{name}@{p.transform.position.x:0} price={p.Price}");
-                    if (light == null && IsLighthouse(p))
-                        light = p;
-                }
-            }
-            if (light == null)
-            {
-                RogueLog.Info($"[beacon] no lighthouse wharfs={wharfs} nearby={string.Join("; ", names)}");
-                return;
-            }
-            Wharf temp = null;
-            if (wharfs == 0)
-            {
-                foreach (var prefab in Resources.FindObjectsOfTypeAll<Wharf>())
-                {
-                    if (prefab == null || prefab.gameObject.scene.IsValid())
-                        continue;
-                    var go = UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(9000f, 0f, 0f), Quaternion.identity);
-                    temp = go.GetComponent<Wharf>();
-                    break;
-                }
-            }
-            var was = RunManager.Stats.BeaconStacks;
-            var before = light.Price;
-            RunManager.Stats.BeaconStacks = 1;
-            _beaconFrame = -1;
-            ApplyDiscount(light, RunManager.Stats);
-            var one = light.Price;
-            RunManager.Stats.BeaconStacks = 2;
-            _beaconFrame = -1;
-            ApplyDiscount(light, RunManager.Stats);
-            var two = light.Price;
-            light.Price = before;
-            RunManager.Stats.BeaconStacks = was;
-            _beaconFrame = -1;
-            ApplyDiscount(light, RunManager.Stats);
-            if (temp != null)
-                UnityEngine.Object.Destroy(temp.gameObject);
-            RogueLog.Info($"[beacon] {light.name}@{light.transform.position.x:0} wharfs={wharfs} temp={temp != null} price {before}->{one}->{two} restored={light.Price} stacks={was}");
         }
 
         public static void DumpPrices()

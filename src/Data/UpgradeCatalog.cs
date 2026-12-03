@@ -521,9 +521,6 @@ namespace KingdomRogue.Data
             AddCard("voy_shipwright", School.Voyage, Tier.Basic, Rarity.Common, 2, "造船工坊",
                 n => $"造船每个部件的工时 -{25 * n}%；修好码头时额外送 {8 * n} 块船板",
                 (s, n) => { s.WharfWorkMult *= Mathf.Pow(0.75f, n); s.ExtraBoatParts += 8 * n; });
-            AddCard("voy_beacon", School.Voyage, Tier.Basic, Rarity.Common, 2, "航标灯塔",
-                n => $"修好码头后，本岛灯塔价格 −{(n >= 2 ? 50 : 25)}%",
-                (s, n) => s.BeaconStacks = n);
             AddCard("voy_chart", School.Voyage, Tier.Advanced, Rarity.Rare, 1, "海图室",
                 _ => "每座已访问的岛使定期抽卡中的航海卡权重 ×1.15，最多 ×1.6",
                 (s, _) => s.ChartRoom = true);

@@ -1141,7 +1141,7 @@ namespace KingdomRogue.Run
             var n = Run.VisitedLands?.Count ?? 0;
             Stats.ChartRoom = was;
             Run.OfferIsPeriodic = periodic;
-            RogueLog.Info($"[chart] islands={n} expect={ChartMultiplier(n):0.00} {voy?.Id} {off:0.00}->{on:0.00} ratio={(off > 0 ? on / off : 0):0.00} other {other?.Id} {otherOff:0.00}->{otherOn:0.00} card={UpgradeCatalog.Get("voy_chart") != null} beacon={UpgradeCatalog.Get("voy_beacon") != null} beacon1={StatApplier.BeaconPriceFactor(1, true):0.00} beacon2={StatApplier.BeaconPriceFactor(2, true):0.00}");
+            RogueLog.Info($"[chart] islands={n} expect={ChartMultiplier(n):0.00} {voy?.Id} {off:0.00}->{on:0.00} ratio={(off > 0 ? on / off : 0):0.00} other {other?.Id} {otherOff:0.00}->{otherOn:0.00}");
         }
 
         /// <summary>远洋商路的加选项已经算进 <see cref="ChoiceCount"/>，定期抽卡不再另加一次。</summary>
