@@ -7,8 +7,33 @@ using System.Text;
 // dotnet run -c Release --project tools/BalanceAudit -- <dll> <gameDir> <out.md>
 var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 var dll = args.Length > 0 ? args[0] : Path.Combine(root, "src", "bin", "Release", "net6.0", "KingdomRogue.dll");
-var gameDir = args.Length > 1 ? args[1] : @"D:\SteamLibrary\steamapps\common\Kingdom Two Crowns";
+var gameDir = args.Length > 1 ? args[1] : DefaultGameDir();
 var outPath = args.Length > 2 ? args[2] : Path.Combine(root, "docs", "数值管理报告.md");
+
+static string DefaultGameDir()
+{
+    var env = Environment.GetEnvironmentVariable("KINGDOM_GAMEDIR");
+    var candidates = new List<string>();
+    if (!string.IsNullOrWhiteSpace(env))
+        candidates.Add(env);
+    var pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+    var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+    if (!string.IsNullOrEmpty(pf86))
+        candidates.Add(Path.Combine(pf86, "Steam", "steamapps", "common", "Kingdom Two Crowns"));
+    if (!string.IsNullOrEmpty(pf))
+        candidates.Add(Path.Combine(pf, "Steam", "steamapps", "common", "Kingdom Two Crowns"));
+    foreach (var drive in new[] { "C", "D", "E", "F" })
+    {
+        candidates.Add(drive + @":\SteamLibrary\steamapps\common\Kingdom Two Crowns");
+        candidates.Add(drive + @":\Steam\steamapps\common\Kingdom Two Crowns");
+    }
+    foreach (var candidate in candidates)
+    {
+        if (File.Exists(Path.Combine(candidate, "KingdomTwoCrowns.exe")))
+            return candidate;
+    }
+    throw new InvalidOperationException("找不到游戏目录。请传入参数，或设置环境变量 KINGDOM_GAMEDIR。");
+}
 
 var probe = new[] { Path.GetDirectoryName(dll), Path.Combine(gameDir, "BepInEx", "core"), Path.Combine(gameDir, "BepInEx", "interop") };
 AppDomain.CurrentDomain.AssemblyResolve += (_, e) =>

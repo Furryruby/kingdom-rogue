@@ -7,12 +7,12 @@ description: 管理《王国：两位君主》肉鸽 mod（KingdomRogue）的开
 
 ## 开发规则
 
-0. **机器分工**：旧电脑（Windows，用户名 RUBY，游戏装在 `C:\Program Files (x86)\Steam\...`）**永远只做文档**：写需求、更新 `docs/`、推送 Git，不改代码、不编译、不启动或操控游戏。代码实现与游戏内测试只在另一台开发机进行。两边都先 `git pull` 再工作，改完立即推送到 `github`（[Furryruby/kingdom-rogue](https://github.com/Furryruby/kingdom-rogue)）。待实现需求见 `docs/需求_v2_游戏性改动.md`、`docs/难度管理器.md`、`docs/手柄支持.md`。
+0. **机器分工**：文档机（游戏装在标准 Steam 目录）**永远只做文档**：写需求、更新 `docs/`、推送 Git，不改代码、不编译、不启动或操控游戏。代码实现与游戏内测试只在另一台开发机进行。两边都先 `git pull` 再工作，改完立即推送到 `github`（[Furryruby/kingdom-rogue](https://github.com/Furryruby/kingdom-rogue)）。待实现需求见 `docs/需求_v2_游戏性改动.md`、`docs/难度管理器.md`、`docs/手柄支持.md`。
 
 1. **测试难度**：普通测试用和平（Peaceful）。只有少部分需要和怪物交互的项目才用容易（Easy）。这些项目也可以留在和平档里，用调试模式召唤怪物来完成，不必为了几只怪改难度。
 2. **跳过开场**：每次进入新存档时，先往左边跑一个屏幕左右（按住左方向键），跳过最开始的开始环节，再开始测试。
 3. **卡住三次就停**：如果在一个地方卡住三次以上，先暂停开发，去查找相关游戏内容和 mod 做法（游戏机制、攻略、interop API、其他 BepInEx mod 的实现），进行深度思考，再开始后续的改动。
-4. **维护进度文档**：每完成一个功能、修复一个问题或做出设计决定，都更新 [开发进度](C:/Users/RUBY/Desktop/KingdomMod/KingdomRogue/docs/开发进度.md)：已实现内容、测试结论、已知问题、下一步。
+4. **维护进度文档**：每完成一个功能、修复一个问题或做出设计决定，都更新 [开发进度](../../../docs/开发进度.md)：已实现内容、测试结论、已知问题、下一步。
 5. **帧时间 / 全图搜索**：遵守下面「全图搜索与帧时间」一节。禁止用定时把某一类单位全部找出来再逐个重写；v0.6.0 的神像叠加曾因此在人数变多后每几秒卡一帧（2026-11-30 实机：弓手/工人一拍 40–80ms，关掉定时扫描后平时不再出现）。
 
 ## 全图搜索与帧时间
@@ -70,14 +70,14 @@ description: 管理《王国：两位君主》肉鸽 mod（KingdomRogue）的开
 
 ## 项目速查
 
-- 源码：`C:/Users/RUBY/Desktop/KingdomMod/KingdomRogue/src`
+- 源码：`src/`
 - 设计：`KingdomRogue/docs/肉鸽选项表.md`；进度：`KingdomRogue/docs/开发进度.md`
 - 构建并部署：在 `src` 下 `dotnet build -c Release`（自动复制到 `BepInEx/plugins/KingdomRogue`）。游戏运行时 DLL 被锁，需先关游戏；只验证编译用 `-p:CopyToPlugins=false`。
 - 启动游戏：`Start-Process steam://rungameid/701160`
 - 日志：`BepInEx/LogOutput.log`，游戏运行时被锁，用 `cmd /c "type ..."` 读。
 - 配置：`BepInEx/config/com.mod.kingdomrogue.cfg`（`Debug.DebugHotkeys`、`Debug.LogDamage`、`Test.ArcherDamageMultiplier`）。
 - API 查询：`KingdomRogue/tools/ApiDump/out/ApiDump.exe find|types|members <参数>`
-- 存档：`%USERPROFILE%/AppData/LocalLow/noio/KingdomTwoCrowns/Release`，动之前先备份到 `Desktop/KingdomMod/save_backups/<时间戳>`。测试用 Save Slot 3，不碰槽位 1、2。
+- 存档：`%USERPROFILE%/AppData/LocalLow/noio/KingdomTwoCrowns/Release`，动之前先备份到 `<存档备份目录>/<时间戳>`。测试用 Save Slot 3，不碰槽位 1、2。
 - 按住按键（跑图用，游戏需在前台）：`KingdomRogue/tools/HoldKey.ps1 -Key left -Ms 2000`（内部用 WASD，方向键常被吞；骑马约 2 格/秒，镜头有延迟）；computer_key 只能点按，君主走不动。远距离用 Ctrl+F8 传送：先把 cfg `Debug.TeleportX` 改成目标 x（Shift+F11 的 `[prices]` 列出各建筑 x，`kingX` 是君主当前位置）。
 - mod 总开关：游戏菜单（Esc 或开始菜单）左上角显示开关，点击或按 F4 切换，状态存在 cfg `General.ModEnabled`。测试时若发现 mod 没反应，先看这里是不是被关了。游戏窗口需要有焦点才收得到 Esc/F4（先点一下游戏画面空白处）。
 - 完整热键表以 `docs/交接文档.md` 为准（含航海 F3 系列、难度 Alt+F5 系列、羁绊 Alt+F7/Alt+F10）。出航后要在航行画面按 ↓ 打开岛屿地图并勾选确认，船才会出发，干等无效。

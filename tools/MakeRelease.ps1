@@ -1,9 +1,9 @@
 ﻿# 打 KingdomRogue 发布包（K32）：发布构建 + BepInEx be.793（补丁版 Cpp2IL）+ 说明文档 -> release\KingdomRogue_v<ver>\ 与 .zip
-# 用法：powershell -ExecutionPolicy Bypass -File tools\MakeRelease.ps1 [-Version 0.2.0] [-GameDir "D:\...\Kingdom Two Crowns"] [-SkipBuild]
+# 用法：powershell -ExecutionPolicy Bypass -File tools\MakeRelease.ps1 [-Version 0.2.0] [-GameDir "<游戏目录>"] [-SkipBuild]
 # 本文件需保存为 UTF-8 带 BOM（Windows PowerShell 5.1 才能正确读中文路径）。
 param(
     [string]$Version,
-    [string]$GameDir = "D:\SteamLibrary\steamapps\common\Kingdom Two Crowns",
+    [string]$GameDir = "",
     [switch]$SkipBuild
 )
 
@@ -12,6 +12,8 @@ $repo = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $repo "src"
 $fix = Join-Path $repo "tools\bepinex-fix"
 $docs = Join-Path $repo "docs"
+. (Join-Path $PSScriptRoot "ResolveGameDir.ps1")
+if ([string]::IsNullOrWhiteSpace($GameDir)) { $GameDir = Resolve-KingdomGameDir }
 
 if (-not $Version) {
     $m = Select-String -Path (Join-Path $src "Plugin.cs") -Pattern 'const string Version = "([^"]+)"' | Select-Object -First 1

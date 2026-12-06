@@ -1,6 +1,6 @@
 # 第 2 轮 · 批次 D 结果
 
-- **机器 / 分支：** yrli · `cursor/v0.6.0-batch-5d82`
+- **机器 / 分支：** 开发机 · `cursor/v0.6.0-batch-5d82`
 - **日期：** 2026-11-30
 - **存档：** 槽 3；战役 **VeryHard（诅咒）**；王冠 **0**；G10 在 land=0 完成槽位对照；V1 出航 **0→1**
 - **备份：** `KingdomRogue-saves/20261130_125127_round2D`（仅 `global-v35`+cfg；**未含** `BepInEx/config/KingdomRogue/run_*.json`，见假失败）

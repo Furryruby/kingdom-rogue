@@ -1,6 +1,6 @@
 # 第 2 轮 · 批次 C 补测结果
 
-- **机器 / 分支：** yrli · `cursor/v0.6.0-batch-5d82`
+- **机器 / 分支：** 开发机 · `cursor/v0.6.0-batch-5d82`
 - **日期：** 2026-11-30
 - **存档：** 槽 3 北欧 VeryHard；本段与 A 补测共用会话，主要 **land=1**
 - **备份：** `KingdomRogue-saves/20261130_171725_retryAC`
