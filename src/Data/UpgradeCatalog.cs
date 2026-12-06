@@ -170,7 +170,7 @@ namespace KingdomRogue.Data
                 Apply = (s, n) => { s.InterestPct += 0.08f * n; s.InterestCap += 4 * n; },
             });
             AddStructure("struct_mint", School.Treasury, StructureKind.Mint, Rarity.Rare, "铸币所",
-                "在城堡附近的空位自动建造铸币所：每天黎明产出 2 枚金币");
+                "在城堡附近的空位自动建造铸币所：每天黎明产出 6 枚金币");
             // Was Harvest; commerce / resource cash — counts as Treasury for school points & 钱袋经济点.
             AddCard("harvest_lumber", School.Treasury, Tier.Basic, Rarity.Common, 2, "伐木",
                 n => n <= 1 ? "每棵树 50% 概率多掉 1 枚金币（不改变原掉落）" : "每棵树必定多掉 1 枚金币（不改变原掉落）",
@@ -217,7 +217,8 @@ namespace KingdomRogue.Data
                 Desc = n => $"农民与工人移动速度 +{10 * n}%，工人建造速度 +{20 * n}%",
                 Apply = (s, n) => { s.CivilianMovePct += 0.10f * n; s.WorkerWorkTimeMult *= 1f / (1f + 0.2f * n); },
             });
-            AddBlessing("build_bless_farmer", School.Harvest, "神像祝福·农", "农民", s => s.BlessFarmer = true);
+            AddBlessing("build_bless_farmer", School.Harvest, "神像祝福·农", "农民", s => s.BlessFarmer = true,
+                "效果与农夫神像相同：农民干活更快，农舍可以多开田，农田按神像变强。还没点亮神像时，拿这张卡就等于点亮。之后点亮神像，立刻再结算一次，额外获得一半效果");
             AddCard("harvest_soil", School.Harvest, Tier.Advanced, Rarity.Rare, 2, "沃土",
                 n => n >= 2
                     ? "从左往右第一座和第二座农舍各可多开 1 块田（不会叠在同一座农舍上）"
@@ -262,7 +263,7 @@ namespace KingdomRogue.Data
                 n => $"本岛可猎的兔和鹿合计上限 +{(n >= 2 ? 8 : 4)}（兔、鹿各一半，不超过全图硬顶）",
                 (s, n) => s.QuarryStacks = n);
             AddCard("hunt_trophy", School.Hunt, Tier.Advanced, Rarity.Rare, 1, "战利品架",
-                _ => "每天黎明，若上一天猎杀了至少 5 只野生动物，在城堡旁掉 2 枚金币",
+                _ => "每天黎明在城堡旁掉 5 枚金币，没有上限。全体攻击速度每天 +1%，加到 +10% 后不再增加",
                 (s, _) => s.TrophyRack = true);
             AddCard("hunt_training", School.Hunt, Tier.Basic, Rarity.Common, 2, "猎手训练",
                 n => $"弓手每天猎杀的前 {HuntEffects.TrainingKills} 只野生动物，每只使这名弓手当晚射击间隔 -{5 * n}%（次日黎明清零）",
@@ -362,7 +363,8 @@ namespace KingdomRogue.Data
                 Apply = (s, _) => s.IronTech = true,
                 OnAcquire = _ => TechUnlocker.ApplyNow(),
             });
-            AddBlessing("build_bless_worker", School.Bulwark, "神像祝福·工", "工人", s => s.BlessWorker = true);
+            AddBlessing("build_bless_worker", School.Bulwark, "神像祝福·工", "工人", s => s.BlessWorker = true,
+                "效果与工人神像相同：工人干活更快、赶路更快，造墙和造塔也更快。还没点亮神像时，拿这张卡就等于点亮。之后点亮神像，立刻再结算一次，额外获得一半效果");
             AddCard("wall_mend", School.Bulwark, Tier.Basic, Rarity.Common, 2, "快速修缮",
                 n => $"夜间城墙每 10 秒自动回复 {n} 点生命",
                 (s, n) => s.WallRegenPerTick += n);
@@ -485,9 +487,6 @@ namespace KingdomRogue.Data
         // ───────────── ⚫ 血月 ─────────────
         private static void AddBlood()
         {
-            AddCard("blood_bounty", School.Siege, Tier.Basic, Rarity.Common, 3, "夜袭赏金",
-                n => $"夜间击杀敌人时 {10 * n}% 概率掉落 1 枚金币",
-                (s, n) => s.NightKillCoinChance += 0.1f * n);
             AddCard("blood_frenzy", School.Siege, Tier.Basic, Rarity.Rare, 2, "血月狂热",
                 n => n >= 2 ? "血月当晚全体友军 60% 概率造成双倍伤害" : "血月当晚全体友军 40% 概率造成双倍伤害",
                 (s, n) => s.RedMoonDamageMult += n >= 2 ? 0.6f : 0.4f * n);
@@ -565,9 +564,6 @@ namespace KingdomRogue.Data
             AddFusion("fus_farmtax", School.Treasury, School.Harvest, "农业税",
                 "每天黎明，每块农田上交 1 枚金币，全图每天最多 10 枚",
                 s => s.DawnCoinsPerFarmland += 1);
-            AddFusion("fus_landtax", School.Treasury, School.Bulwark, "地产税",
-                "每天黎明，每座 3 级及以上的城墙上交 1 枚金币",
-                s => s.DawnCoinsPerStrongWall += 1);
             AddFusion("fus_arms", School.Treasury, School.Siege, "军火订单",
                 "商店与工坊（弓、锤、镰刀、盾牌等）价格再 -30%",
                 s => s.ShopDiscount += 0.3f);
@@ -646,17 +642,9 @@ namespace KingdomRogue.Data
             AddFusion("fus_firerain", School.Archery, School.Siege, "火焰箭雨",
                 "弓手每次射击有 30% 概率射出火箭（原版火箭：命中后灼烧，吃火油桶、焦土加成）；与箭雨流派羁绊的火箭概率相加，同一支箭只算一次",
                 s => s.FireArrowChance += 0.3f);
-            AddFusion("fus_sniper", School.Archery, School.Crown, "狙击小队",
-                "神射手已取消。小队弓手的晋升见「小队精锐」",
-                s => { });
             AddFusion("fus_fortress", School.Bulwark, School.Knight, "不落要塞",
                 "城墙挡下伤害概率再 +25%",
                 s => s.WallDamageTakenMult -= 0.25f);
-            AddFusion("fus_crusade", School.Knight, School.Crown, "圣战",
-                "立即获得 1 面战旗放入背包（{B} 切换，{G} 放下）；战旗光环半径 ×2，对圣骑士效果翻倍",
-                s => { s.BannerRadiusMult *= 2f; s.BannerDoubleOnPaladin = true; },
-                () => StructureManager.AddToBackpack(StructureKind.Banner));
-
             // K7: the boons of the removed demon contracts, without their costs.
             AddFusion("fus_bloodhunt", School.Hunt, School.Siege, "猎血",
                 "全体友军 10% 概率造成双倍伤害",
@@ -734,8 +722,8 @@ namespace KingdomRogue.Data
                 "每射出一支箭，50% 概率再射一支，不花钱",
                 s => s.ExtraArrowChance = 0.5f);
             AddFusionKing("fk_stand", School.Knight, School.Bulwark, School.Siege, "不倒",
-                "骑士、铁壁、守城有两派拿过王卡即可。守城原有的王卡已取消，所以这一派算作没有王卡。城墙和骑士每天第一次生命降到 0 时，回到 50% 最大生命",
-                s => s.DailyRevive = true);
+                "骑士、铁壁、守城有两派拿过王卡即可。守城原有的王卡已取消，所以这一派算作没有王卡。城墙和骑士最大生命 +50%。城墙和骑士每天第一次生命降到 0 时，回到 50% 最大生命",
+                s => { s.DailyRevive = true; s.WallLifeMult *= 1.5f; s.KnightLifeMult *= 1.5f; });
             AddFusionKing("fk_paid", School.Treasury, School.Crown, null, "金矢",
                 "弓箭手射击时，若弓手钱袋、国库或备用钱袋有金币，花 1 枚再射一支。不扣君主主钱袋。顺序是弓手、国库、备用钱袋",
                 s => s.PaidExtraArrow = true);
@@ -767,13 +755,13 @@ namespace KingdomRogue.Data
 
         public static int MarksmanEvery(int stacks) => stacks switch { <= 0 => 0, 1 => 4, _ => 3 };
 
-        private static void AddBlessing(string id, School school, string name, string role, Action<RogueStats> apply)
+        private static void AddBlessing(string id, School school, string name, string role, Action<RogueStats> apply, string desc = null)
         {
             Add(new UpgradeDef
             {
                 Id = id, School = school, Tier = Tier.Advanced, Rarity = Rarity.Rare, MaxStacks = 1,
                 Name = name,
-                Desc = _ => $"每天黎明为所有{role}施加对应神像的祝福",
+                Desc = _ => desc ?? $"每天黎明为所有{role}施加对应神像的祝福",
                 Apply = (s, _) => apply(s),
                 OnAcquire = _ => TechUnlocker.ApplyBlessings(),
             });

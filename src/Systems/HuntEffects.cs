@@ -141,8 +141,7 @@ namespace KingdomRogue.Systems
                 var r2 = RabbitCap(s);
                 var d2 = HerdCap(s);
                 s.TrophyRack = true;
-                var pay4 = TrophyPayout(s, 4);
-                var pay5 = TrophyPayout(s, 5);
+                var pay = TrophyPayout(s);
                 RunManager.Run.PaidRerolls = 0;
                 s.EdictDiscount = 0;
                 var c0 = RunManager.RerollCost;
@@ -151,7 +150,7 @@ namespace KingdomRogue.Systems
                 s.EdictDiscount = 2;
                 var c2 = RunManager.RerollCost;
                 var cards = UpgradeCatalog.Get("hunt_quarry") != null && UpgradeCatalog.Get("hunt_trophy") != null && UpgradeCatalog.Get("crown_edict") != null;
-                RogueLog.Info($"[quarry] rabbits {r0}->{r1}->{r2} deerHerd {d0}->{d1}->{d2} trophy 4={pay4} 5={pay5} reroll {c0}->{c1}->{c2} cards={cards}");
+                RogueLog.Info($"[quarry] rabbits {r0}->{r1}->{r2} deerHerd {d0}->{d1}->{d2} trophy={pay} reroll {c0}->{c1}->{c2} cards={cards}");
             }
             finally
             {
@@ -372,8 +371,6 @@ namespace KingdomRogue.Systems
 
         // ───────────── Kill rewards ─────────────
 
-        private static int _wildlifeToday;
-
         public static int QuarryBonus(RogueStats stats) =>
             stats == null || stats.QuarryStacks <= 0 ? 0 : stats.QuarryStacks >= 2 ? 8 : 4;
 
@@ -391,16 +388,15 @@ namespace KingdomRogue.Systems
         public static int HerdCap(RogueStats stats) =>
             Math.Min(MaxDeer, MaxHerdDeer + QuarryBonus(stats) / 2);
 
-        public static int TrophyPayout(RogueStats stats, int kills) =>
-            stats != null && stats.TrophyRack && kills >= 5 ? 2 : 0;
+        public static int TrophyPayout(RogueStats stats) =>
+            stats != null && stats.TrophyRack ? 5 : 0;
 
         private static void PayTrophy(RogueStats stats)
         {
-            var kills = _wildlifeToday;
-            _wildlifeToday = 0;
-            var pay = TrophyPayout(stats, kills);
-            if (pay <= 0)
+            if (stats == null || !stats.TrophyRack || !RunManager.HasRun)
                 return;
+            var run = RunManager.Run;
+            var pay = 5;
             var x = 0f;
             var castle = GameAccess.Kingdom != null ? GameAccess.Kingdom.castle : null;
             if (castle != null)
@@ -408,17 +404,21 @@ namespace KingdomRogue.Systems
             else if (GameAccess.MainPlayer() != null)
                 x = GameAccess.MainPlayer().transform.position.x;
             GameAccess.DropCoin(new Vector3(x, 0f, 0f), pay);
-            RogueLog.Info($"[trophy] dawn pay {pay} at x={x:0} (yesterday kills {kills})");
+            var before = run.TrophySpeed;
+            if (run.TrophySpeed < 10)
+                run.TrophySpeed++;
+            RogueLog.Info($"[trophy] dawn pay {pay} at x={x:0} speed {before}% -> {run.TrophySpeed}%");
         }
 
         public static void OnWildlifeKilled(Damageable victim, RunState run, RogueStats stats)
         {
-            _wildlifeToday++;
             // Vanilla drops exactly one coin per rabbit; the bonus is dropped on top ((1 + bonus) x mult in total).
             if (IsRabbit(victim.gameObject))
             {
                 // J1: every 1.0 of chance is a guaranteed extra coin, the remainder is rolled per rabbit (132% = 1 sure + 32% for another).
-                var chance = Mathf.Max(0f, stats.RabbitExtraCoinChance);
+                var chance = 0f;
+                if (run != null && run.Picks != null && run.Picks.TryGetValue("hunt_fur", out var fur) && fur > 0)
+                    chance = Mathf.Max(0f, stats.RabbitExtraCoinChance);
                 var sure = Mathf.FloorToInt(chance + 1e-4f);
                 var frac = chance - sure;
                 var bonus = sure + (frac > 1e-4f && UnityEngine.Random.value < frac ? 1 : 0);

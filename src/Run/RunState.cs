@@ -72,6 +72,8 @@ namespace KingdomRogue.Run
         public int KillCoinDay { get; set; } = -1;
         public int KillCoinsToday { get; set; }
         public int GemShards { get; set; }
+        /// <summary>战利品架累计的全体攻速，单位是百分点，0 到 10。每天黎明有这张卡时 +1，到 10 停止。</summary>
+        public int TrophySpeed { get; set; }
         public int RedMoonsSurvived { get; set; }
         public bool RedMoonTonight { get; set; }
         public bool SacrificeActive { get; set; }

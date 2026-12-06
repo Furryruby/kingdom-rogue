@@ -135,8 +135,10 @@ namespace KingdomRogue.Systems
             if (!Vanilla.TryGetValue(id, out var vanilla))
             {
                 vanilla = cur;
-                Vanilla[id] = cur;
-                RogueLog.Info($"[shop] seen {kind}@{shop.transform.position.x:0} name={shop.name} max={cur}");
+                if (cur > 4)
+                    vanilla = stacks > 0 ? Mathf.Max(1, Mathf.RoundToInt(cur / (1f + 0.5f * stacks))) : 4;
+                Vanilla[id] = vanilla;
+                RogueLog.Info($"[shop] seen {kind}@{shop.transform.position.x:0} name={shop.name} max={cur} vanilla={vanilla}");
             }
             else if (cur != Applied.GetValueOrDefault(id, vanilla) && cur != vanilla)
             {
@@ -156,18 +158,15 @@ namespace KingdomRogue.Systems
                 shop.itemSpacing = space;
             if (cur != want)
             {
-                RogueLog.Info($"[shop] {kind}@{shop.transform.position.x:0} max {cur} -> {want} (stacks {stacks}) spacing {origin} -> {space} limited={shop._limitedNumItems}");
+                RogueLog.Info($"[shop] {kind}@{shop.transform.position.x:0} max {cur} -> {want} (stacks {stacks}) spacing {origin} -> {space}");
                 shop.maxItems = want;
                 shop._limitedNumItems = want;
                 try { shop.LimitNumberOfItems(want); }
                 catch (Exception ex) { RogueLog.Debug("[shop] LimitNumberOfItems: " + ex.Message); }
-                RogueLog.Info($"[shop] {kind} after limit max={shop.maxItems} limited={shop._limitedNumItems}");
             }
+            Grow(shop, want);
             if (shop.GetItemCount() > 0)
-            {
-                FillTo(shop, want);
                 PlaceRow(shop, space);
-            }
         }
 
         /// <summary>货架原来按 4 个的间距排。上限提高后仍用旧间距，第 5 个会落到架子外面。把同一段长度分给新的个数。</summary>

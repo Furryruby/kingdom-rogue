@@ -553,7 +553,7 @@ namespace KingdomRogue.Systems
                 switch (s.StructureKind)
                 {
                     case StructureKind.Mint:
-                        var coins = Mathf.RoundToInt(2 * power) + stats.MintBonusCoins;
+                        var coins = Mathf.RoundToInt(6 * power) + stats.MintBonusCoins;
                         GameAccess.DropCoin(s.transform.position, coins);
                         mints += coins;
                         break;

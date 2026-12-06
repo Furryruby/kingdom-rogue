@@ -227,7 +227,13 @@ namespace KingdomRogue.Systems
         private static float _loggedMorale;
 
         /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气, the bonds and the crown's 迟钝 cut are summed.</summary>
-        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, (1f + MoraleBonus + BondEffects.AttackSpeedBonus - DifficultyManager.AttackSpeedCut) * Seasons.AttackSpeed);
+        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, (1f + MoraleBonus + BondEffects.AttackSpeedBonus + TrophyAttack - DifficultyManager.AttackSpeedCut) * Seasons.AttackSpeed);
+
+        /// <summary>战利品架：有卡时每天 +1%，最多 +10%。没卡则为 0。</summary>
+        private static float TrophyAttack =>
+            RunManager.HasRun && RunManager.Stats != null && RunManager.Stats.TrophyRack && RunManager.Run != null
+                ? Mathf.Min(0.10f, 0.01f * RunManager.Run.TrophySpeed)
+                : 0f;
 
         private static string _moraleSig = "";
 
@@ -773,6 +779,7 @@ namespace KingdomRogue.Systems
                     yield = Mathf.Max(1, yield); // 饥荒 curse never zeroes a farm
                 f.coinYield = yield; // 薄田 is rolled per harvest in DifficultyHooks.Farm_Prefix
             }
+            BlessingStack.ApplyFarmlands(s, lands);
             return;
             }
             if (part == 1)
@@ -805,6 +812,7 @@ namespace KingdomRogue.Systems
                     h.maxFarmlands = target;
                 }
             }
+            BlessingStack.ApplyFarmhouses(s, houses);
         }
 
         private static void ApplyWildlife(RogueStats s)
@@ -813,21 +821,29 @@ namespace KingdomRogue.Systems
             {
                 if (d == null)
                     continue;
-                // Cloned deer inherit the already-boosted value, so they take the vanilla one instead.
-                var b = GetBase(d, () =>
-                {
-                    if (d.gameObject.name.Contains("(Clone)") && _vanillaDeerCoins >= 0)
-                        return new float[] { _vanillaDeerCoins };
-                    _vanillaDeerCoins = d.numCoinsDropped;
-                    return new float[] { d.numCoinsDropped };
-                });
-                var coins = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt(((int)b[0] + s.DeerCoinBonus) * s.DeerCoinMult)), Seasons.HuntIncome);
+                var baseCoins = DeerVanilla();
+                var coins = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt((baseCoins + s.DeerCoinBonus) * s.DeerCoinMult)), Seasons.HuntIncome);
                 if (d.numCoinsDropped != coins)
                 {
-                    RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {(int)b[0]})");
+                    RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {baseCoins})");
                     d.numCoinsDropped = coins;
                 }
             }
+        }
+
+        private static int DeerVanilla()
+        {
+            if (_vanillaDeerCoins >= 0)
+                return _vanillaDeerCoins;
+            foreach (var prefab in Resources.FindObjectsOfTypeAll<Deer>())
+            {
+                if (prefab == null || prefab.gameObject.scene.IsValid())
+                    continue;
+                _vanillaDeerCoins = Mathf.Max(1, prefab.numCoinsDropped);
+                return _vanillaDeerCoins;
+            }
+            _vanillaDeerCoins = 1;
+            return 1;
         }
 
         /// <summary>Field-based effects of the map-bound siege cards: berserker health and attack cooldown.</summary>

@@ -342,25 +342,53 @@ namespace KingdomRogue.Data
         private static string KingMark(School school, IReadOnlyDictionary<string, int> picks) =>
             UpgradeCatalog.SchoolName(school) + (HasKing(picks, school) ? "有" : "无");
 
-        /// <summary>选定流派之后，能和这个流派融合成大王卡的王卡权重 ×5。</summary>
-        public static bool KingWeightBoost(Run.RunState run, UpgradeDef def)
+        /// <summary>传承「流派偏好」的四条路线，和四张融合王卡的流派一致。守城已含原来的血月。</summary>
+        public static readonly FusionPref[] FusionPrefs =
         {
-            if (run == null || def == null || !def.IsKing || string.IsNullOrEmpty(run.PreferredSchool))
-                return false;
-            if (!Enum.TryParse<School>(run.PreferredSchool, out var pref))
-                return false;
-            if (def.FusionKing)
-                return def.HasSchool(pref);
-            return Partners(pref).Contains(def.School);
+            new() { Id = "fk_camp", Name = "登岛民兵", Schools = new[] { School.Harvest, School.Voyage } },
+            new() { Id = "fk_double", Name = "连珠", Schools = new[] { School.Archery, School.Hunt } },
+            new() { Id = "fk_stand", Name = "不倒", Schools = new[] { School.Knight, School.Bulwark, School.Siege } },
+            new() { Id = "fk_paid", Name = "金矢", Schools = new[] { School.Treasury, School.Crown } },
+        };
+
+        /// <summary>Accepts a fusion-line id or an older single-school name. 血月并进守城，归到「不倒」。</summary>
+        public static FusionPref FusionPrefOf(string token)
+        {
+            if (string.IsNullOrEmpty(token))
+                return null;
+            foreach (var line in FusionPrefs)
+                if (line.Id == token)
+                    return line;
+            if (!Enum.TryParse<School>(token, out var school))
+                return null;
+            if (school == School.Blood)
+                school = School.Siege;
+            foreach (var line in FusionPrefs)
+                if (line.Schools.Contains(school))
+                    return line;
+            return null;
         }
 
-        /// <summary>传承里选定流派时，写出能融合的流派。</summary>
-        public static string PartnerText(School school)
+        public static string FusionPrefText(FusionPref line) =>
+            line == null ? "" : line.Name + "（" + string.Join("、", line.Schools.Select(UpgradeCatalog.SchoolName)) + "）";
+
+        /// <summary>选定路线上的王卡权重 ×5，方便凑出对应的融合王卡。</summary>
+        public static bool KingWeightBoost(Run.RunState run, UpgradeDef def)
         {
-            var names = Partners(school);
-            if (names.Length == 0)
-                return "这个流派目前没有能融合的大王卡";
-            return "可融合的流派：" + string.Join("、", names.Select(UpgradeCatalog.SchoolName));
+            if (run == null || def == null || !def.IsKing)
+                return false;
+            var line = FusionPrefOf(run.PreferredSchool);
+            if (line == null)
+                return false;
+            return line.Schools.Contains(def.School);
+        }
+
+        /// <summary>传承里选定路线时，写出这条路线上的流派。</summary>
+        public static string PartnerText(FusionPref line)
+        {
+            if (line == null)
+                return "";
+            return FusionPrefText(line) + "。这些流派的卡权重 ×1.5，它们的王卡再 ×5";
         }
 
         /// <summary>已经有一张普通王卡，再看到另一张王卡时，写出能不能融合。</summary>
@@ -378,6 +406,13 @@ namespace KingdomRogue.Data
             return fusion != null
                 ? $"可以与「{have.Name}」融合成「{fusion.Name}」"
                 : $"可以与「{have.Name}」融合";
+        }
+
+        internal sealed class FusionPref
+        {
+            public string Id;
+            public string Name;
+            public School[] Schools;
         }
 
         private static School[] Partners(School school) => school switch

@@ -1109,9 +1109,18 @@ namespace KingdomRogue.Run
                 w *= 0.6f;
             if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
                 w *= 1.8f;
-            // 流派偏好 (legacy): the chosen school of this dynasty is drawn more often (fusions count for both schools).
-            if (!string.IsNullOrEmpty(Run.PreferredSchool) && Enum.TryParse<School>(Run.PreferredSchool, out var pref) && def.HasSchool(pref))
-                w *= LegacyShop.SchoolWeight;
+            // 流派偏好：选中的融合路线上，每个流派的卡都更常出现（融合卡沾到其中一派也算）。
+            var prefLine = CardRules.FusionPrefOf(Run.PreferredSchool);
+            if (prefLine != null)
+            {
+                foreach (var school in prefLine.Schools)
+                {
+                    if (!def.HasSchool(school))
+                        continue;
+                    w *= LegacyShop.SchoolWeight;
+                    break;
+                }
+            }
             if (Run.OfferIsPeriodic && Stats != null && Stats.ChartRoom && def.HasSchool(School.Voyage))
                 w *= ChartMultiplier(Run.VisitedLands?.Count ?? 0);
             return w;

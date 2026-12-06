@@ -400,7 +400,9 @@ namespace KingdomRogue.Systems
             {
                 if (__instance == null || !__instance._chopped)
                     return;
-                var stacks = RunManager.HasRun ? RunManager.Stats.LumberCoins : 0;
+                var stacks = 0;
+                if (RunManager.HasRun && RunManager.Run.Picks.TryGetValue("harvest_lumber", out var owned) && owned > 0)
+                    stacks = RunManager.Stats.LumberCoins;
                 if (stacks <= 0)
                     return;
                 var native = __instance.coinYield;

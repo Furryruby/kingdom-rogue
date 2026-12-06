@@ -91,7 +91,7 @@ namespace KingdomRogue.UI
             var y = Px(36);
             var rowH = Px(52);
             var top = y + Px(112);
-            var h = Px(112) + items.Count * rowH + Px(150);
+            var h = Px(112) + items.Count * rowH + Px(168);
             Fill(new Rect(x, y, w, h), FillPanel);
 
             GUI.Label(new Rect(x, y + Px(8), w, Px(36)),
@@ -108,7 +108,7 @@ namespace KingdomRogue.UI
 
             var yy = top + items.Count * rowH + Px(4);
             DrawSchoolRow(x + Px(20), yy, w - Px(40));
-            yy += Px(78);
+            yy += Px(92);
 
             var resetLabel = $"全部退款（免费洗点）  {RogueKeys.Label(RogueKeys.LegacyReset)}";
             var confirmLabel = dynasty ? $"确认并开始  {Key(RogueKeys.LegacyConfirm)}" : $"关闭  {Key(RogueKeys.LegacyConfirm)}";
@@ -187,30 +187,31 @@ namespace KingdomRogue.UI
 
         private static void DrawSchoolRow(float x, float y, float width)
         {
-            var chosen = LegacyShop.ChosenSchool;
-            if (!chosen.HasValue)
+            var chosen = LegacyShop.ChosenLine;
+            if (chosen == null)
             {
                 GUI.Label(new Rect(x + Px(14), y + Px(8), width, Px(30)),
-                    "<color=#757575>流派偏好：购买后可在这里选择一个流派（该流派卡权重 ×1.5，每个王朝都能换）</color>", Small);
+                    "<color=#757575>流派偏好：购买后可在这里选一条融合路线（路线上的流派卡权重 ×1.5，每个王朝都能换）</color>", Small);
                 return;
             }
-            var schools = (School[])Enum.GetValues(typeof(School));
-            GUI.Label(new Rect(x + Px(14), y + Px(8), Px(170), Px(30)), $"偏好流派（{Key(RogueKeys.LegacySchoolNext)}）：", Body);
-            var chipW = (width - Px(190)) / schools.Length;
-            for (var i = 0; i < schools.Length; i++)
+            var lines = CardRules.FusionPrefs;
+            GUI.Label(new Rect(x + Px(14), y + Px(8), Px(170), Px(30)), $"偏好路线（{Key(RogueKeys.LegacySchoolNext)}）：", Body);
+            var chipW = (width - Px(190)) / lines.Length;
+            for (var i = 0; i < lines.Length; i++)
             {
-                var s = schools[i];
-                var rect = new Rect(x + Px(180) + i * chipW, y + Px(4), chipW - Px(6), Px(36));
-                var col = RunManager.SchoolColor(s);
-                var on = s == chosen.Value;
+                var line = lines[i];
+                var rect = new Rect(x + Px(180) + i * chipW, y + Px(4), chipW - Px(6), Px(44));
+                var col = RunManager.SchoolColor(line.Schools[0]);
+                var on = line.Id == chosen.Id;
+                var schools = string.Join("、", line.Schools.Select(UpgradeCatalog.SchoolName));
                 FillColor(rect, on ? new Color(col.r, col.g, col.b, 0.9f) : new Color(0.16f, 0.15f, 0.18f, 0.95f));
-                GUI.Label(rect, on ? $"<color=#101010>{UpgradeCatalog.SchoolName(s)}</color>" : $"<color=#{Hex(col)}>{UpgradeCatalog.SchoolName(s)}</color>", Body);
+                var ink = on ? "#101010" : Hex(col);
+                GUI.Label(rect, $"<color=#{ink}>{line.Name}\n{schools}</color>", Small);
                 if (Clicked(rect))
-                    LegacyShop.SetSchool(s);
+                    LegacyShop.SetLine(line.Id);
             }
-            if (chosen.HasValue)
-                GUI.Label(new Rect(x + Px(14), y + Px(42), width, Px(28)),
-                    $"<color=#FFE082>{CardRules.PartnerText(chosen.Value)}</color>", Small);
+            GUI.Label(new Rect(x + Px(14), y + Px(50), width, Px(28)),
+                $"<color=#FFE082>{CardRules.PartnerText(chosen)}</color>", Small);
         }
 
         private static GUIStyle _buttonText;

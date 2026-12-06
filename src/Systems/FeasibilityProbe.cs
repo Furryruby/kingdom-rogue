@@ -883,6 +883,11 @@ namespace KingdomRogue.Systems
                 harmony.Patch(shoot, postfix: new HarmonyMethod(typeof(FeasibilityProbe), nameof(PlayerShoot_Postfix)));
             else
                 RogueLog.Warn("[KingdomRogue][probe] Archer.FireArrow not found");
+            var hunt = AccessTools.Method(typeof(Archer), "Shoot");
+            if (hunt != null)
+                harmony.Patch(hunt, postfix: new HarmonyMethod(typeof(FeasibilityProbe), nameof(PlayerShoot_Postfix)));
+            else
+                RogueLog.Warn("[KingdomRogue][probe] Archer.Shoot not found");
 
             var score = AccessTools.Method(typeof(EmbarkableRegistrar), "CalculateEmbarkeeScore");
             if (score != null)
@@ -891,12 +896,25 @@ namespace KingdomRogue.Systems
                 RogueLog.Warn("[KingdomRogue][probe] CalculateEmbarkeeScore not found");
         }
 
+        private static int _shotId, _shotFrame;
+
+        private static GameObject AimOf(Archer archer)
+        {
+            if (archer._shootingTarget != null)
+                return archer._shootingTarget;
+            return archer._huntingTarget;
+        }
+
         private static void FireExtra(Archer archer, int count, string why)
         {
             var attack = archer.ActiveArrowAttack;
-            var target = archer._shootingTarget;
+            var target = AimOf(archer);
             if (attack == null || target == null || count <= 0)
+            {
+                if (count > 0)
+                    RogueLog.Info($"[elite] {archer.name} extra shots={count} skipped (attack={attack != null} target={target != null})");
                 return;
+            }
             for (var i = 0; i < count; i++)
             {
                 _extraDepth++;
@@ -911,8 +929,12 @@ namespace KingdomRogue.Systems
         {
             if (_extraDepth > 0 || __instance == null)
                 return;
-            if (_extraDepth == 0)
-                Promotions.OnArrow(__instance);
+            var id = __instance.GetInstanceID();
+            if (_shotId == id && _shotFrame == Time.frameCount)
+                return;
+            _shotId = id;
+            _shotFrame = Time.frameCount;
+            Promotions.OnArrow(__instance);
             var eliteShots = Promotions.EliteExtraShots(__instance);
             if (eliteShots > 0)
                 FireExtra(__instance, eliteShots, "elite");
@@ -925,7 +947,7 @@ namespace KingdomRogue.Systems
             if (!probe && !paidCard && !freeCard)
                 return;
             var attack = __instance.ActiveArrowAttack;
-            var target = __instance._shootingTarget;
+            var target = AimOf(__instance);
             if (attack == null || target == null)
                 return;
             string pocket = null;

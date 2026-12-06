@@ -131,7 +131,10 @@ namespace KingdomRogue.Systems
                 var swarm = IsSmallMinion(__0) ? NegativeEffects.CountMult : 1f;
                 var ratio = DifficultyManager.EquivRatio;
                 if (!crown && swarm <= 1.0001f && ratio <= 1.0001f)
+                {
+                    ScalePortal(ref __3, __0);
                     return;
+                }
                 __state = __4 != null ? __4.Count : 0;
                 _origDay = __2;
                 _origMult = __3;
@@ -145,6 +148,7 @@ namespace KingdomRogue.Systems
                 if (swarm > 1.0001f)
                     tags += $" N1x{swarm:0.0#}";
                 __3 *= crown ? Plugin.EnemyCountMult.Value * swarm : swarm;
+                ScalePortal(ref __3, __0);
                 _newDay = __2;
                 _newMult = __3;
                 _tag = tags + (RunManager.IsNight ? " night" : " day");
@@ -354,19 +358,32 @@ namespace KingdomRogue.Systems
                     continue;
                 Pending.RemoveAt(i);
                 _portalSpawning = true;
+                _portalScale = PortalWaveScale;
                 try
                 {
                     var ok = em.SpawnWave(p.Wave, p.TargetDay, p.MultiplierDay, p.DaysOnIsland, p.Side, true);
-                    RogueLog.Info($"[negative] R10 portal wave spawned: {p.Wave?.name} side {p.Side} ok={ok}");
+                    RogueLog.Info($"[negative] R10 portal wave spawned: {p.Wave?.name} side {p.Side} ok={ok} count x{_portalScale:0.00}");
                     if (ok)
-                        RunManager.Push("传送门增生：远处又涌来一波敌人", new Color(0.95f, 0.3f, 0.35f), 5f);
+                        RunManager.Push("传送门增生：远处又涌来大约两成的一波敌人", new Color(0.95f, 0.3f, 0.35f), 5f);
                 }
                 catch (Exception ex) { RogueLog.Warn("R10 portal wave failed: " + ex.Message); }
-                finally { _portalSpawning = false; }
+                finally { _portalSpawning = false; _portalScale = 0f; }
             }
         }
 
+        /// <summary>R10 used to replay the whole regular wave. Each extra wave is now this fraction of that wave.</summary>
+        private const float PortalWaveScale = 0.2f;
+        private static float _portalScale;
         private static bool _portalSpawning;
+
+        private static void ScalePortal(ref float multiplier, EnemyType type)
+        {
+            if (_portalScale <= 0.0001f || _portalScale >= 0.999f)
+                return;
+            var before = multiplier;
+            multiplier *= _portalScale;
+            RogueLog.Info($"[negative] R10 count x{_portalScale:0.00} {type} multiplier {before:0.###} -> {multiplier:0.###}");
+        }
 
         /// <summary>The side whose farthest live portal is farther from the castle (R10's "最远处").</summary>
         private static Side FarSide()

@@ -1207,7 +1207,7 @@ namespace KingdomRogue.UI
                 var owned2 = LegacyShop.OwnedSummary();
                 sb.AppendLine($"      <color=#9E9E9E>已购：{(owned2.Count > 0 ? string.Join("，", owned2) : "无")}（只读，传承商店只在新王朝开始时开放）</color>");
                 if (!string.IsNullOrEmpty(run.PreferredSchool))
-                    sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{(Enum.TryParse<School>(run.PreferredSchool, out var ps) ? UpgradeCatalog.SchoolName(ps) : run.PreferredSchool)}　王卡上限 {CardRules.KingCap}</color>");
+                    sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{CardRules.FusionPrefText(CardRules.FusionPrefOf(run.PreferredSchool))}　王卡上限 {CardRules.KingCap}</color>");
             }
             sb.AppendLine(TreasuryBank.DetailLine());
             sb.AppendLine($"<b>王冠</b>：{DifficultyManager.HudText()}　<color=#9E9E9E>等级效果见「负面效果」页</color>");

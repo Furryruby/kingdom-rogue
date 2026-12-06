@@ -40,6 +40,54 @@ namespace KingdomRogue.Systems
                     postfix: new HarmonyMethod(typeof(BlessingStack), nameof(Knight_Postfix)));
             else
                 RogueLog.Warn("[bless] Knight.ActivateStatueBuff not found");
+
+            var pay = AccessTools.Method(typeof(Statue), "Pay");
+            if (pay != null)
+                harmony.Patch(pay, postfix: new HarmonyMethod(typeof(BlessingStack), nameof(StatuePay_Postfix)));
+            else
+                RogueLog.Warn("[bless] Statue.Pay not found");
+
+            var plots = AccessTools.PropertySetter(typeof(Farmhouse), nameof(Farmhouse.farmerStatueExtraFarmlands));
+            if (plots != null)
+                harmony.Patch(plots, prefix: new HarmonyMethod(typeof(BlessingStack), nameof(ExtraPlots_Prefix)));
+            else
+                RogueLog.Warn("[bless] Farmhouse.farmerStatueExtraFarmlands setter not found");
+        }
+
+        /// <summary>The statue writes its own plot count. With the card already owned, that write becomes one and a half.</summary>
+        private static void ExtraPlots_Prefix(ref int __0)
+        {
+            if (__0 <= 0 || !RunManager.HasRun)
+                return;
+            var stack = Stack(Statue.Deity.Farmer, RunManager.Stats);
+            if (stack < 1.25f)
+            {
+                if (__0 > _farmerPlots)
+                    _farmerPlots = __0;
+                return;
+            }
+            var want = Mathf.Max(1, Mathf.RoundToInt(_farmerPlots * stack));
+            if (__0 <= _farmerPlots && __0 != want)
+                __0 = want;
+        }
+
+        /// <summary>Paying for the farmer or worker statue while the matching card is already owned refreshes immediately to 1.5.</summary>
+        private static void StatuePay_Postfix(Statue __instance)
+        {
+            try
+            {
+                Invalidate();
+                if (__instance == null || !RunManager.HasRun)
+                    return;
+                if (__instance.deity != Statue.Deity.Farmer && __instance.deity != Statue.Deity.Worker)
+                    return;
+                if (__instance.deityStatus != Statue.DeityStatus.Activated)
+                    return;
+                var card = CardOn(__instance.deity, RunManager.Stats);
+                RogueLog.Info($"[bless] {__instance.deity} statue paid card={(card ? "on" : "off")} -> refresh");
+                StatApplier.RefreshNow();
+            }
+            catch (Exception ex) { RogueLog.Debug("StatuePay_Postfix: " + ex.Message); }
         }
 
         private static void PatchBuff(Harmony harmony, Type type, string prefix, string postfix)
@@ -263,6 +311,101 @@ namespace KingdomRogue.Systems
                 return;
             Observe("Knight._slashCooldown", _k0, __instance._slashCooldown, null);
             __instance._slashCooldown = _k0;
+        }
+
+        // Farmer statue also opens extra plots on the farmhouse and empowers each field.
+        // Card alone writes the vanilla amount. Card plus a lit statue writes one and a half (1 plot rounds to 2).
+
+        private static int _farmerPlots = 1;
+        private static bool _farmsTouched;
+        private static readonly Dictionary<int, (int points, int coins, int full)> Empower = new();
+
+        public static void ApplyFarmlands(RogueStats s, List<Farmland> lands)
+        {
+            if (s == null || lands == null)
+                return;
+            var stack = Stack(Statue.Deity.Farmer, s);
+            if (stack <= 0f)
+            {
+                if (!_farmsTouched)
+                    return;
+                foreach (var f in lands)
+                {
+                    if (f == null || !Empower.ContainsKey(f.GetInstanceID()))
+                        continue;
+                    try { f.EmpowerFarmland(false); }
+                    catch (Exception ex) { RogueLog.Debug("unempower: " + ex.Message); }
+                }
+                Empower.Clear();
+                return;
+            }
+            _farmsTouched = true;
+            foreach (var f in lands)
+            {
+                if (f == null)
+                    continue;
+                var id = f.GetInstanceID();
+                try
+                {
+                    if (!f.isEmpowered)
+                        f.EmpowerFarmland(true);
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Debug("empower: " + ex.Message);
+                    continue;
+                }
+                if (!Empower.TryGetValue(id, out var snap))
+                {
+                    snap = (f._empowerFarmPoints, f._empowerExtraCoins, f.farmPoints);
+                    Empower[id] = snap;
+                    RogueLog.Info($"[bless] farmland empower snapshot points={snap.points} coins={snap.coins} farmPoints={snap.full}");
+                }
+                var wantCoins = Mathf.RoundToInt(snap.coins * stack);
+                int wantPoints;
+                if (snap.full > snap.points && snap.points > 0)
+                    wantPoints = Mathf.Max(1, Mathf.RoundToInt(snap.full - (snap.full - snap.points) * stack));
+                else
+                    wantPoints = snap.points <= 0 ? snap.points : Mathf.Max(1, Mathf.RoundToInt(snap.points / stack));
+                if (f._empowerFarmPoints == wantPoints && f._empowerExtraCoins == wantCoins)
+                    continue;
+                RogueLog.Info($"[bless] farmland building stack={stack.ToString("0.0", CultureInfo.InvariantCulture)} points {f._empowerFarmPoints}->{wantPoints} coins {f._empowerExtraCoins}->{wantCoins}");
+                f._empowerFarmPoints = wantPoints;
+                f._empowerExtraCoins = wantCoins;
+            }
+        }
+
+        public static void ApplyFarmhouses(RogueStats s, List<Farmhouse> houses)
+        {
+            if (s == null || houses == null)
+                return;
+            var stack = Stack(Statue.Deity.Farmer, s);
+            if (stack <= 0f)
+            {
+                if (!_farmsTouched)
+                    return;
+                foreach (var h in houses)
+                {
+                    if (h != null && h.farmerStatueExtraFarmlands != 0)
+                        h.farmerStatueExtraFarmlands = 0;
+                }
+                _farmsTouched = Empower.Count > 0;
+                return;
+            }
+            _farmsTouched = true;
+            foreach (var h in houses)
+            {
+                if (h != null && h.farmerStatueExtraFarmlands > _farmerPlots && stack < 1.25f)
+                    _farmerPlots = h.farmerStatueExtraFarmlands;
+            }
+            var want = Mathf.Max(1, Mathf.RoundToInt(_farmerPlots * stack));
+            foreach (var h in houses)
+            {
+                if (h == null || h.farmerStatueExtraFarmlands == want)
+                    continue;
+                RogueLog.Info($"[bless] farmhouse {h.name} extra plots {h.farmerStatueExtraFarmlands} -> {want} (vanilla {_farmerPlots}, stack {stack.ToString("0.0", CultureInfo.InvariantCulture)})");
+                h.farmerStatueExtraFarmlands = want;
+            }
         }
     }
 }

@@ -32,7 +32,7 @@ namespace KingdomRogue.Data
         public int RabbitsPerDawn;
         /// <summary>猎场开辟：1 层兔鹿合计 +4，2 层 +8。</summary>
         public int QuarryStacks;
-        /// <summary>战利品架：昨日猎杀至少 5 只野生动物时，黎明在城堡旁掉 2 金。</summary>
+        /// <summary>战利品架：每天固定 5 金。攻速加成存在本局存档里，每天 +1%，到 10% 停止。</summary>
         public bool TrophyRack;
         /// <summary>王室敕令：每次重抽少收的金币，1 层 1 枚，2 层 2 枚。</summary>
         public int EdictDiscount;
