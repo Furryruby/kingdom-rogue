@@ -397,20 +397,20 @@ namespace KingdomRogue.Systems
                 var embarkee = list[embarkeeIndex];
                 var go = embarkee != null ? embarkee.gameObject : null;
                 var knight = go != null ? go.GetComponent<Knight>() : null;
-                if (knight == null && (go == null || !Promotions.IsPromoted(go)))
+                var stacks = VeteranLook.StacksOf(go);
+                if (knight == null && stacks <= 0 && (go == null || !Promotions.IsPromoted(go)))
                     return;
                 var coins = HarvestBond.SpecialCoinCount(knight);
                 var iron = HarvestBond.HasIronSword(knight);
-                var veteran = IsVeteran(knight);
                 var elite = Promotions.IsPromoted(go) ? 50000 : 0;
-                var bonus = knight != null ? Bonus(knight) : elite;
+                var bonus = (knight != null ? coins * 1000000 + (iron ? 100000 : 0) : 0) + elite + stacks * 1000;
                 if (bonus == 0)
                     return;
                 __result -= bonus;
                 if (_logs < 16)
                 {
                     _logs++;
-                    RogueLog.Info($"[boarding] {go.name} coins={coins} iron={iron} elite={elite > 0} veteran={veteran} cost={__result}");
+                    RogueLog.Info($"[boarding] {go.name} coins={coins} iron={iron} elite={elite > 0} veteranStacks={stacks} cost={__result}");
                 }
             }
             catch (Exception ex)

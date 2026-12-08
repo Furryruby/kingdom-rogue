@@ -77,7 +77,7 @@ namespace KingdomRogue.Data
         /// <summary>岛志：每座记过的岛 +5% 攻速，同时 +5% 双倍伤害概率。最多 6 座。</summary>
         public bool IslandLog;
         public float IslandLogBonus;
-        /// <summary>海图室：定期抽卡里，每座已访问岛让航海卡权重 ×1.15，最多 ×1.6。</summary>
+        /// <summary>旧档字段。海图室已移出卡池，不再参与抽卡权重。</summary>
         public bool ChartRoom;
         public bool BloodMail;
         public bool BloodRampart;
@@ -238,6 +238,12 @@ namespace KingdomRogue.Data
         public int ExtraBoatParts;
         public int LandingCoinsPerPassenger;
         public float LandingTradePct;
+        /// <summary>顺风: the first day after a landing, units move at double speed and the monarch at +30%.</summary>
+        public bool ShoreRush;
+        /// <summary>猎物丰登: wildlife coins +50% for the first 3 days after a landing.</summary>
+        public bool ShoreHunt;
+        /// <summary>登陆饷: 15 coins at each of the next 3 dawns after the arrival day.</summary>
+        public bool ShorePay;
         public int MigrantsPerFarmer;
         public float VeteranArcherPct;
         public float VeteranKnightPct;
@@ -245,14 +251,14 @@ namespace KingdomRogue.Data
         public float VeteranPikemanPct;
         public bool VeteranFarmers;
         public bool HermesPurse;
-        /// <summary>登陆战: the night after landing on a new island (RunState.LandingBattleTonight).</summary>
+        /// <summary>登陆战: the first 3 days after returning to an island already visited (RunState.LandingBattleLeft).</summary>
         public bool LandingBattle;
         /// <summary>远洋商路: periodic drafts get RunState.SeaRouteBonus extra choices.</summary>
         public bool SeaRoute;
 
         // ───────────── School bonds (H1–H4, H6) — all derived from the held cards in SynergyEffects.Apply ─────────────
         /// <summary>School points (index = (int)School). Derived from the picks, never saved.</summary>
-        public int[] SchoolPoints = new int[10];
+        public int[] SchoolPoints = new int[(int)School.Random + 1];
         /// <summary>Treasury + Harvest + Hunt points together (one shared line that upgrades the purse).</summary>
         public int EconPoints;
         /// <summary>0..4: 大钱袋 / 双钱袋 / 三钱袋 / 金库 (economy points, plus +1 per 赫尔墨斯钱袋 card, max 4).</summary>
@@ -273,7 +279,9 @@ namespace KingdomRogue.Data
         /// <summary>Veterans per kind: 15, or 25 with the voyage bond (6 points).</summary>
         public int VeteranCap = 15;
         /// <summary>Bond tier per school (index = (int)School): 0, 1 (3 points), 2 (6 points). Read by BondEffects.</summary>
-        public int[] BondTiers = new int[10];
+        public int[] BondTiers = new int[(int)School.Random + 1];
+        /// <summary>奇思妙想：当天的四个修正正在生效。</summary>
+        public bool Whim;
 
         // K7 fusions (former contract boons)
         /// <summary>孤王: the first hit on an ally near the monarch each night opens a short shield.</summary>

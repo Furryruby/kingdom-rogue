@@ -68,7 +68,8 @@ namespace KingdomRogue.Systems
             var enter = new HarmonyMethod(typeof(DifficultyHooks), nameof(CaveScope_Prefix));
             var leave = new HarmonyMethod(typeof(DifficultyHooks), nameof(CaveScope_Postfix));
             Try("CaveEnemySpawner.SpawnEnemy(bp)", () =>
-                harmony.Patch(AccessTools.Method(typeof(CaveEnemySpawner), nameof(CaveEnemySpawner.SpawnEnemy), new[] { typeof(EnemyBlueprint) }), prefix: enter, postfix: leave));
+                harmony.Patch(AccessTools.Method(typeof(CaveEnemySpawner), nameof(CaveEnemySpawner.SpawnEnemy), new[] { typeof(EnemyBlueprint) }),
+                    prefix: enter, postfix: new HarmonyMethod(typeof(DifficultyHooks), nameof(CaveEnemy_Postfix))));
             Try("CaveEnemySpawner.SpawnEnemycluster", () =>
                 harmony.Patch(AccessTools.Method(typeof(CaveEnemySpawner), nameof(CaveEnemySpawner.SpawnEnemycluster)), prefix: enter, postfix: leave));
             Try("CaveCollapseSequence.SpawnEnemy", () =>
@@ -148,6 +149,16 @@ namespace KingdomRogue.Systems
                 if (swarm > 1.0001f)
                     tags += $" N1x{swarm:0.0#}";
                 __3 *= crown ? Plugin.EnemyCountMult.Value * swarm : swarm;
+                if (_caveDepth > 0)
+                {
+                    var cave = DifficultyManager.CaveCountBonus;
+                    if (cave > 0f)
+                    {
+                        __3 *= 1f + cave;
+                        _caveUsedAddEnemies = true;
+                        tags += $" cave+{cave:0.##}";
+                    }
+                }
                 ScalePortal(ref __3, __0);
                 _newDay = __2;
                 _newMult = __3;
@@ -171,12 +182,35 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("AddEnemies_Postfix: " + ex.Message); }
         }
 
-        private static bool RedMoonToday()
+        public static bool IsCalendarBloodMoon()
         {
             try
             {
                 var d = GameAccess.Director;
                 return d != null && d.GetDayTypeForDay(d.CurrentDayForSpawning) == Day.DayType.bossDay;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>调试用。为真时，下一轮蓝月结算按「昨天是恢复日、前天是血月」处理。</summary>
+        internal static bool DebugForceBlue;
+
+        /// <summary>黎明时：昨天是紧挨着定期血月的恢复日（蓝月的那天夜里已经过完）。</summary>
+        public static bool IsBlueMoonMorning()
+        {
+            if (DebugForceBlue)
+                return true;
+            try
+            {
+                var d = GameAccess.Director;
+                if (d == null)
+                    return false;
+                var today = d.CurrentDayForSpawning;
+                if (today < 2)
+                    return false;
+                var yesterday = d.GetDayTypeForDay(today - 1);
+                var before = d.GetDayTypeForDay(today - 2);
+                return yesterday == Day.DayType.recoveryDay && before == Day.DayType.bossDay;
             }
             catch { return false; }
         }
@@ -208,7 +242,7 @@ namespace KingdomRogue.Systems
                     for (var i = 0; i < __result.Count; i++)
                         if (__result[i] != null && __result[i].type == EnemyType.Crusher)
                             hasCrusher = true;
-                    if (hasCrusher || RunManager.IsRedMoon || RedMoonToday())
+                    if (hasCrusher || RunManager.IsRedMoon || IsCalendarBloodMoon())
                         crushers = NegativeEffects.ExtraCrushers;
                 }
                 if (masked <= 0 && crushers <= 0 && bruisers <= 0)
@@ -559,6 +593,8 @@ namespace KingdomRogue.Systems
 
         private static readonly HashSet<EnemyType> _hpSeen = new();
         private static int _caveDepth;
+        private static int _caveExtra;
+        private static bool _caveUsedAddEnemies;
         private static EnemyType _swapTo = (EnemyType)(-1);
         private static List<Enemy> _caveWatch;
         private static float _caveWatchUntil;
@@ -571,6 +607,30 @@ namespace KingdomRogue.Systems
         {
             if (_caveDepth > 0)
                 _caveDepth--;
+            if (_caveDepth == 0)
+                _caveUsedAddEnemies = false;
+        }
+
+        /// <summary>One extra body with probability CaveCountBonus, unless this wave already scaled its count through AddEnemies.</summary>
+        private static void CaveEnemy_Postfix(CaveEnemySpawner __instance, EnemyBlueprint __0)
+        {
+            try
+            {
+                if (_caveExtra > 0 || _caveUsedAddEnemies || __instance == null || __0 == null)
+                    return;
+                var bonus = DifficultyManager.CaveCountBonus;
+                if (bonus <= 0f || UnityEngine.Random.value >= bonus)
+                    return;
+                _caveExtra++;
+                try { __instance.SpawnEnemy(__0); }
+                catch (Exception ex) { RogueLog.Debug("cave extra spawn: " + ex.Message); }
+                finally { _caveExtra--; }
+                RogueLog.Info($"[difficulty] cave extra body {__0.type} (+{bonus:0.##})");
+            }
+            finally
+            {
+                CaveScope_Postfix();
+            }
         }
 
         private static bool IsBossOrCrusher(EnemyType t) =>
@@ -626,34 +686,7 @@ namespace KingdomRogue.Systems
             if (__instance == null)
                 return;
             if (_caveDepth <= 0)
-            {
                 EliteSwap(__instance, ref __state);
-                return;
-            }
-            try
-            {
-                if (!DifficultyManager.Active)
-                    return;
-                var from = __instance.type;
-                if (from != EnemyType.TrollWeak && from != EnemyType.TrollMedium)
-                {
-                    if (LoggedCaveTypes.Add(from))
-                        RogueLog.Info($"[difficulty] cave spawn of {from} left as is (only small trolls are upgraded)");
-                    return;
-                }
-                var roll = DifficultyManager.RollCaveUpgrade();
-                if (roll == 0)
-                    return;
-                var to = roll == 2 ? TopType() : RandomStrongType(from);
-                if (to == from || !HasPrefab(to))
-                    return;
-                __state = (int)from;
-                __instance.type = to;
-                _swapTo = to;
-                RogueLog.Info($"[difficulty] cave spawn upgraded: {from} -> {to}{(roll == 2 ? " (top)" : "")} (crown={DifficultyManager.EffectiveLevel})");
-                DifficultyManager.NoteFirst(CrownKind.Cave, $"{from} -> {to} (strong {DifficultyManager.CaveStrongChance:0.##}, top {DifficultyManager.CaveTopChance:0.##})");
-            }
-            catch (Exception ex) { RogueLog.Debug("Instantiate_Prefix: " + ex.Message); }
         }
 
         /// <summary>面具小怪和普通小怪是同一个 Troll 预制体。生成后把类型改成 TrollMedium，并套用带面具的那份预制体。</summary>
@@ -896,8 +929,17 @@ namespace KingdomRogue.Systems
                     PortalGuard.TryBonusHp(__result);
                 if (IsBoss(__result.Type))
                     return;
-                var crownBonus = DifficultyManager.HealthBonus;
+                var crownBonus = DifficultyManager.RollHealthBonus();
                 var bonus = crownBonus;
+                if (_caveDepth > 0)
+                {
+                    var chance = DifficultyManager.CaveHpChance;
+                    if (chance > 0f && UnityEngine.Random.value < chance)
+                    {
+                        bonus++;
+                        DifficultyManager.NoteFirst(CrownKind.Cave, $"{__result.Type} cave hp +1 ({chance:0.##})");
+                    }
+                }
                 var skin = NegativeEffects.HardSkinChance;
                 if (skin > 0f && (skin >= 1f || UnityEngine.Random.value < skin))
                 {
@@ -993,6 +1035,7 @@ namespace KingdomRogue.Systems
                 HitchProbe.MoverCalls++;
             if (AnySpeedChange)
                 ScaleSpeed(__instance, ref __0);
+            ScaleShore(__instance, ref __0);
             ScaleCivilian(__instance, ref __0);
         }
 
@@ -1003,7 +1046,25 @@ namespace KingdomRogue.Systems
                 HitchProbe.MoverCalls++;
             if (AnySpeedChange)
                 ScaleSpeed(__instance, ref __1);
+            ScaleShore(__instance, ref __1);
             ScaleCivilian(__instance, ref __1);
+        }
+
+        /// <summary>顺风: everyone except the monarch moves at double speed. Workers are scaled on their own fields.</summary>
+        private static void ScaleShore(Mover m, ref float speed)
+        {
+            if (m == null || speed == 0f || !VoyageEffects.RushOn)
+                return;
+            try
+            {
+                var kind = KindOf(m);
+                if (kind == MoverKind.Mount || kind == MoverKind.Enemy)
+                    return;
+                if (m.GetComponent<Worker>() != null)
+                    return;
+                speed *= 2f;
+            }
+            catch { }
         }
 
         /// <summary>农民和平民的赶路。没拿对应卡时立刻返回。工人的速度写在自身字段上，这里不再乘。</summary>

@@ -203,7 +203,7 @@ namespace KingdomRogue.Data
         /// <summary>一次性赠送。熬过第二个血月之后不再进入抽卡；已经拿在手里的不收回。</summary>
         private static readonly HashSet<string> GiftOnce = new()
         {
-            "eco_windfall", "unit_merc", "fus_loan",
+            "unit_merc", "fus_loan",
             "struct_mint", "struct_barracks", "struct_banner", "struct_brazier",
         };
 
@@ -242,6 +242,9 @@ namespace KingdomRogue.Data
             RogueLog.Info($"[gift] held before {before} after {after} restoredMoons={run.RedMoonsSurvived}");
         }
 
+        /// <summary>Set only while building the blood-moon king offer. Normal drafts hide every king, advanced king and fusion king.</summary>
+        public static bool AllowKings { get; set; }
+
         public static bool IsAvailable(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
         {
             var have = picks.TryGetValue(def.Id, out var n) ? n : 0;
@@ -266,6 +269,13 @@ namespace KingdomRogue.Data
             if (def.Id == "eco_advisor" && picks.TryGetValue("voy_searoute", out var sea) && sea > 0)
                 return false;
             if (def.Id == "voy_searoute" && picks.TryGetValue("eco_advisor", out var advisor) && advisor > 0)
+                return false;
+            if ((def.Id == "voy_supply" || def.Id == "fus_seatrade") && Systems.SynergyEffects.PurseLevelOf(picks) < 2)
+                return false;
+            if (def.Id == "rnd_fusion")
+                return picks.TryGetValue("rnd_basic", out var basic) && basic > 0
+                    && picks.TryGetValue("rnd_advanced", out var advanced) && advanced > 0;
+            if ((def.IsKing || def.FusionKing) && !AllowKings)
                 return false;
             if (def.FusionKing)
                 return FusionKingOk(def, picks);
@@ -292,6 +302,9 @@ namespace KingdomRogue.Data
         {
             if (Owned(picks).Any(d => d.FusionKing))
                 return false;
+            if (def.Id == "fk_whim")
+                return HasKing(picks, School.Random)
+                    && Owned(picks).Count(d => d.HasSchool(School.Siege) && !d.IsKing && !d.FusionKing) >= 2;
             if (def.School3.HasValue)
             {
                 var n = 0;
@@ -347,8 +360,9 @@ namespace KingdomRogue.Data
         {
             new() { Id = "fk_camp", Name = "登岛民兵", Schools = new[] { School.Harvest, School.Voyage } },
             new() { Id = "fk_double", Name = "连珠", Schools = new[] { School.Archery, School.Hunt } },
-            new() { Id = "fk_stand", Name = "不倒", Schools = new[] { School.Knight, School.Bulwark, School.Siege } },
+            new() { Id = "fk_stand", Name = "不倒", Schools = new[] { School.Knight, School.Bulwark } },
             new() { Id = "fk_paid", Name = "金矢", Schools = new[] { School.Treasury, School.Crown } },
+            new() { Id = "fk_whim", Name = "奇思妙想", Schools = new[] { School.Siege, School.Random } },
         };
 
         /// <summary>Accepts a fusion-line id or an older single-school name. 血月并进守城，归到「不倒」。</summary>
@@ -421,9 +435,14 @@ namespace KingdomRogue.Data
             School.Voyage => new[] { School.Harvest },
             School.Archery => new[] { School.Hunt },
             School.Hunt => new[] { School.Archery },
-            School.Knight => new[] { School.Bulwark, School.Siege },
-            School.Bulwark => new[] { School.Knight, School.Siege },
-            School.Siege => new[] { School.Knight, School.Bulwark },
+            School.Knight => new[] { School.Bulwark },
+            School.Bulwark => new[] { School.Knight },
+            School.Siege => new[] { School.Random },
+            School.Random => new[]
+            {
+                School.Treasury, School.Harvest, School.Hunt, School.Archery, School.Bulwark,
+                School.Knight, School.Siege, School.Crown, School.Voyage,
+            },
             School.Treasury => new[] { School.Crown },
             School.Crown => new[] { School.Treasury },
             _ => Array.Empty<School>(),

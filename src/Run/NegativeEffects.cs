@@ -34,11 +34,11 @@ namespace KingdomRogue.Run
         public static readonly List<NegativeDef> All = new()
         {
             P("N1", "蜂拥", 5, n => $"小怪数量 +{10 * n}%（普通小怪与弓手；偷王冠怪、强力怪、Boss 不变）"),
-            P("N2", "坚皮", 5, n => $"{20 * n}% 的小怪生成时血量 +1（普通小怪与弓手）"),
+            P("N2", "坚皮", 5, n => $"{10 * n}% 的小怪生成时血量 +1（普通小怪与弓手）"),
             P("N3", "面具成群", 3, n => $"每波进攻多 {MaskedPerStack * n} 只戴面具的小怪"),
             P("N4", "断弦", 4, n => $"弓手射击间隔 +{5 * n}%"),
-            P("N5", "怠工", 3, n => $"工人建造速度 -{10 * n}%"),
-            P("N9", "门庭若市", 5, n => $"传送门守卫波次数量 +25%×{n}（至少 +1，只含普通与海滩传送门的防守/接近波）"),
+            P("N5", "怠工", 4, n => $"工人建造速度 -{5 * n}%"),
+            P("N9", "门庭若市", 5, n => $"传送门守卫波次数量 +20%×{n}（至少 +1，只含普通与海滩传送门的防守/接近波）"),
             P("N10", "门隙", 2, n => $"传送门守卫冷却 -{15 * n}%（1 层为原来的 85%，2 层为原来的 70%）"),
             P("N11", "门卫厚皮", 5, n => $"传送门守卫 {20 * n}% 概率生成时生命 +1"),
             P("N7", "朽墙", 3, n => $"每晚入夜时城墙失去 {10 * n}% 生命"),
@@ -70,7 +70,7 @@ namespace KingdomRogue.Run
         // ───────────── values read by the hooks ─────────────
 
         public static float CountMult => 1f + 0.1f * Stacks("N1");
-        public static float HardSkinChance => 0.2f * Stacks("N2");
+        public static float HardSkinChance => 0.1f * Stacks("N2");
         public static int ExtraMasked => MaskedPerStack * Stacks("N3");
         public static float FarmShortChance => 0.15f * Stacks("N8");
         public static float EnemySpeedMult => 1f + 0.1f * Stacks("R1");
@@ -89,7 +89,7 @@ namespace KingdomRogue.Run
             if (!RunManager.HasRun)
                 return;
             s.ArcherCooldownMult *= 1f + 0.05f * Stacks("N4");
-            s.WorkerWorkTimeMult /= Mathf.Max(0.1f, 1f - 0.1f * Stacks("N5"));
+            s.WorkerWorkTimeMult /= Mathf.Max(0.1f, 1f - 0.05f * Stacks("N5"));
             s.PriceSurcharge += 0.1f * Stacks("R4");
             s.WallCorrosion += 0.1f * Stacks("R8");
         }
@@ -185,6 +185,56 @@ namespace KingdomRogue.Run
             if (def != null)
                 Gain(def, notice: false);
             DrainQueue();
+            RunManager.SaveNow();
+        }
+
+        /// <summary>先见重抽：消耗两次普通重抽的次数，并支付当前重抽价格的两倍金币。</summary>
+        public static int RerollCost => RunManager.RerollCost * 2;
+
+        public static bool CanRerollChoice
+        {
+            get
+            {
+                if (!ChoiceOpen || !RunManager.HasRun || Run.RerollCharges < 2)
+                    return false;
+                var player = GameAccess.MainPlayer();
+                return player?.wallet != null && player.wallet.Coins >= RerollCost;
+            }
+        }
+
+        public static void RerollChoice()
+        {
+            if (!ChoiceOpen)
+                return;
+            if (Run.RerollCharges < 2)
+            {
+                RunManager.Push("负面重抽需要 2 次重抽次数", Color.red);
+                return;
+            }
+            var player = GameAccess.MainPlayer();
+            var cost = RerollCost;
+            if (player == null || player.wallet == null || player.wallet.Coins < cost)
+            {
+                RunManager.Push($"金币不足，负面重抽需要 {cost} 枚", Color.red);
+                return;
+            }
+            var current = Get(Run.NegativeChoice[0]);
+            if (current == null)
+                return;
+            var pool = All.Where(d => d.Kind == current.Kind && Stacks(d.Id) < d.Cap).ToList();
+            if (pool.Count < 2)
+            {
+                RunManager.Push("没有可换的负面效果", Color.red);
+                return;
+            }
+            player.wallet.RemoveCurrency(CurrencyType.Coins, cost);
+            Run.RerollCharges -= 2;
+            Run.PaidRerolls += 2;
+            var a = pool[Rng.Next(pool.Count)];
+            pool.Remove(a);
+            var b = pool[Rng.Next(pool.Count)];
+            Run.NegativeChoice = new List<string> { a.Id, b.Id };
+            RogueLog.Info($"[negative] 先见 reroll cost={cost} charges={Run.RerollCharges}: {a.Id} {a.Name} / {b.Id} {b.Name}");
             RunManager.SaveNow();
         }
 

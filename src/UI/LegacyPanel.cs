@@ -89,9 +89,9 @@ namespace KingdomRogue.UI
             var w = Px(1180);
             var x = (Screen.width - w) / 2f;
             var y = Px(36);
-            var rowH = Px(52);
-            var top = y + Px(112);
-            var h = Px(112) + items.Count * rowH + Px(168);
+            var rowH = Px(40);
+            var top = y + Px(168);
+            var h = Px(168) + items.Count * rowH + Px(168);
             Fill(new Rect(x, y, w, h), FillPanel);
 
             GUI.Label(new Rect(x, y + Px(8), w, Px(36)),
@@ -100,8 +100,10 @@ namespace KingdomRogue.UI
             var sb = new StringBuilder();
             sb.Append($"可用传承点 <color=#FFD54F>{LegacyShop.Available}</color>　累计 {meta.Legacy}　已花 {meta.LegacySpent}　<color=#9E9E9E>购买永久有效；每个新王朝都可以免费退款重配</color>");
             GUI.Label(new Rect(x + Px(24), y + Px(48), w - Px(48), Px(26)), sb.ToString(), Body);
+            GUI.Label(new Rect(x + Px(24), y + Px(76), w - Px(48), Px(56)),
+                $"<color=#FFE082>{SchoolWeights.RulesText}</color>", Small);
             if (dynasty && RunManager.LastResult != null)
-                GUI.Label(new Rect(x + Px(24), y + Px(74), w - Px(48), Px(26)), "<color=#9E9E9E>上一局：" + RunManager.LastResult.Describe() + "</color>", Small);
+                GUI.Label(new Rect(x + Px(24), y + Px(134), w - Px(48), Px(26)), "<color=#9E9E9E>上一局：" + RunManager.LastResult.Describe() + "</color>", Small);
 
             for (var i = 0; i < items.Count; i++)
                 DrawRow(new Rect(x + Px(20), top + i * rowH, w - Px(40), rowH - Px(6)), i, items[i]);

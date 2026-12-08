@@ -161,7 +161,7 @@ namespace KingdomRogue.UI
             var after = DifficultyManager.ActivateAfterDay;
             GUI.Label(new Rect(x + Px(24), yy + Px(110), w - Px(48), Px(28)),
                 after > 0 && _level > 0
-                    ? $"<color=#7CE08A>前 {after} 天按 0 级（原版非常困难）进行，第 {after + 1} 天黎明起王冠难度生效；开局祝福和开局惩罚立即生效</color>"
+                    ? $"<color=#7CE08A>前 {after} 天按 0 级（原版非常困难）。第 {after + 1}–{after + 5} 天按一半，第 {after + 6} 天起完全生效；开局祝福立即生效</color>"
                     : "<color=#9E9E9E>王冠难度从开局起生效</color>", Small);
 
             // rules
@@ -190,11 +190,6 @@ namespace KingdomRogue.UI
                     GUI.Label(new Rect(x + Px(40), ry, textW, penHs[i]), penTexts[i], Small);
                     ry += penHs[i];
                 }
-            }
-            else
-            {
-                GUI.Label(new Rect(x + Px(24), ry, w - Px(48), Px(28)), "<color=#7CE08A>本级没有开局惩罚（7 级起 1 项，14 级起 2 项）</color>", Body);
-                ry += Px(30);
             }
 
             // blessings

@@ -42,6 +42,13 @@ namespace KingdomRogue.Systems
             return Mathf.Clamp(n, 0, cap);
         }
 
+        /// <summary>Crown line of the same gate, already multiplied by the day-6 half / day-11 full scale. 0 when that line is off.</summary>
+        private static float CrownPart(CrownKind kind)
+        {
+            var tier = DifficultyManager.TierNow(kind);
+            return tier <= 0 ? 0f : DifficultyManager.Value(kind, tier) * DifficultyManager.EffectScale;
+        }
+
         public static void Patch(Harmony harmony)
         {
             PatchOne(harmony, nameof(Portal.SpawnDefenseWave));
@@ -92,15 +99,16 @@ namespace KingdomRogue.Systems
             if (list == null || wave == null || !IsGuardWave(wave.type))
                 return;
             var a = list.Count;
-            var n = Stacks("N9");
+            var curse = NegativeEffects.Stacks("N9");
+            var pct = 0.20f * curse + CrownPart(CrownKind.GuardCount);
             var cd = _portal != null ? _portal.defenseSpawnCooldown : -1f;
             var waveName = wave.type.ToString();
-            if (n <= 0)
+            if (pct <= 0f)
             {
                 RogueLog.Info($"[negative] portal baseline wave={waveName} count={a} cooldown={cd:0.##}");
                 return;
             }
-            var c = Math.Max(a + 1, Mathf.CeilToInt(a * (1f + 0.25f * n)));
+            var c = Math.Max(a + 1, Mathf.CeilToInt(a * (1f + pct)));
             if (a > 0)
             {
                 var sample = list[0];
@@ -118,11 +126,11 @@ namespace KingdomRogue.Systems
             Spawned.Add(enemy.gameObject.GetInstanceID());
             if (Spawned.Count > 4096)
                 Spawned.Clear();
-            var n = Stacks("N11");
-            if (n <= 0)
+            var chance = 0.20f * NegativeEffects.Stacks("N11") + CrownPart(CrownKind.GuardHp);
+            if (chance <= 0f)
                 return false;
             _hpTotal++;
-            var hit = n > 0 && (0.2f * n >= 1f || UnityEngine.Random.value < 0.2f * n);
+            var hit = chance >= 1f || UnityEngine.Random.value < chance;
             if (!hit)
             {
                 if (_hpTotal <= 8 || _hpTotal % 10 == 0)
@@ -247,8 +255,8 @@ namespace KingdomRogue.Systems
         {
             if (!RunManager.HasRun || !GameAccess.IsPlaying || Time.time < _nextCooldownScan)
                 return;
-            var n = Stacks("N10");
-            if (n > 0)
+            var cut = 0.15f * NegativeEffects.Stacks("N10") + CrownPart(CrownKind.GuardCd);
+            if (cut > 0f)
             {
                 _idleScans = 0;
                 _scanGap = 1f;
@@ -274,7 +282,7 @@ namespace KingdomRogue.Systems
                     VanillaCooldown[id] = b;
                     RogueLog.Info($"[negative] portal baseline wave=cooldown count=0 cooldown={b:0.##} portal={p.type}@{p.transform.position.x:0}");
                 }
-                var want = n <= 0 ? b : b * (1f - 0.15f * n);
+                var want = cut <= 0f ? b : b * (1f - Mathf.Clamp(cut, 0f, 0.9f));
                 if (Mathf.Abs(p.defenseSpawnCooldown - want) < 0.01f)
                     continue;
                 RogueLog.Info($"[negative] N10 cooldown {b:0.##}->{want:0.##}");

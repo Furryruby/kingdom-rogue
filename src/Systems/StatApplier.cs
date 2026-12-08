@@ -203,6 +203,8 @@ namespace KingdomRogue.Systems
             BlessingStack.Invalidate();
             _inRefresh = true;
             var s = RunManager.Stats;
+            try { Whim.BeginRefresh(); }
+            catch (Exception ex) { RogueLog.Debug("Whim begin: " + ex.Message); }
             for (var i = 0; i < PhaseCount; i++)
             {
                 HitchProbe.SetStep(PhaseNames[i]);
@@ -210,6 +212,10 @@ namespace KingdomRogue.Systems
                 catch (Exception ex) { RogueLog.Debug($"StatApplier {PhaseNames[i]}: " + ex.Message); }
             }
             _inRefresh = false;
+            try { Whim.EndRefresh(); }
+            catch (Exception ex) { RogueLog.Debug("Whim end: " + ex.Message); }
+            try { VeteranLook.Restore(); }
+            catch (Exception ex) { RogueLog.Debug("Veteran restore: " + ex.Message); }
             try { VoyageEffects.ApplyScene(s); }
             catch (Exception ex) { RogueLog.Debug("VoyageEffects.ApplyScene: " + ex.Message); }
             Prune();
@@ -727,12 +733,13 @@ namespace KingdomRogue.Systems
                 var b = GetBase(w, () => new[] { w.attackDamage, w.workTime, w.walkSpeed, w.runSpeed });
                 w.attackDamage = (int)b[0];
                 var move = (1f + Mathf.Max(0f, s.CivilianMovePct)) * PageFactor(s, w.transform.position.x) * Seasons.Move;
+                var shore = VoyageEffects.RushOn ? 2f : 1f;
                 // 其他工时减免合计最多 -30%（工时不低于原版的 70%）。协同施工不改个人工时，只放宽工地上限。夏天工作再快 20%。
                 var work = Mathf.Max(0.7f, s.WorkerWorkTimeMult) * Seasons.WorkTime;
                 var elite = Promotions.IsPromoted(w.gameObject) ? 1.3f : 1f;
                 w.workTime = b[1] * work * BlessingStack.TimeFactor(Statue.Deity.Worker, s) / elite;
-                w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s) * elite * move;
-                w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s) * elite * move;
+                w.walkSpeed = b[2] * BlessingStack.SpeedFactor("Worker.walkSpeed", Statue.Deity.Worker, s) * elite * move * shore;
+                w.runSpeed = b[3] * BlessingStack.SpeedFactor("Worker.runSpeed", Statue.Deity.Worker, s) * elite * move * shore;
             }
         }
 
@@ -822,7 +829,7 @@ namespace KingdomRogue.Systems
                 if (d == null)
                     continue;
                 var baseCoins = DeerVanilla();
-                var coins = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt((baseCoins + s.DeerCoinBonus) * s.DeerCoinMult)), Seasons.HuntIncome);
+                var coins = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt((baseCoins + s.DeerCoinBonus) * s.DeerCoinMult * VoyageEffects.HuntGoldMult)), Seasons.HuntIncome);
                 if (d.numCoinsDropped != coins)
                 {
                     RogueLog.Info($"Deer {d.gameObject.name} coins {d.numCoinsDropped} -> {coins} (base {baseCoins})");
@@ -903,7 +910,7 @@ namespace KingdomRogue.Systems
                 var steed = p.steed;
                 if (steed == null)
                     continue;
-                var speed = Mathf.Max(1f, s.SteedSpeedMult);
+                var speed = Mathf.Max(1f, s.SteedSpeedMult) * (VoyageEffects.RushOn ? 1.3f : 1f);
                 var b = GetBase(steed, () => new[]
                 {
                     steed.walkSpeed, steed.runSpeed, steed.walkStaminaRate, steed.runStaminaRate,

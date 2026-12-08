@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using KingdomRogue.Core;
+using KingdomRogue.Data;
 using KingdomRogue.Run;
 using UnityEngine;
 
@@ -17,6 +18,7 @@ namespace KingdomRogue.Systems
         private static readonly Dictionary<int, int> Vanilla = new();
         private static readonly Dictionary<int, int> Applied = new();
         private static readonly Dictionary<int, float> BaseSpacing = new();
+        private static Dictionary<string, int> _prefabCaps;
         private static System.Reflection.MethodBase _createItem;
         private static readonly HashSet<int> FillStopped = new();
         private static readonly HashSet<int> _rowLogged = new();
@@ -132,19 +134,27 @@ namespace KingdomRogue.Systems
                 return;
             var id = shop.GetInstanceID();
             var cur = shop.maxItems;
+            var prefab = PrefabCap(shop);
+            if (cur <= 0 && prefab <= 0)
+                return;
             if (!Vanilla.TryGetValue(id, out var vanilla))
             {
-                vanilla = cur;
-                if (cur > 4)
-                    vanilla = stacks > 0 ? Mathf.Max(1, Mathf.RoundToInt(cur / (1f + 0.5f * stacks))) : 4;
+                vanilla = OriginalCap(prefab, cur);
                 Vanilla[id] = vanilla;
-                RogueLog.Info($"[shop] seen {kind}@{shop.transform.position.x:0} name={shop.name} max={cur} vanilla={vanilla}");
+                RogueLog.Info($"[shop] seen {kind}@{shop.transform.position.x:0} name={shop.name} max={cur} prefab={prefab} vanilla={vanilla}");
             }
-            else if (cur != Applied.GetValueOrDefault(id, vanilla) && cur != vanilla)
+            else if (cur > vanilla && cur != Applied.GetValueOrDefault(id, vanilla))
             {
                 vanilla = cur;
                 Vanilla[id] = cur;
                 RogueLog.Info($"[shop] {kind}@{shop.transform.position.x:0} vanilla cap -> {cur}");
+            }
+            if (kind == "Shield" && MapUnits.Biome == MapUnits.Norselands)
+            {
+                if (vanilla != 10)
+                    RogueLog.Info($"[shop] norse shield {shop.name}@{shop.transform.position.x:0} base {vanilla} -> 10 live={cur} stacks={stacks}");
+                vanilla = 10;
+                Vanilla[id] = 10;
             }
             var want = stacks <= 0 ? vanilla : Mathf.FloorToInt(vanilla * (1f + 0.5f * stacks));
             if (want < 1)
@@ -169,7 +179,73 @@ namespace KingdomRogue.Systems
                 PlaceRow(shop, space);
         }
 
-        /// <summary>货架原来按 4 个的间距排。上限提高后仍用旧间距，第 5 个会落到架子外面。把同一段长度分给新的个数。</summary>
+        /// <summary>
+        /// 每家店用自己的原上限，不把大于 4 的店收成 4。北欧盾牌原上限不是锤子店的 4。
+        /// 存档里如果已经被收小，或曾经按丰收集市的倍率存进去，以预制体上的原上限为准。
+        /// </summary>
+        private static int OriginalCap(int prefab, int cur)
+        {
+            if (prefab <= 0)
+                return Mathf.Max(1, cur);
+            if (cur <= 0 || cur < prefab)
+                return prefab;
+            if (cur > prefab && InflatedFrom(prefab, cur))
+                return prefab;
+            return cur;
+        }
+
+        /// <summary>1 层是原数 ×1.5 向下取整，2 层是 ×2。只有正好落在这两档上，才当成我们改过的上限。</summary>
+        private static bool InflatedFrom(int prefab, int cur)
+        {
+            for (var stacks = 1; stacks <= 2; stacks++)
+            {
+                if (Mathf.FloorToInt(prefab * (1f + 0.5f * stacks)) == cur)
+                    return true;
+            }
+            return false;
+        }
+
+        private static int PrefabCap(PayableShop shop)
+        {
+            if (_prefabCaps == null)
+            {
+                var scanned = ScanPrefabCaps();
+                if (scanned.Count > 0)
+                    _prefabCaps = scanned;
+                else
+                    return 0;
+            }
+            return _prefabCaps.TryGetValue(PrefabKey(shop), out var cap) ? cap : 0;
+        }
+
+        private static Dictionary<string, int> ScanPrefabCaps()
+        {
+            var caps = new Dictionary<string, int>();
+            foreach (var shop in Resources.FindObjectsOfTypeAll<PayableShop>())
+            {
+                if (shop == null || shop.gameObject.scene.IsValid() || shop.maxItems <= 0)
+                    continue;
+                if (!KindOf(shop, out _))
+                    continue;
+                var key = PrefabKey(shop);
+                if (caps.ContainsKey(key))
+                    continue;
+                caps[key] = shop.maxItems;
+                RogueLog.Info($"[shop] prefab {shop.name} max={shop.maxItems}");
+            }
+            return caps;
+        }
+
+        private static string PrefabKey(PayableShop shop)
+        {
+            var name = shop.name ?? "";
+            var cut = name.IndexOf("(Clone)", StringComparison.Ordinal);
+            if (cut >= 0)
+                name = name.Substring(0, cut);
+            return name.Trim();
+        }
+
+        /// <summary>货架原来占的那一段长度不变。上限提高后把同一段分给新的个数，避免多出来的工具落到架子外面。</summary>
         private static void PlaceRow(PayableShop shop, float space)
         {
             var place = shop.itemPlacement;

@@ -287,6 +287,7 @@ namespace KingdomRogue.Systems
             var knights = data.knightCoinCounts != null ? data.knightCoinCounts.Count : 0;
             var squires = data.squireCoinCounts != null ? data.squireCoinCounts.Count : 0;
             RogueLog.Info($"[voyage] carry-forward spawned Archer={Sum(data.numArchers)} Worker={Sum(data.numWorkers)} Farmer={data.numFarmers} Pikeman={data.numPikeman} Knight={knights} Squire={squires}");
+            VeteranLook.Poke();
         }
 
         // A loaded save restores passengers (IsEmbarked + SlotID) during Boat.Awake, before the run is loaded and the extra
@@ -343,6 +344,7 @@ namespace KingdomRogue.Systems
                 var run = RunManager.Run;
                 run.LastVoyage = counts;
                 BoardingPriority.MarkEmbarkedKnights();
+                VeteranLook.RememberPassengers();
                 RunManager.MarkDirty();
                 RogueLog.Info("Sail away with " + Describe(counts));
                 DumpEmbarkables();
@@ -389,6 +391,68 @@ namespace KingdomRogue.Systems
             counts != null && counts.TryGetValue(kind, out var n) ? n : 0;
 
         public const int SeaRouteMax = 1;
+        private static int _landingBattleFrame = -1;
+        public static bool LandingBattleSameFrame => _landingBattleFrame == Time.frameCount;
+
+        public static bool RushOn =>
+            Window(RunManager.Run, RunManager.Stats?.ShoreRush == true, RunManager.Run?.ShoreMoveLeft ?? 0);
+
+        public static float HuntGoldMult =>
+            Window(RunManager.Run, RunManager.Stats?.ShoreHunt == true, RunManager.Run?.ShoreHuntLeft ?? 0) ? 1.5f : 1f;
+
+        private static bool Window(RunState run, bool card, int left) =>
+            card && run != null && left > 0 && run.ShoreLand == GameAccess.CurrentLand;
+
+        private static void StartShore(RunState run, RogueStats s)
+        {
+            var land = GameAccess.CurrentLand;
+            run.ShoreLand = land;
+            run.ShoreMoveLeft = s.ShoreRush ? 1 : 0;
+            run.ShoreHuntLeft = s.ShoreHunt ? 3 : 0;
+            run.ShorePayLeft = s.ShorePay ? 3 : 0;
+            _landingBattleFrame = Time.frameCount;
+            if (s.ShoreRush)
+                RunManager.Push("顺风：今天所有单位移速 +100%，君主移速 +30%", RunManager.SchoolColor(School.Voyage), 8f);
+            if (s.ShoreHunt)
+                RunManager.Push("猎物丰登：前 3 天猎杀野生动物的金币 +50%", RunManager.SchoolColor(School.Voyage), 8f);
+            if (s.ShorePay)
+                RunManager.Push("登陆饷：从明天起，连续 3 个黎明各 +15 金币", RunManager.SchoolColor(School.Voyage), 8f);
+            if (s.ShoreRush || s.ShoreHunt || s.ShorePay)
+                RogueLog.Info($"[landing] shore land={land} move={run.ShoreMoveLeft} hunt={run.ShoreHuntLeft} pay={run.ShorePayLeft}");
+        }
+
+        /// <summary>Advance the landing-day windows. The dawn of the arrival frame does not count.</summary>
+        public static void TickShore()
+        {
+            var run = RunManager.Run;
+            if (run == null || run.ShoreLand < 0)
+                return;
+            if (LandingBattleSameFrame)
+            {
+                RogueLog.Info("[landing] shore dawn skipped, still the arrival day");
+                return;
+            }
+            if (GameAccess.CurrentLand != run.ShoreLand)
+            {
+                run.ShoreMoveLeft = run.ShoreHuntLeft = run.ShorePayLeft = 0;
+                run.ShoreLand = -1;
+                return;
+            }
+            if (run.ShoreMoveLeft > 0)
+                run.ShoreMoveLeft--;
+            if (run.ShoreHuntLeft > 0)
+                run.ShoreHuntLeft--;
+            if (run.ShorePayLeft > 0 && RunManager.Stats?.ShorePay == true)
+            {
+                GameAccess.GiveCoins(GameAccess.MainPlayer(), 15);
+                run.ShorePayLeft--;
+                RunManager.Push("登陆饷：+15 金币", RunManager.SchoolColor(School.Voyage));
+                RogueLog.Info($"[landing] 登陆饷 +15, left {run.ShorePayLeft}");
+            }
+            RogueLog.Info($"[landing] shore move={run.ShoreMoveLeft} hunt={run.ShoreHuntLeft} pay={run.ShorePayLeft}");
+            if (run.ShoreMoveLeft <= 0 && run.ShoreHuntLeft <= 0 && run.ShorePayLeft <= 0)
+                run.ShoreLand = -1;
+        }
 
         /// <summary>岛志：每座岛只记一次。回到一座还没记过的岛也加。加成在随后的 RebuildStats 里写上。</summary>
         private static void NoteIslandLog(RunState run, RogueStats s)
@@ -410,12 +474,21 @@ namespace KingdomRogue.Systems
         {
             ClearSpare(run);
             NoteIslandLog(run, s);
-            if (newLand && s.LandingBattle)
+            if (!newLand && s.LandingBattle)
             {
-                run.LandingBattleTonight = true;
-                RunManager.Push("登陆战：今晚全体友军 30% 概率双倍伤害、30% 概率挡下伤害", RunManager.SchoolColor(School.Voyage), 8f);
-                RogueLog.Info("[landing] 登陆战 active until the next dawn");
+                run.LandingBattleLand = GameAccess.CurrentLand;
+                run.LandingBattleLeft = 3;
+                _landingBattleFrame = Time.frameCount;
+                RunManager.Push("登陆战：回到旧岛，前 3 天全体友军 30% 概率双倍伤害、30% 概率挡下伤害", RunManager.SchoolColor(School.Voyage), 8f);
+                RogueLog.Info($"[landing] 登陆战 land={run.LandingBattleLand} days=3");
             }
+            else
+            {
+                run.LandingBattleLand = -1;
+                run.LandingBattleLeft = 0;
+            }
+            StartShore(run, s);
+            VeteranLook.OnLanded(newLand);
             // 远洋商路的 +1 选项在选卡时就固定生效，登岛不再另加。
             run.Veterans ??= new Dictionary<string, int>();
             var voyage = run.LastVoyage ?? new Dictionary<string, int>();

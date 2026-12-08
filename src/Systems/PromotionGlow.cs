@@ -15,6 +15,18 @@ namespace KingdomRogue.Systems
     {
         private const float BodyScale = 1.4f;
         private static readonly Color Mark = new(1f, 0.78f, 0.22f, 1f);
+        private static readonly Color MarkRed = new(1f, 0.28f, 0.16f, 1f);
+
+        internal void ApplyVeteran(int stacks)
+        {
+            Show();
+            if (_body == null)
+                return;
+            var t = VeteranLook.Blend(stacks);
+            _body.color = Color.Lerp(Mark, MarkRed, t);
+            var scale = BodyScale * (1f + 0.05f * Mathf.Max(0, stacks));
+            _body.transform.localScale = new Vector3(scale, scale, 1f);
+        }
 
         private SpriteRenderer _source;
         private SpriteRenderer _body;

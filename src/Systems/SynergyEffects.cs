@@ -60,13 +60,15 @@ namespace KingdomRogue.Systems
             new() { School = School.Harvest, Name1 = "铁剑", Desc1 = $"农田每次产出金币时 {HarvestBond.ArmorChance * 100f:0.#}% 概率掉落一件铁匠铺盔甲（侍从捡到晋升为骑士）",
                     Name2 = "特殊金币", Desc2 = $"农田每次产出金币时另有 {HarvestBond.CoinChance * 100f:0}% 概率掉落一枚金色的特殊金币，只有骑士和侍从会捡（钱袋满了也会专门走过去，夜里只捡城墙内的）；" +
                                                 $"捡到的单位钱袋上限 +{HarvestBond.CapPerCoin}（不补金币）、攻击和打传送门伤害各 +{HarvestBond.AttackPerCoin}，侍从不会因此晋升，之后晋升为骑士时加成保留，被打到降级时消失" },
+            new() { School = School.Random, Name1 = "偶得", Desc1 = "通过随机获得的卡，数值效果 +10%（开关类效果不变）",
+                    Name2 = "奇缘", Desc2 = "通过随机获得的卡，数值效果 +25%（开关类效果不变）" },
         };
 
         // ───────────── points (pure functions of the picks) ─────────────
 
         public static int[] Points(IReadOnlyDictionary<string, int> picks)
         {
-            var pts = new int[10];
+            var pts = new int[(int)School.Random + 1];
             if (picks == null)
                 return pts;
             foreach (var kv in picks)
@@ -157,7 +159,11 @@ namespace KingdomRogue.Systems
                 s.HermesPurse = true;
 
             int T(School sc) => Tier(pts[(int)sc]);
-            var tiers = Bonds.Select(b => b.Placeholder ? 0 : T(b.School)).ToArray();
+            var tiers = new int[Bonds.Length];
+            for (var i = 0; i < Bonds.Length; i++)
+                tiers[i] = Bonds[i].Placeholder ? 0 : T(Bonds[i].School);
+            if (s.BondTiers == null || s.BondTiers.Length <= (int)School.Random)
+                s.BondTiers = new int[(int)School.Random + 1];
             for (var i = 0; i < Bonds.Length; i++)
                 s.BondTiers[(int)Bonds[i].School] = tiers[i];
 
@@ -694,13 +700,13 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"Crimson omen: +1 crown ward (now {RunManager.WardCharges})");
         }
 
-        public static void OnRedMoonSurvived(RunState run, RogueStats s)
+        public static void OnRedMoonSurvived(RunState run, RogueStats s, bool scheduled)
         {
-            if (!s.BloodGift)
+            if (!scheduled || !s.BloodGift)
                 return;
             run.PendingDrafts++;
             RunManager.Push("血之馈赠：额外获得 1 次抽卡", RunManager.SchoolColor(School.Blood), 8f);
-            RogueLog.Info("Blood gift: +1 draft after surviving the red moon");
+            RogueLog.Info("Blood gift: +1 draft after surviving a scheduled red moon");
         }
 
         // ───────────── K30 voyage landing ─────────────

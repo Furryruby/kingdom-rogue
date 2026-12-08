@@ -44,6 +44,7 @@ namespace KingdomRogue.UI
                 new Item { Label = "应用配置卡组", Act = DebugActions.ApplyConfiguredStacks },
                 new Item { Label = "配置卡放进选项", Act = RunManager.DebugOfferConfigured },
                 new Item { Label = "正式抽卡", Act = RunManager.DebugGrantDraft },
+                new Item { Label = "血月王卡", Act = RunManager.DebugGrantKingDraft },
                 new Item { Label = "已解锁融合王卡", Act = RunManager.DebugOfferHighTier },
                 new Item { Label = "定期负面", Act = () => NegativeEffects.DebugDraw(NegativeKind.Periodic) },
                 new Item { Label = "血月诅咒", Act = () => NegativeEffects.DebugDraw(NegativeKind.Blood) },

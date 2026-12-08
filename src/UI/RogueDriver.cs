@@ -31,8 +31,31 @@ namespace KingdomRogue.UI
 
         public RogueDriver(IntPtr ptr) : base(ptr) { }
 
+        private bool _playtestPauseLogged;
+
+        /// <summary>这轮自动测试期间把时间停住，避免夜里的存档继续走。</summary>
+        private void HoldPlaytestPause()
+        {
+            var flag = Plugin.SetCardStacks?.Value ?? "";
+            if (!Plugin.DebugAllowed)
+                return;
+            if (flag.IndexOf("playtest_batch", StringComparison.OrdinalIgnoreCase) < 0)
+                return;
+            if (!GameAccess.IsPlaying)
+                return;
+            if (Time.timeScale <= 0.001f)
+                return;
+            Time.timeScale = 0f;
+            if (_playtestPauseLogged)
+                return;
+            _playtestPauseLogged = true;
+            RogueLog.Info("[moon] playtest pause timeScale=0");
+        }
+
         private void Update()
         {
+            HoldPlaytestPause();
+            Systems.RandomSchool.Tick(Time.deltaTime);
             try
             {
                 // 总开关快捷键：仅在游戏菜单（开始菜单/暂停菜单）打开时有效。
@@ -136,6 +159,7 @@ namespace KingdomRogue.UI
 
         private void LateUpdate()
         {
+            HoldPlaytestPause();
             if (!Plugin.ModEnabled.Value)
                 return;
             HitchProbe.Start();
@@ -199,13 +223,17 @@ namespace KingdomRogue.UI
             var f6Ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             var f6Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             var f6Alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && Input.GetKeyDown(KeyCode.F6))
+            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && f6Alt && Input.GetKeyDown(KeyCode.F6))
+                VeteranLook.SelfTest();
+            else if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && Input.GetKeyDown(KeyCode.F6))
                 RunManager.DebugSimulateDrafts(200);
             else if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Alt && !f6Shift && Input.GetKeyDown(KeyCode.F6))
             {
                 Plugin.Cfg?.Reload();
                 RunManager.DebugSetCardStacks(Plugin.SetCardStacks?.Value);
             }
+            else if (Plugin.DebugHotkeys.Value && f6Alt && f6Shift && !f6Ctrl && Input.GetKeyDown(KeyCode.F6))
+                Systems.RandomSchool.SelfTest();
             else if (Input.GetKeyDown(KeyCode.F6) && !f6Ctrl && !f6Alt)
             {
                 _showDetails = !_showDetails;
@@ -333,6 +361,8 @@ namespace KingdomRogue.UI
                         return;
                     }
                 }
+                if (Input.GetKeyDown(KeyCode.R))
+                    NegativeEffects.RerollChoice();
             }
 
             if (Plugin.DebugHotkeys.Value)
@@ -342,7 +372,9 @@ namespace KingdomRogue.UI
                 {
                     var ctrlDown = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                     var altDown = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-                    if (ctrlDown && altDown && !shiftDown)
+                    if (ctrlDown && altDown && shiftDown)
+                        RunManager.DebugPlaytestBatch();
+                    else if (ctrlDown && altDown && !shiftDown)
                     {
                         Plugin.Cfg?.Reload();
                         NegativeEffects.DebugGrant(Plugin.GrantNegatives?.Value);
@@ -530,6 +562,8 @@ namespace KingdomRogue.UI
                     GamepadInput.Pulse();
                     NegativeEffects.Choose(index);
                 }
+                if (GamepadInput.Reroll && !ChoiceLocked)
+                    NegativeEffects.RerollChoice();
                 return;
             }
 
@@ -727,6 +761,7 @@ namespace KingdomRogue.UI
                     return;
                 EnsureStyles();
                 DrawToasts();
+                DrawRandomNotices();
                 if (!RunManager.HasRun)
                     return;
                 if (DebugPanel.TakeClick())
@@ -921,6 +956,34 @@ namespace KingdomRogue.UI
             GUI.color = Color.white;
         }
 
+        private GUIStyle _noticeStyle;
+
+        private void DrawRandomNotices()
+        {
+            var list = Systems.RandomSchool.Notices;
+            if (list.Count == 0)
+                return;
+            _noticeStyle ??= new GUIStyle(_body)
+            {
+                wordWrap = true,
+                alignment = TextAnchor.UpperLeft,
+                fontSize = (int)Mathf.Max(16, Px(18)),
+                richText = true,
+            };
+            var y = Px(78);
+            foreach (var n in list)
+            {
+                var text = n.Text + $"\n<color=#FFE082>还剩 {Mathf.CeilToInt(Mathf.Max(0f, n.Left))} 秒（游戏暂停不计时）</color>";
+                var h = Mathf.Max(Px(84), Mathf.RoundToInt(_noticeStyle.CalcHeight(new GUIContent(StripColor(text)), Px(760)) + Px(18)));
+                var rect = new Rect(Px(20), y, Px(780), h);
+                Fill(rect, _fillPanel);
+                GUI.color = new Color(0.85f, 0.75f, 1f);
+                GUI.Label(new Rect(rect.x + Px(12), rect.y + Px(8), rect.width - Px(24), rect.height - Px(12)), text, _noticeStyle);
+                GUI.color = Color.white;
+                y += h + Px(8);
+            }
+        }
+
         private static bool _choiceWasOpen;
         private static float _choiceOpenedAt = -100f;
         private static bool ChoiceLocked => Time.realtimeSinceStartup < _choiceOpenedAt + RunManager.OfferLockSeconds;
@@ -962,10 +1025,13 @@ namespace KingdomRogue.UI
             var y0 = panelTop + Px(8) + titleH + hintH + Px(8);
             Fill(new Rect(x0 - Px(16), panelTop, totalW + Px(32), y0 - panelTop + cardH + Px(40)), _fillPanel);
             var queued = RunManager.Run.NegativeQueue.Count;
+            var reroll = NegativeEffects.CanRerollChoice
+                ? $"R 重抽 ×{RunManager.Run.RerollCharges} · {NegativeEffects.RerollCost} 金"
+                : $"<color=#9E9E9E>R 重抽需要 2 次、{NegativeEffects.RerollCost} 金</color>";
             GUI.Label(new Rect(x0, panelTop + Px(6), totalW, titleH),
                 $"<color=#FF8A65>先见：从两个负面效果中选一个承受</color>", _title);
             GUI.Label(new Rect(x0, panelTop + Px(6) + titleH, totalW, hintH),
-                $"<color=#BDBDBD>游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}　｜　按 1-{n} 或点击卡片</color>", _smallCenter);
+                $"<color=#BDBDBD>游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}　｜　按 1-{n} 或点击卡片　｜　{reroll}</color>", _smallCenter);
 
             var ev = Event.current;
             for (var i = 0; i < n; i++)

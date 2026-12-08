@@ -215,13 +215,18 @@ namespace KingdomRogue.Systems
             if (run == null)
                 return;
             run.ElitePeople ??= new List<ElitePerson>();
+            var land = GameAccess.CurrentLand;
+            var kept = new List<ElitePerson>();
+            foreach (var person in run.ElitePeople)
+                if (person != null && person.Land != land)
+                    kept.Add(person);
             run.ElitePeople.Clear();
+            run.ElitePeople.AddRange(kept);
             run.EliteProgress ??= new Dictionary<string, int>();
             run.EliteProgress.Clear();
             foreach (var kv in Global)
                 if (kv.Value > 0)
                     run.EliteProgress[kv.Key] = kv.Value;
-            var land = GameAccess.CurrentLand;
             foreach (var rec in People.Values)
             {
                 if (!rec.Promoted || rec.Unit == null)
@@ -238,6 +243,8 @@ namespace KingdomRogue.Systems
 
         public static void Tick()
         {
+            VeteranLook.Tick();
+            VeteranLook.MaybeSelfTest();
             WatchDog();
             var land = GameAccess.CurrentLand;
             if (land != _land)
@@ -405,11 +412,81 @@ namespace KingdomRogue.Systems
         {
             if (go == null)
                 return false;
-            var unit = go.GetComponent<Archer>() as Component
-                       ?? go.GetComponent<Farmer>()
-                       ?? go.GetComponent<Worker>()
-                       ?? (Component)go.GetComponent<Knight>();
+            var unit = UnitOf(go);
             return unit != null && People.TryGetValue(unit.Pointer, out var rec) && rec.Promoted;
+        }
+
+        public static string PromotedSchool(GameObject go)
+        {
+            var unit = UnitOf(go);
+            if (unit == null || !People.TryGetValue(unit.Pointer, out var rec) || !rec.Promoted)
+                return "";
+            return rec.School ?? "";
+        }
+
+        /// <summary>换岛后的新单位重新套上精英外观，并把存档里的岛和位置改到现在。</summary>
+        public static void CarryElite(GameObject go, string school, int fromLand, float oldX, HashSet<ElitePerson> used)
+        {
+            if (go == null || string.IsNullOrEmpty(school))
+                return;
+            var unit = UnitOf(go);
+            if (unit == null)
+                return;
+            var rec = Get(unit, unit.Pointer);
+            rec.Promoted = true;
+            rec.School = school;
+            Mark(go);
+            var run = RunManager.Run;
+            if (run == null)
+                return;
+            run.ElitePeople ??= new List<ElitePerson>();
+            ElitePerson best = null;
+            var bestDist = 80f;
+            foreach (var person in run.ElitePeople)
+            {
+                if (person == null || (used != null && used.Contains(person)) || person.Land != fromLand || person.School != school)
+                    continue;
+                var dist = Mathf.Abs(person.X - oldX);
+                if (dist >= bestDist)
+                    continue;
+                bestDist = dist;
+                best = person;
+            }
+            var land = GameAccess.CurrentLand;
+            var x = go.transform.position.x;
+            if (best == null)
+            {
+                best = new ElitePerson { School = school };
+                run.ElitePeople.Add(best);
+            }
+            used?.Add(best);
+            best.Land = land;
+            best.X = x;
+            RogueLog.Info($"[elite] carried {school} {go.name} land={land} x={x:0}");
+        }
+
+        /// <summary>自测结束时把这个人的精英身份放回测试前。</summary>
+        public static void DebugRestorePromotion(GameObject go, bool promoted, string school)
+        {
+            var unit = UnitOf(go);
+            if (unit == null)
+                return;
+            var rec = Get(unit, unit.Pointer);
+            rec.Promoted = promoted;
+            if (promoted && !string.IsNullOrEmpty(school))
+                rec.School = school;
+            if (promoted)
+                Mark(go);
+        }
+
+        private static Component UnitOf(GameObject go)
+        {
+            if (go == null)
+                return null;
+            return go.GetComponent<Archer>() as Component
+                   ?? go.GetComponent<Farmer>()
+                   ?? go.GetComponent<Worker>()
+                   ?? (Component)go.GetComponent<Knight>();
         }
 
         public static void OnArrow(Archer archer)
@@ -1060,14 +1137,23 @@ namespace KingdomRogue.Systems
 
         private static void PromoteReady(string school)
         {
+            Rec best = null;
+            var bestStacks = -1;
             foreach (var rec in People.Values)
             {
                 if (!rec.Ready || rec.School != school || rec.Unit == null)
                     continue;
-                TryPromote(rec, school, rec.Squad);
-                if (rec.Promoted)
-                    return;
+                var stacks = VeteranLook.StacksOf(rec.Unit.gameObject);
+                if (best != null && stacks <= bestStacks)
+                    continue;
+                best = rec;
+                bestStacks = stacks;
             }
+            if (best == null)
+                return;
+            TryPromote(best, school, best.Squad);
+            if (best.Promoted)
+                RogueLog.Info($"[elite] chose {best.Unit.name} veteranStacks={bestStacks}");
         }
 
         private static int SquadPromoted(IntPtr squad)
@@ -1115,6 +1201,8 @@ namespace KingdomRogue.Systems
             {
                 var mark = go.GetComponent<PromotionGlow>() ?? go.AddComponent<PromotionGlow>();
                 mark.Show();
+                if (VeteranLook.StacksOf(go) > 0)
+                    mark.ApplyVeteran(VeteranLook.StacksOf(go));
             }
             catch (Exception ex) { RogueLog.Warn("[elite] mark failed: " + ex.Message); }
         }

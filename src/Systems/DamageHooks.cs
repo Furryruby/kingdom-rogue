@@ -53,11 +53,6 @@ namespace KingdomRogue.Systems
                 Promotions.DebugWorkerPay();
                 return;
             }
-            if ((Plugin.SetCardStacks?.Value ?? "").Contains("voy_cards"))
-            {
-                RunManager.DebugChartRoom();
-                return;
-            }
             if ((Plugin.SetCardStacks?.Value ?? "").Contains("page_aura"))
             {
                 StatApplier.DebugPage();
@@ -1486,8 +1481,18 @@ namespace KingdomRogue.Systems
             return $"<b>加成合计</b> +{bonus * 100f:0}%　<b>总伤害倍率期望</b> ×{1f + bonus:0.##}（暴击另计）{note}";
         }
 
-        /// <summary>登陆战: the night after landing on a new island.</summary>
-        private static bool LandingBattleNow => RunManager.Stats.LandingBattle && RunManager.IsNight && RunManager.Run is { LandingBattleTonight: true };
+        /// <summary>登陆战: the first 3 days after returning to an island already visited.</summary>
+        private static bool LandingBattleNow
+        {
+            get
+            {
+                var run = RunManager.Run;
+                var stats = RunManager.Stats;
+                return stats != null && stats.LandingBattle && run != null
+                    && run.LandingBattleLeft > 0
+                    && run.LandingBattleLand == GameAccess.CurrentLand;
+            }
+        }
 
         /// <summary>
         /// K6: percentages become chances. <see cref="Bonus"/> = Σ +X% (X% chance of double damage; every full 100% is a sure extra multiple),

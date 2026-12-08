@@ -34,7 +34,7 @@ namespace KingdomRogue.Run
     internal sealed class CrownEffects
     {
         public int Level;
-        /// <summary>开局惩罚数量（7 级起 1 项，14 级起 2 项）。</summary>
+        /// <summary>开局提前生效的惩罚已取消，始终为 0。7 级、14 级不再因此多一条从第一天就生效的削弱。</summary>
         public int Penalties;
         public int[] Tiers;
 
@@ -58,11 +58,11 @@ namespace KingdomRogue.Run
             K(CrownKind.CoinVanish, "coin_vanish", "漏财", 2, 14),
             K(CrownKind.AttackSpeed, "attack_speed", "迟钝", 3),
             K(CrownKind.Price, "price", "物价", 4, 9),
-            K(CrownKind.EnemyHp, "enemy_hp", "强健", 5, 10),
+            K(CrownKind.EnemyHp, "enemy_hp", "强健", 5),
             K(CrownKind.FarmSpeed, "farm_speed", "缓耕", 6, 13),
             K(CrownKind.UnitSpeed, "unit_speed", "疲兵", 7, 15),
             K(CrownKind.WallHp, "wall_hp", "脆墙", 15),
-            K(CrownKind.Cave, "cave", "巢穴", 9, 15),
+            K(CrownKind.Cave, "cave", "巢穴", 10, 15),
             K(CrownKind.GuardCount, "guard_count", "门庭若市", 8),
             K(CrownKind.GuardCd, "guard_cd", "门隙", 11),
             K(CrownKind.GuardHp, "guard_hp", "门卫厚皮", 12),
@@ -114,7 +114,7 @@ namespace KingdomRogue.Run
         private static CrownEffects Build(int l) => new()
         {
             Level = l,
-            Penalties = Steps(l, 7, 14),
+            Penalties = 0,
             Tiers = Kinds.Select(d => Steps(l, d.Levels)).ToArray(),
         };
 
@@ -132,9 +132,7 @@ namespace KingdomRogue.Run
             new() { Id = BGold, Name = "充盈国库", Desc = "开局合计 +15 金币（双人平分，余数给 1P）" },
             new() { Id = BGuard, Name = "老练卫队", Desc = "开局 +3 名弓手" },
             new() { Id = BProphet, Name = "先知", Desc = "开局多 1 次抽卡" },
-            new() { Id = BCraft, Name = "工匠先行", Desc = "开局所有城墙 +1 级（受科技限制）" },
             new() { Id = BBeacon, Name = "随身烽火", Desc = "背包里 +1 座烽火台" },
-            new() { Id = BTerrain, Name = "熟悉地形", Desc = "第一个血月之前，友军 20% 概率造成双倍伤害" },
         };
 
         public static StartOption Blessing(string id) => Blessings.FirstOrDefault(b => b.Id == id);

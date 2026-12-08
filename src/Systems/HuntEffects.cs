@@ -149,7 +149,7 @@ namespace KingdomRogue.Systems
                 var c1 = RunManager.RerollCost;
                 s.EdictDiscount = 2;
                 var c2 = RunManager.RerollCost;
-                var cards = UpgradeCatalog.Get("hunt_quarry") != null && UpgradeCatalog.Get("hunt_trophy") != null && UpgradeCatalog.Get("crown_edict") != null;
+                var cards = UpgradeCatalog.Get("hunt_quarry") != null && UpgradeCatalog.Get("hunt_trophy") != null;
                 RogueLog.Info($"[quarry] rabbits {r0}->{r1}->{r2} deerHerd {d0}->{d1}->{d2} trophy={pay} reroll {c0}->{c1}->{c2} cards={cards}");
             }
             finally
@@ -372,7 +372,7 @@ namespace KingdomRogue.Systems
         // ───────────── Kill rewards ─────────────
 
         public static int QuarryBonus(RogueStats stats) =>
-            stats == null || stats.QuarryStacks <= 0 ? 0 : stats.QuarryStacks >= 2 ? 8 : 4;
+            stats == null || stats.QuarryStacks <= 0 ? 0 : stats.QuarryStacks * 8;
 
         public static int RabbitCap(RogueStats stats)
         {
@@ -423,7 +423,7 @@ namespace KingdomRogue.Systems
                 var frac = chance - sure;
                 var bonus = sure + (frac > 1e-4f && UnityEngine.Random.value < frac ? 1 : 0);
                 bonus = TakeHuntGold(stats, bonus);
-                var total = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt((1 + bonus) * stats.RabbitCoinMult)), Seasons.HuntIncome);
+                var total = Seasons.ScaleCoins(Mathf.Max(0, Mathf.RoundToInt((1 + bonus) * stats.RabbitCoinMult * VoyageEffects.HuntGoldMult)), Seasons.HuntIncome);
                 var extra = total - 1;
                 if (extra > 0)
                 {

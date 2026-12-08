@@ -30,6 +30,15 @@ namespace KingdomRogue.Run
         public float X { get; set; }
     }
 
+    internal sealed class VeteranBuffRecord
+    {
+        public int Id { get; set; }
+        public int Land { get; set; }
+        public string Kind { get; set; }
+        public float X { get; set; }
+        public int Stacks { get; set; }
+    }
+
     internal sealed class VeteranPerson
     {
         public int Land { get; set; }
@@ -44,6 +53,20 @@ namespace KingdomRogue.Run
         public float X { get; set; }
     }
 
+    /// <summary>出航时记下的乘客。换岛会生成新人，靠种类和船位认回来。</summary>
+    internal sealed class PendingSailor
+    {
+        public string Kind { get; set; } = "";
+        public int Slot { get; set; } = -1;
+        public int Stacks { get; set; }
+        public int VeteranId { get; set; }
+        public bool InSquad { get; set; }
+        public bool Grant { get; set; }
+        public string School { get; set; } = "";
+        public float X { get; set; }
+        public int Land { get; set; }
+    }
+
     internal sealed class RunState
     {
         public int Version { get; set; } = 1;
@@ -53,6 +76,14 @@ namespace KingdomRogue.Run
         public int CampaignStamp { get; set; }
         public Dictionary<string, int> Picks { get; set; } = new();
         public List<string> PickOrder { get; set; } = new();
+        /// <summary>Cards chosen from a draft. Random grants are not listed, so they do not move school weights.</summary>
+        public List<string> WeightPicks { get; set; } = new();
+        /// <summary>How many stacks of each card arrived through a random grant.</summary>
+        public Dictionary<string, int> RandomStacks { get; set; } = new();
+        /// <summary>奇思妙想今天的四个原始百分比：移速、攻速、工作、生命。没有这张卡时为空。</summary>
+        public List<int> WhimRaw { get; set; } = new();
+        /// <summary>Each player-facing school starts at 10. Rebuilt from <see cref="WeightPicks"/>.</summary>
+        public List<int> SchoolWeight { get; set; } = new();
         public int PendingDrafts { get; set; }
         public List<string> CurrentOffer { get; set; } = new();
         /// <summary>Obsolete (v2 free rerolls). Only read from old saves and moved into <see cref="RerollCharges"/> once (<see cref="RerollMigrated"/>).</summary>
@@ -90,7 +121,14 @@ namespace KingdomRogue.Run
         public Dictionary<string, int> Veterans { get; set; } = new();
         /// <summary>Which people are veterans for boarding. Saved in the mod run file. Pointers do not survive a reload, so each record is the land, the unit kind and the x when they were marked.</summary>
         public List<VeteranPerson> VeteranPeople { get; set; } = new();
-        /// <summary>精英晋升的具体的人。同岛读档按坐标认回。换岛后是新人，认不回。</summary>
+        /// <summary>老兵传承：具体的人身上的层数。换岛、读档后按种类和位置认回来。</summary>
+        public List<VeteranBuffRecord> VeteranBuffs { get; set; } = new();
+        public int VeteranNextId { get; set; }
+        /// <summary>这次出航的乘客。登岛认回之前不要清。</summary>
+        public List<PendingSailor> PendingSailors { get; set; } = new();
+        /// <summary>已经出航、还没登岛。登岛之前不要把乘客套到新人身上。</summary>
+        public bool AwaitingSailorLand { get; set; }
+        /// <summary>精英晋升的具体的人。同岛读档按坐标认回。换岛后随船的人按出航记录认回。</summary>
         public List<ElitePerson> ElitePeople { get; set; } = new();
         /// <summary>每种职业已经攒下、还没花掉的全局晋升计数。</summary>
         public Dictionary<string, int> EliteProgress { get; set; } = new();
@@ -149,12 +187,28 @@ namespace KingdomRogue.Run
         // ───────────── v4 cards ─────────────
         /// <summary>Of <see cref="PendingDrafts"/>, how many came from the periodic dawn draft (远洋商路 adds choices to those).</summary>
         public int PendingPeriodic { get; set; }
+        /// <summary>Of <see cref="PendingDrafts"/>, how many are the blood-moon king offers (consumed first).</summary>
+        public int PendingKingDrafts { get; set; }
+        /// <summary>The open offer is the blood-moon king draft (kept through rerolls).</summary>
+        public bool OfferIsKingDraft { get; set; }
+        /// <summary>Tonight's red moon is a scheduled boss day, not only a retaliation moon.</summary>
+        public bool ScheduledBloodMoon { get; set; }
         /// <summary>The open offer is a periodic draft (kept through rerolls).</summary>
         public bool OfferIsPeriodic { get; set; }
         /// <summary>远洋商路: new islands landed on while owning the card (capped at VoyageEffects.SeaRouteMax).</summary>
         public int SeaRouteBonus { get; set; }
-        /// <summary>登陆战: set when landing on a new island, cleared at the next dawn.</summary>
-        public bool LandingBattleTonight { get; set; }
+        /// <summary>登陆战: land index of the old island just returned to, or -1.</summary>
+        public int LandingBattleLand { get; set; } = -1;
+        /// <summary>登陆战: dawns still covered on <see cref="LandingBattleLand"/>, counting the arrival day.</summary>
+        public int LandingBattleLeft { get; set; }
+        /// <summary>顺风 / 猎物丰登 / 登陆饷 share the island of the latest landing.</summary>
+        public int ShoreLand { get; set; } = -1;
+        /// <summary>顺风: arrival day still running.</summary>
+        public int ShoreMoveLeft { get; set; }
+        /// <summary>猎物丰登: days of extra hunt gold still running, counting the arrival day.</summary>
+        public int ShoreHuntLeft { get; set; }
+        /// <summary>登陆饷: dawn payments still owed. The arrival day does not pay.</summary>
+        public int ShorePayLeft { get; set; }
         /// <summary>K7: the contract/curse migration already ran on this save.</summary>
         public bool ContractsMigrated { get; set; }
 

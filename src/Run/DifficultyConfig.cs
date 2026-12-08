@@ -18,7 +18,7 @@ namespace KingdomRogue.Run
         {
             const string S = "Difficulty";
             UnlockAllCrowns = c.Bind(S, "UnlockAllCrowns", true, "true（默认）时王冠面板可直接选 0~16 任意一级；不改写真实解锁进度，改成 false 后恢复按通关逐级解锁。在高于真实进度的等级通关不计入解锁");
-            ActivateAfterDay = c.Bind(S, "ActivateAfterDay", 5, "前 N 天不应用王冠难度（按 0 级 = 原版非常困难），第 N 个黎明之后生效；0 = 开局即生效。开局祝福、开局惩罚不受影响");
+            ActivateAfterDay = c.Bind(S, "ActivateAfterDay", 5, "前 N 天不应用王冠难度（按 0 级）。第 N+1 天到第 N+5 天按一半，第 N+6 天起完全生效。默认 5：第 6–10 天半效，第 11 天起全额。开局祝福不受影响");
             GrowthPerLevel = c.Bind(S, "GrowthPerLevel", 0.02f, "每级怪物成长速度（每个黎明累加的等效天数 ×(1 + 本值 × 级)），15 级 = ×1.30");
             CoopGrowthMult = c.Bind(S, "CoopGrowthMult", 1.3f, "双人系数：黎明那一刻 P2 在场时，当天累加的等效天数再 × 本值（独立乘区）");
             GrowthMaxDay = c.Bind(S, "GrowthMaxDay", 250, "成长放大后 targetDay 的上限（原版曲线横轴 0–250）");
@@ -27,7 +27,7 @@ namespace KingdomRogue.Run
             CoinVanish = c.Bind(S, "CoinVanish", "0.05,0.15", "拾取金币消失概率（2/14 级）：8 级原中间档改为守门。君主捡起新产生的世界金币时按此概率消失；自己丢下/钱袋溢出的金币不受影响");
             AttackSpeedCut = c.Bind(S, "AttackSpeedCut", "0.10", "我方攻击速度削减（3 级一档）。12 级原第二档改为守门");
             PriceAdd = c.Bind(S, "PriceAdd", "1,2", "所有价格加价（4/9 级两档，金币数）：先加在原版价格上，再算其他折扣，最低 1");
-            HealthBonus = c.Bind(S, "HealthBonus", "1,2", "所有怪物血量加成（5/10 级两档，点数；Boss 不加，传送门不是这种敌人）");
+            HealthBonus = c.Bind(S, "HealthBonus", "1", "所有怪物血量加成（5 级一档，点数；Boss 不加。10 级不再加第二档）");
             FarmSpeedCut = c.Bind(S, "FarmSpeedCut", "0.15,0.25", "农田产出速度削减（6/13 级两档）：农民每次耕作按此概率不推进农田进度");
             UnitSpeedCut = c.Bind(S, "UnitSpeedCut", "0.10,0.20", "战斗单位移动速度削减（7/15 级两档）：弓手、骑士、长枪兵、忍者、狂战士；君主/坐骑/工人/农民/流民/平民不受影响");
             WallHpCut = c.Bind(S, "WallHpCut", "0.30", "城墙最大血量与骑士/侍从钱袋上限削减（15 级一档 −30%）。11 级原第一档改为守门");

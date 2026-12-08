@@ -162,10 +162,10 @@ void Section(string title, string lead, IEnumerable<Row> list)
         sb.AppendLine();
         return;
     }
-    sb.AppendLine("| 等级 | 卡 | 账面 | 允许上限 | 相对同级中位数 | 折算 |");
-    sb.AppendLine("|---|---|---|---|---|---|");
+    sb.AppendLine("| 等级 | 卡 | 描述 | 账面 | 允许上限 | 相对同级中位数 | 折算 |");
+    sb.AppendLine("|---|---|---|---|---|---|---|");
     foreach (var r in items)
-        sb.AppendLine($"| {r.TierCn} | {r.Name} `{r.Id}` | {F(r.Face)} | {F(r.Allowed)} | {F(r.VsPeers)} | {Cell(r.Note)} |");
+        sb.AppendLine($"| {r.TierCn} | {r.Name} `{r.Id}` | {Cell(r.Text)} | {F(r.Face)} | {F(r.Allowed)} | {F(r.VsPeers)} | {Cell(r.Note)} |");
     sb.AppendLine();
 }
 
@@ -178,12 +178,12 @@ Section("明显低于该等级",
 
 sb.AppendLine("## 全部卡");
 sb.AppendLine();
-sb.AppendLine("| 等级 | 卡 | 层数 | 账面 | 允许 | 同级 | 判断 | 各方面 | 卡面（1 层） | 折算说明 |");
+sb.AppendLine("| 等级 | 卡 | 描述 | 层数 | 账面 | 允许 | 同级 | 判断 | 各方面 | 折算说明 |");
 sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
 foreach (var r in rows.OrderBy(r => r.Tier).ThenByDescending(r => r.Face))
 {
     var judge = r.Utility ? "功能" : string.IsNullOrEmpty(r.Flag) ? "" : r.Flag;
-    sb.AppendLine($"| {r.TierCn} | {r.Name} `{r.Id}` | {(r.Max >= 99 ? "∞" : r.Max.ToString())} | {F(r.Face)} | {F(r.Allowed)} | {(r.Utility ? "" : F(r.VsPeers))} | {judge} | {Cell(r.Parts)} | {Cell(r.Text)} | {Cell(r.Note)} |");
+    sb.AppendLine($"| {r.TierCn} | {r.Name} `{r.Id}` | {Cell(r.Text)} | {(r.Max >= 99 ? "∞" : r.Max.ToString())} | {F(r.Face)} | {F(r.Allowed)} | {(r.Utility ? "" : F(r.VsPeers))} | {judge} | {Cell(r.Parts)} | {Cell(r.Note)} |");
 }
 sb.AppendLine();
 if (missing.Count > 0)
@@ -272,8 +272,7 @@ static class Known
         A("hunt_fur", G(1, 1, 0, 4, 0, 0, 0, 0, "33% 多 1 金，按每天大约打出 4 枚估，上限 8 枚"));
         A("hunt_instinct", G(1, 1, 25, 0, 0, 0, 0, 0, "对动物 +1 伤接近翻倍，只占弓手输出约四分之一，折成 +25%"));
         A("hunt_migration", G(1, 1, 0, 4, 0, 0, 0, 0, "多 6 只兔子，按大约一半被打掉、每只 1 金"));
-        A("hunt_quarry", G(1, 1, 0, 2, 0, 0, 0, 0, "上限 +4 只，不保证当天打完"));
-        A("hunt_training", G(0.45, 1, 5, 0, 0, 0, 0, 0, "前 3 只猎物让间隔 -5%，约等于攻速 +5%，而且只在当晚、只作用在打过猎的弓手"));
+        A("hunt_quarry", G(1, 1, 0, 4, 0, 0, 0, 0, "一层把兔和鹿合计上限 +8，不保证当天打完"));
         A("unit_merc", G(1, 1, 0, 0, 0, 0, 0, 0, "立刻 2 名弓手", true));
         A("war_arrow", G(1, 1, 10, 0, 0, 0, 0, 0, "双倍概率 +10% 就是期望伤害 +10%"));
         A("war_range", G(1, 1, 0, 0, 0, 0, 0, 0.5, "射程 +15% 不直接加伤害，估半份"));
@@ -288,7 +287,6 @@ static class Known
         A("war_knight", G(1, 1.5, 0, 0, 0, 25, 0, 1, "20% 挡格约 +25% 有效生命后 ÷1.5；反伤 2 点按一份伤害计"));
         A("blood_frenzy", G(0.0625, 1, 40, 0, 0, 0, 0, 0, "血月夜期望伤害 +40%。血月约 16 天一夜，补偿最多 4 倍"));
         A("blood_laststand", G(0.1, 1, 50, 0, 0, 0, 0, 0, "两边钱袋都空才触发，估一成时间；触发时期望 +50%"));
-        A("blood_omen", G(0.0625, 1, 0, 0, 0, 0, 0, 0, "血月夜 1 次护符", true));
         A("siege_berserker", G(1, 1, 30, 0, 0, 50, 0, 0, "狂战士按普通人数量。期望伤害 +30%，生命 +50%"));
         A("siege_catapult", G(1, 2, 20, 0, 0, 0, 0, 0, "投石很少，双倍 +20% 先 ÷2"));
         A("siege_ninja", G(1, 1.5, 40, 0, 0, 18, 0, 0, "双倍 +40%，15% 挡格约 +18% 生命，人数少再 ÷1.5"));
@@ -300,10 +298,13 @@ static class Known
         A("eco_gems", G(1, 1, 0, 4, 0, 0, 0, 0, "3 天 1 颗宝石，按 1 颗大约 12 金折每天 4 金"));
         A("war_steed", G(1, 1, 0, 0, 0, 0, 0, 0.6, "坐骑速度和体力，估 0.6 份"));
         A("voy_shipwright", G(0.45, 1, 0, 0, 25, 0, 0, 0.3, "造船工时 -25%，造船只占一部分工程；送的船板另计"));
-        A("voy_supply", G(1, 1, 0, 2, 0, 0, 0, 0, "登陆每人 1 金，按 8 人、约 4 天一座岛，摊成每天 2 金"));
+        A("voy_supply", G(1, 1, 0, 4, 0, 0, 0, 0, "每人 2 金，只有 1 层。按 8 人、约 4 天一座岛，摊成每天 4 金"));
+        A("voy_tailwind", G(0.25, 1, 0, 0, 0, 0, 0, 1.2, "登岛当天全体移速翻倍、君主 +30%。按大约四分之一时间在刚登的岛上估"));
+        A("voy_game", G(0.25, 1, 0, 4, 0, 0, 0, 0, "前 3 天猎金 +50%。按打猎每天约 8 金、登岛窗口约占四分之一"));
+        A("voy_stipend", G(0.25, 1, 0, 11, 0, 0, 0, 0, "连续 3 个黎明各 15 金，合计 45。按大约 4 天一座岛摊成每天约 11 金"));
 
         A("eco_compound", G(0.7, 1, 0, 6, 0, 0, 0, 0, "要已有银行。利息 +5% 并且上限 ×3，按每天多大约 6 金估"));
-        A("eco_interest", G(1, 1, 0, 4, 0, 0, 0, 0, "一层上限 4 金。进阶预算是每天 9 金。三层上限 12 金才靠近预算"));
+        A("eco_interest", G(1, 1, 0, 6, 0, 0, 0, 0, "一层 20%，上限 10 金。按钱袋约 30 金计，实际大约 6 金"));
         A("eco_morale", G(1, 1, 10, 0, 0, 0, 0, 0, "钱袋里的金币换成攻速，按中期大约 +10% 估，上限 +20%"));
         A("struct_mint", G(1, 1, 0, 6, 0, 0, 0, 0, "一座铸币所每天 6 金。这张可以反复拿"));
         A("build_bless_farmer", G(1, 1, 0, 5, 0, 0, 0, 0.8, "神像让农活明显变快，再加一块田。速度另计 0.8 份，金币按大约 +5"));
@@ -341,8 +342,7 @@ static class Known
         A("crown_page", G(0.8, 1, 0, 0, 0, 0, 0, 0.7, "君主附近移速 +15%，估 0.7 份"));
         A("eco_advisor", G(1, 1, 0, 0, 0, 0, 0, 0, "每次抽卡多 1 个选项", true));
         A("war_ward", G(0.5, 1, 0, 0, 0, 0, 0, 0, "每晚挡 1 次打到君主的攻击", true));
-        A("voy_chart", G(1, 1, 0, 0, 0, 0, 0, 0, "航海卡更容易被抽到", true));
-        A("voy_landing", G(0.15, 1, 30, 0, 0, 43, 0, 0, "只在登岛当晚。期望伤害 +30%，30% 挡格约 +43% 生命"));
+        A("voy_landing", G(0.2, 1, 30, 0, 0, 43, 0, 0, "回到旧岛后的前 3 天。期望伤害 +30%，30% 挡格约 +43% 生命"));
         A("voy_searoute", G(1, 1, 0, 0, 0, 0, 0, 0, "每次抽卡多 1 个选项", true));
         A("voy_veterans", G(0.6, 1, 12, 2, 10, 0, 0, 0, "老兵分在几种单位上。按中期人数估战斗 +12%、建造 +10%、农田大约 +2 金"));
 
@@ -385,7 +385,7 @@ static class Known
         A("fus_migration", G(0.25, 1, 0, 0, 0, 0, 0, 1.3, "登陆时每名农民再带 2 名平民。大约 4 天才登一次岛"));
         A("fus_navyarcher", G(0.6, 1, 15, 0, 0, 0, 0, 0, "老兵弓手再 +4% 双倍，和原有老兵合计封顶 +30%。这张自己大约贡献 +15%"));
         A("fus_navygun", G(0.5, 1.5, 40, 0, 0, 0, 0, 0, "老兵长矛再 +5% 双倍。按大约 8 人、人数少 ÷1.5，而且要先有老兵"));
-        A("fus_seatrade", G(1, 1, 0, 2, 0, 0, 0, 0, "登陆拿钱袋的 20%。按 30 金、约 4 天一座岛，摊成每天约 2 金"));
+        A("fus_seatrade", G(1, 1, 0, 6, 0, 0, 0, 0, "单人拿钱袋 60%。按大约 40 金、4 天一座岛，摊成每天约 6 金。要先有备用钱袋"));
 
         A("king_empire", G(1, 1, 0, 4, 0, 0, 10, 0, "利息上限 ×2，按多大约 4 金；价格再 -10%"));
         A("king_population", G(1, 1, 0, 0, 0, 0, 0, 1.4, "每天 2 名平民，估 1.4 份"));

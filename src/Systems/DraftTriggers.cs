@@ -36,14 +36,77 @@ namespace KingdomRogue.Systems
         }
 
         /// <summary>Called by DamageHooks when a portal-like object died from damage.</summary>
-        public static void OnPortalKilled(GameObject go)
+        public static void OnPortalKilled(GameObject go, bool ignoreGrace = false)
         {
             if (go == null)
                 return;
             if (IsCliffStructure(go))
-                Award(go, "摧毁了尽头的特殊传送门", "damage");
+                Award(go, "摧毁了尽头的特殊传送门", "damage", ignoreGrace);
+            else if (IsLighthousePortal(go))
+                Award(go, "摧毁了掉灯塔的传送门", "lighthouse", ignoreGrace);
             else
                 RogueLog.Info($"Portal destroyed: {go.name} (ordinary portal, no draft)");
+        }
+
+        /// <summary>海滩上还没灯塔的那座门。摧毁后灯塔才会落下，以前被当成普通门，不给抽卡。</summary>
+        public static bool IsLighthousePortal(GameObject go)
+        {
+            if (go == null)
+                return false;
+            var name = go.name ?? "";
+            if (name.IndexOf("NoLighthouse", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("BeachPortal", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            try
+            {
+                var portal = go.GetComponent<Portal>();
+                if (portal != null && portal.type == Portal.Type.Dock)
+                    return true;
+            }
+            catch (Exception ex)
+            {
+                RogueLog.Debug("IsLighthousePortal: " + ex.Message);
+            }
+            if (name.IndexOf("Lighthouse", StringComparison.OrdinalIgnoreCase) >= 0 && go.GetComponent<Portal>() != null)
+                return true;
+            var root = go.transform.root != null ? go.transform.root.gameObject.name : "";
+            return root.IndexOf("NoLighthouse", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>列出这座岛上的传送门，标出哪些算掉灯塔、哪些算尽头。</summary>
+        public static void DebugListPortals()
+        {
+            var n = 0;
+            foreach (var portal in GameAccess.FindAll<Portal>(true))
+            {
+                if (portal == null)
+                    continue;
+                n++;
+                var go = portal.gameObject;
+                RogueLog.Info($"[draft] portal {go.name} type={portal.type} cliff={IsCliffStructure(go)} lighthouse={IsLighthousePortal(go)}");
+            }
+            RogueLog.Info($"[draft] portals listed={n}");
+            if (!RunManager.HasRun)
+                return;
+            var before = RunManager.Run.PendingDrafts;
+            GameObject dock = null;
+            foreach (var portal in GameAccess.FindAll<Portal>(true))
+            {
+                if (portal != null && IsLighthousePortal(portal.gameObject))
+                {
+                    dock = portal.gameObject;
+                    break;
+                }
+            }
+            if (dock == null)
+            {
+                RogueLog.Info("[draft] lighthouse test found none");
+                return;
+            }
+            OnPortalKilled(dock, ignoreGrace: true);
+            var gained = RunManager.Run.PendingDrafts - before;
+            RunManager.Run.PendingDrafts = before;
+            RogueLog.Info($"[draft] lighthouse test {dock.name} drafts +{gained} expect=1 restored");
         }
 
         /// <summary>True for the end-of-map cliff portal / cave (also the skull boss variant).</summary>
@@ -72,9 +135,10 @@ namespace KingdomRogue.Systems
                 if (__instance == null || !RunManager.HasRun)
                     return;
                 var go = __instance.gameObject;
-                if (!IsCliffStructure(go))
-                    return;
-                Award(go, "炸毁了山洞（尽头传送门）", $"SetDestroyed force={__0}");
+                if (IsCliffStructure(go))
+                    Award(go, "炸毁了山洞（尽头传送门）", $"SetDestroyed force={__0}");
+                else if (IsLighthousePortal(go))
+                    Award(go, "摧毁了掉灯塔的传送门", $"SetDestroyed force={__0}");
             }
             catch (Exception ex) { RogueLog.Debug("SetDestroyed_Postfix: " + ex.Message); }
         }
@@ -90,7 +154,7 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("DestroyCave_Postfix: " + ex.Message); }
         }
 
-        private static void Award(GameObject go, string what, string via)
+        private static void Award(GameObject go, string what, string via, bool ignoreGrace = false)
         {
             if (!RunManager.HasRun)
                 return;
@@ -100,7 +164,7 @@ namespace KingdomRogue.Systems
                 Paid.Clear();
                 _paidLand = land;
             }
-            if (Time.timeSinceLevelLoad < RestoreGraceSeconds)
+            if (!ignoreGrace && Time.timeSinceLevelLoad < RestoreGraceSeconds)
             {
                 RogueLog.Info($"[draft] ignored {go.name} ({via}): {Time.timeSinceLevelLoad:F1}s after level load (restoring a destroyed portal)");
                 return;
@@ -109,11 +173,15 @@ namespace KingdomRogue.Systems
             var key = (go.transform.root != null ? go.transform.root.gameObject : go).GetInstanceID();
             var cliffState = go.GetComponent<CliffPortalState>();
             long id = cliffState != null ? cliffState.GetInstanceID() : key;
-            if (!Paid.Add(id) || !Paid.Add(key))
+            // 没有悬崖状态机时 id 和 key 是同一个数。不能加两次，否则第一次也会被当成已经发过。
+            if (Paid.Contains(id) || (key != id && Paid.Contains(key)))
             {
                 RogueLog.Info($"[draft] already paid for {go.name} ({via})");
                 return;
             }
+            Paid.Add(id);
+            if (key != id)
+                Paid.Add(key);
             RogueLog.Info($"[draft] cliff structure destroyed: {go.name} via {via}");
             RunManager.OnSpecialPortalDestroyed(what);
             CalmAfterCave(go);

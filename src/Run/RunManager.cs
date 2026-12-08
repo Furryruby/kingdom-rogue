@@ -131,8 +131,23 @@ namespace KingdomRogue.Run
             StatApplier.ForceNextTick();
         }
 
+        private static bool _playtestBatchDone;
+
+        private static void MaybePlaytestBatch()
+        {
+            if (!Plugin.DebugAllowed || _playtestBatchDone || !HasRun)
+                return;
+            var flag = Plugin.SetCardStacks?.Value ?? "";
+            if (flag.IndexOf("playtest_batch", StringComparison.OrdinalIgnoreCase) < 0)
+                return;
+            _playtestBatchDone = true;
+            RogueLog.Info("[moon] playtest batch start");
+            DebugPlaytestBatch();
+        }
+
         public static void Tick()
         {
+            MaybePlaytestBatch();
             if (!GameAccess.IsPlaying || !GameAccess.HasAuthority)
             {
                 _wasDaytime = null;
@@ -197,9 +212,20 @@ namespace KingdomRogue.Run
                 else if (Run.PendingDrafts > 0)
                 {
                     Run.PendingDrafts--;
-                    Run.OfferIsPeriodic = Run.PendingPeriodic > 0;
-                    if (Run.OfferIsPeriodic)
+                    var king = false;
+                    var periodic = false;
+                    if (Run.PendingPeriodic > 0)
+                    {
+                        periodic = true;
                         Run.PendingPeriodic--;
+                    }
+                    else if (Run.PendingKingDrafts > 0)
+                    {
+                        king = true;
+                        Run.PendingKingDrafts--;
+                    }
+                    Run.OfferIsPeriodic = periodic;
+                    Run.OfferIsKingDraft = king;
                     GenerateOffer(true);
                     MarkDirty();
                 }
@@ -247,6 +273,8 @@ namespace KingdomRogue.Run
             MigrateContracts(Run);
             SkipUnknownCards(Run);
             DifficultyManager.MigratePenalties(Run);
+            SchoolWeights.Ensure(Run);
+            SchoolWeights.Rebuild(Run);
             if (Run.Ended)
             {
                 var endedStamp = Run.CampaignStamp;
@@ -331,6 +359,9 @@ namespace KingdomRogue.Run
             RebuildStats();
             WardCharges = Stats.CrownWardPerNight;
             RogueLog.Info($"Run loaded for {key}: picks={Run.PickOrder.Count} dawns={Run.DawnCount} pending={Run.PendingDrafts}");
+            SchoolWeights.Ensure(Run);
+            SchoolWeights.Rebuild(Run);
+            RogueLog.Info($"[random] load key={key} weights {SchoolWeights.Dump(Run)} whimRaw=[{(Run.WhimRaw == null ? "" : string.Join(",", Run.WhimRaw))}]");
             RogueLog.Info("[negative] restored " + NegativeEffects.Dump());
         }
 
@@ -460,14 +491,12 @@ namespace KingdomRogue.Run
                 Run.VisitedLands.Add(Run.LastLand);
             var newLand = Run.VisitedLands.Add(land);
             RogueLog.Info($"Land changed {Run.LastLand} -> {land} (new={newLand}, visited=[{string.Join(",", Run.VisitedLands)}])");
+            RogueLog.Info("[random] land-keep weights " + SchoolWeights.Dump(Run));
             try
             {
                 var day = GameAccess.Director != null && GameAccess.Director.IsDaytime;
                 if (!first && day && Run.RedMoonTonight)
-                {
-                    Run.RedMoonTonight = false;
-                    RogueLog.Info($"[moon] land={land} phase=day cleared RedMoonTonight reason=land-change (previous island does not count)");
-                }
+                    NoteUnpaidBloodMoon("land=" + land);
                 else if (!first)
                     RogueLog.Info($"[moon] land={land} phase={(day ? "day" : "night")} isRedMoon={IsRedMoon} redTonight={Run.RedMoonTonight}");
             }
@@ -536,7 +565,8 @@ namespace KingdomRogue.Run
             if (red && IsNight && !Run.RedMoonTonight)
             {
                 Run.RedMoonTonight = true;
-                RogueLog.Info("Red moon detected tonight");
+                Run.ScheduledBloodMoon = Systems.DifficultyHooks.IsCalendarBloodMoon();
+                RogueLog.Info($"Red moon detected tonight scheduled={Run.ScheduledBloodMoon}");
                 try { Systems.SynergyEffects.OnRedMoonStart(Run, Stats); }
                 catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonStart: " + ex); }
                 MarkDirty();
@@ -558,6 +588,60 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Error("StatApplier.RefreshNow: " + ex); }
         }
 
+        private static void NoteUnpaidBloodMoon(string why)
+        {
+            RogueLog.Info($"[moon] {why} kept RedMoonTonight scheduled={Run.ScheduledBloodMoon} (sail or land change does not cancel an unpaid blood moon)");
+        }
+
+        /// <summary>结算昨晚的血月。换岛不会提前清掉标志，所以登船后的下一黎明仍然能进到这里。</summary>
+        private static bool SettleSurvivedMoon(bool toast)
+        {
+            var survived = Run.RedMoonTonight;
+            var scheduled = Run.ScheduledBloodMoon;
+            Run.RedMoonTonight = false;
+            Run.ScheduledBloodMoon = false;
+            if (!survived)
+                return false;
+            Run.RedMoonsSurvived++;
+            if (scheduled)
+            {
+                Run.PendingDrafts++;
+                Run.PendingKingDrafts++;
+                if (toast)
+                    Push("熬过血月：获得 1 次王卡抽卡", SchoolColor(School.Blood), 8f);
+                RogueLog.Info($"[moon] scheduled blood moon survived -> king draft (total {Run.RedMoonsSurvived})");
+            }
+            else
+                RogueLog.Info($"[moon] revenge blood moon survived, no extra draft (total {Run.RedMoonsSurvived})");
+            if (toast)
+                Push($"熬过了血月！（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
+            try { Systems.SynergyEffects.OnRedMoonSurvived(Run, Stats, scheduled); }
+            catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonSurvived: " + ex); }
+            return true;
+        }
+
+        /// <summary>蓝月：定期血月之后的恢复日过完，再给一次王卡抽卡。</summary>
+        private static void SettleBlueMoon(bool toast, bool once)
+        {
+            if (!Systems.DifficultyHooks.IsBlueMoonMorning())
+                return;
+            if (once)
+            {
+                Run.RewardedDawns ??= new System.Collections.Generic.HashSet<string>();
+                var key = $"blue-L{GameAccess.CurrentLand}-D{GameAccess.IslandDay}";
+                if (!Run.RewardedDawns.Add(key))
+                {
+                    RogueLog.Info("[moon] blue moon already paid " + key);
+                    return;
+                }
+            }
+            Run.PendingDrafts++;
+            Run.PendingKingDrafts++;
+            if (toast)
+                Push("蓝月过去了：获得 1 次王卡抽卡", SchoolColor(School.Blood), 8f);
+            RogueLog.Info("[moon] recovery day survived -> king draft");
+        }
+
         private static void OnDawn()
         {
             _redMoonAnnounced = false;
@@ -567,6 +651,8 @@ namespace KingdomRogue.Run
 
             Run.DawnCount++;
             RogueLog.Info($"Dawn {Run.DawnCount}");
+            try { Systems.Whim.RollNewDay(); }
+            catch (Exception ex) { RogueLog.Debug("Whim dawn: " + ex.Message); }
             try { Systems.WorkWatch.NoteDawn(); }
             catch (Exception ex) { RogueLog.Debug("WorkWatch dawn: " + ex.Message); }
             var every = Intervals.DraftDays();
@@ -579,18 +665,27 @@ namespace KingdomRogue.Run
                 Push($"第 {Run.DawnCount} 个黎明：定期抽卡 +{periodic}", new Color(1f, 0.85f, 0.4f));
                 RogueLog.Info($"Periodic draft +{periodic} at dawn {Run.DawnCount} (every {every})");
             }
-            var survivedRedMoon = Run.RedMoonTonight;
-            Run.RedMoonTonight = false;
-            if (survivedRedMoon)
+            var survivedRedMoon = SettleSurvivedMoon(toast: true);
+            SettleBlueMoon(toast: true, once: true);
+            if (Run.LandingBattleLeft > 0 && VoyageEffects.LandingBattleSameFrame)
+                RogueLog.Info("[landing] 登陆战 dawn skipped, still on the arrival day");
+            else if (Run.LandingBattleLeft > 0)
             {
-                Run.RedMoonsSurvived++;
-                // J7: surviving a red moon no longer gives a base draft (the 血之馈赠 bond still adds one, see SynergyEffects.OnRedMoonSurvived).
-                Push($"熬过了血月！（本局已存活 {Run.RedMoonsSurvived} 个血月）", SchoolColor(School.Blood), 8f);
-                RogueLog.Info($"Red moon survived: total {Run.RedMoonsSurvived}");
-                try { Systems.SynergyEffects.OnRedMoonSurvived(Run, Stats); }
-                catch (Exception ex) { RogueLog.Error("SynergyEffects.OnRedMoonSurvived: " + ex); }
+                if (GameAccess.CurrentLand != Run.LandingBattleLand)
+                {
+                    Run.LandingBattleLeft = 0;
+                    Run.LandingBattleLand = -1;
+                }
+                else
+                {
+                    Run.LandingBattleLeft--;
+                    RogueLog.Info($"[landing] 登陆战 days left {Run.LandingBattleLeft}");
+                    if (Run.LandingBattleLeft <= 0)
+                        Run.LandingBattleLand = -1;
+                }
             }
-            Run.LandingBattleTonight = false;
+            try { VoyageEffects.TickShore(); }
+            catch (Exception ex) { RogueLog.Error("VoyageEffects.TickShore: " + ex); }
 
             try { DifficultyManager.OnDawn(); }
             catch (Exception ex) { RogueLog.Error("DifficultyManager.OnDawn: " + ex); }
@@ -883,6 +978,29 @@ namespace KingdomRogue.Run
             MarkDirty();
         }
 
+        /// <summary>调试：立刻打开一次和熬过定期血月相同的王卡抽取。面板还开着就排到下一次。</summary>
+        public static void DebugGrantKingDraft()
+        {
+            if (!HasRun)
+                return;
+            var blocked = Run.LegacyOpen || Run.CrownOpen || NegativeEffects.ChoicePending || NegativeEffects.NoticePending;
+            if (Run.CurrentOffer.Count == 0 && !blocked)
+            {
+                Run.OfferIsPeriodic = false;
+                Run.OfferIsKingDraft = true;
+                GenerateOffer(true);
+                MarkDirty();
+                Push("调试：血月王卡抽卡", SchoolColor(School.Blood), 6f);
+                RogueLog.Info("[moon] debug king draft opened " + string.Join(",", Run.CurrentOffer));
+                return;
+            }
+            Run.PendingDrafts++;
+            Run.PendingKingDrafts++;
+            MarkDirty();
+            Push("调试：下一次抽卡是血月王卡", SchoolColor(School.Blood), 6f);
+            RogueLog.Info($"[moon] debug king draft queued pending={Run.PendingDrafts} king={Run.PendingKingDrafts}");
+        }
+
         /// <summary>Offers the card ids listed in the config, ignoring prerequisites, to test specific cards.</summary>
         private static string CoinPair()
         {
@@ -919,12 +1037,15 @@ namespace KingdomRogue.Run
                 {
                     Run.Picks.Remove(id);
                     Run.PickOrder.RemoveAll(x => x == id);
+                    SchoolWeights.ForgetChoice(Run, id);
                 }
                 else
                 {
                     Run.Picks[id] = n;
                     if (!Run.PickOrder.Contains(id))
                         Run.PickOrder.Add(id);
+                    if (!Run.WeightPicks.Contains(id))
+                        SchoolWeights.NoteChoice(Run, id);
                 }
                 RogueLog.Info($"[debug] set {id}={n}");
             }
@@ -1100,6 +1221,8 @@ namespace KingdomRogue.Run
 
         public static bool IsAvailable(UpgradeDef def) => CardRules.IsAvailable(def, Run.Picks);
 
+        public static float CardWeight(UpgradeDef def) => def == null ? 0f : Weight(def);
+
         private static float Weight(UpgradeDef def)
         {
             float w = def.IsKing || def.FusionKing ? 2f : def.Rarity switch { Rarity.Common => 10f, Rarity.Rare => 6f, _ => 3f };
@@ -1109,6 +1232,7 @@ namespace KingdomRogue.Run
                 w *= 0.6f;
             if (def.Tier != Tier.Basic || CardRules.SchoolCards(Run.Picks, def.School) > 0)
                 w *= 1.8f;
+            w *= SchoolWeights.Factor(Run, def);
             // 流派偏好：选中的融合路线上，每个流派的卡都更常出现（融合卡沾到其中一派也算）。
             var prefLine = CardRules.FusionPrefOf(Run.PreferredSchool);
             if (prefLine != null)
@@ -1121,37 +1245,10 @@ namespace KingdomRogue.Run
                     break;
                 }
             }
-            if (Run.OfferIsPeriodic && Stats != null && Stats.ChartRoom && def.HasSchool(School.Voyage))
-                w *= ChartMultiplier(Run.VisitedLands?.Count ?? 0);
             return w;
         }
 
         private static bool IsEpic(UpgradeDef def) => def != null && def.Rarity == Rarity.Epic;
-
-        /// <summary>海图室：1.15 的已访问岛数次方，封顶 1.6。</summary>
-        public static float ChartMultiplier(int islands) =>
-            (float)Math.Min(1.6, Math.Pow(1.15, Math.Max(0, islands)));
-
-        public static void DebugChartRoom()
-        {
-            if (!HasRun)
-                return;
-            var was = Stats.ChartRoom;
-            var periodic = Run.OfferIsPeriodic;
-            var voy = UpgradeCatalog.All.FirstOrDefault(u => u.HasSchool(School.Voyage) && u.Tier == Tier.Basic);
-            var other = UpgradeCatalog.Get("eco_tax");
-            Stats.ChartRoom = false;
-            Run.OfferIsPeriodic = true;
-            var off = voy != null ? Weight(voy) : 0f;
-            var otherOff = other != null ? Weight(other) : 0f;
-            Stats.ChartRoom = true;
-            var on = voy != null ? Weight(voy) : 0f;
-            var otherOn = other != null ? Weight(other) : 0f;
-            var n = Run.VisitedLands?.Count ?? 0;
-            Stats.ChartRoom = was;
-            Run.OfferIsPeriodic = periodic;
-            RogueLog.Info($"[chart] islands={n} expect={ChartMultiplier(n):0.00} {voy?.Id} {off:0.00}->{on:0.00} ratio={(off > 0 ? on / off : 0):0.00} other {other?.Id} {otherOff:0.00}->{otherOn:0.00}");
-        }
 
         /// <summary>远洋商路的加选项已经算进 <see cref="ChoiceCount"/>，定期抽卡不再另加一次。</summary>
         private static int PeriodicExtraChoices => 0;
@@ -1202,39 +1299,287 @@ namespace KingdomRogue.Run
             return offer;
         }
 
+        private static List<string> BuildKingOffer()
+        {
+            CardRules.AllowKings = true;
+            try
+            {
+                var slots = ChoiceCount;
+                var kings = UpgradeCatalog.All.Where(u => (u.IsKing || u.FusionKing) && IsAvailable(u)).ToList();
+                var offer = new List<string>();
+                var left = kings.ToList();
+                while (offer.Count < slots && left.Count > 0)
+                {
+                    var pick = WeightedPick(left);
+                    if (pick == null)
+                        break;
+                    offer.Add(pick.Id);
+                    left.RemoveAll(u => u.Id == pick.Id);
+                }
+                if (offer.Count < slots)
+                {
+                    var pad = UpgradeCatalog.All.Where(u => !u.IsKing && !u.FusionKing && IsAvailable(u)
+                        && (u.Rarity == Rarity.Rare || u.Tier == Tier.Fusion)).ToList();
+                    while (offer.Count < slots)
+                    {
+                        var pick = WeightedPick(pad.Where(u => !offer.Contains(u.Id)).ToList());
+                        if (pick == null)
+                            break;
+                        offer.Add(pick.Id);
+                    }
+                }
+                if (offer.Count < slots)
+                {
+                    var any = UpgradeCatalog.All.Where(u => !u.IsKing && !u.FusionKing && IsAvailable(u) && !offer.Contains(u.Id)).ToList();
+                    while (offer.Count < slots)
+                    {
+                        var pick = WeightedPick(any);
+                        if (pick == null)
+                            break;
+                        offer.Add(pick.Id);
+                        any.RemoveAll(u => u.Id == pick.Id);
+                    }
+                }
+                RogueLog.Info($"[draft] king offer eligible={kings.Count} shown=[{string.Join(",", offer)}]");
+                return offer;
+            }
+            finally
+            {
+                CardRules.AllowKings = false;
+            }
+        }
+
         private static void ForceFusionKing(List<string> offer, List<UpgradeDef> pool)
         {
             var kings = pool.Where(u => u.FusionKing).ToList();
             var ownedFusion = Run?.Picks != null && UpgradeCatalog.All.Any(u => u.FusionKing && Run.Picks.TryGetValue(u.Id, out var n) && n > 0);
-            RogueLog.Info($"[offer] fusion kings available=[{string.Join(",", kings.Select(k => k.Id))}] wait={Run?.FusionKingWait ?? 0} ownedFusion={ownedFusion}");
-            if (kings.Count == 0)
+            RogueLog.Info($"[offer] fusion kings available=[{string.Join(",", kings.Select(k => k.Id))}] wait={Run?.FusionKingWait ?? 0} ownedFusion={ownedFusion} offer={offer.Count}");
+            // 王卡、进阶王卡和融合王卡只在熬过定期血月的抽卡里出现。
+        }
+
+        /// <summary>Debug stand-in for sailing: run the real land-change path once, then show the weights did not move.</summary>
+        public static void DebugLandKeep()
+        {
+            if (!HasRun)
+                return;
+            var land = GameAccess.CurrentLand;
+            if (land < 0)
             {
-                if (Run != null)
-                    Run.FusionKingWait = 0;
+                RogueLog.Info("[random] land-keep skipped, no island");
                 return;
             }
-            if (Run == null || Run.FusionKingWait < 5)
+            Run.WhimRaw ??= new System.Collections.Generic.List<int>();
+            if (Run.WhimRaw.Count < 4)
+            {
+                Run.WhimRaw.Clear();
+                for (var i = 0; i < 4; i++)
+                    Run.WhimRaw.Add(UnityEngine.Random.Range(-20, 41));
+            }
+            var whim = string.Join(",", Run.WhimRaw);
+            var before = SchoolWeights.Dump(Run);
+            var spare = Run.SpareCoins;
+            var from0 = Run.SpareFrom0;
+            var from1 = Run.SpareFrom1;
+            var spareSave = Run.SpareCoinsAtSave;
+            var drafts = Run.PendingDrafts;
+            var charges = Run.RerollCharges;
+            var paid = Run.PaidRerolls;
+            var shore = Run.ShoreLand;
+            var move = Run.ShoreMoveLeft;
+            var hunt = Run.ShoreHuntLeft;
+            var pay = Run.ShorePayLeft;
+            var battleLand = Run.LandingBattleLand;
+            var battleLeft = Run.LandingBattleLeft;
+            Run.VisitedLands ??= new System.Collections.Generic.HashSet<int>();
+            Run.VisitedLands.Add(land);
+            Run.LastLand = land == 0 ? 1 : 0;
+            DetectLandChange();
+            Run.SpareCoins = spare;
+            Run.SpareFrom0 = from0;
+            Run.SpareFrom1 = from1;
+            Run.SpareCoinsAtSave = spareSave;
+            Run.PendingDrafts = drafts;
+            Run.RerollCharges = charges;
+            Run.PaidRerolls = paid;
+            Run.ShoreLand = shore;
+            Run.ShoreMoveLeft = move;
+            Run.ShoreHuntLeft = hunt;
+            Run.ShorePayLeft = pay;
+            Run.LandingBattleLand = battleLand;
+            Run.LandingBattleLeft = battleLeft;
+            var after = SchoolWeights.Dump(Run);
+            var whimAfter = string.Join(",", Run.WhimRaw);
+            RogueLog.Info($"[random] land-keep unchanged={(before == after && whim == whimAfter)} whim={whimAfter} weights {after}");
+            SaveNow();
+        }
+
+        /// <summary>Ctrl+Alt+Shift+F8。跑血月登船、蓝月、权重均值和 200 次抽卡模拟。测完把抽卡次数放回去。</summary>
+        public static void DebugPlaytestBatch()
+        {
+            if (!HasRun)
+            {
+                RogueLog.Info("[moon] debug skipped, no run");
                 return;
-            if (offer.Any(id => UpgradeCatalog.Get(id)?.FusionKing == true))
-                return;
-            var pick = kings[0];
-            if (offer.Count == 0)
+            }
+            var king = Run.PendingKingDrafts;
+            var drafts = Run.PendingDrafts;
+            var moons = Run.RedMoonsSurvived;
+            var red = Run.RedMoonTonight;
+            var sched = Run.ScheduledBloodMoon;
+            try
+            {
+                Run.RedMoonTonight = true;
+                Run.ScheduledBloodMoon = true;
+                NoteUnpaidBloodMoon("debug-sail");
+                SettleSurvivedMoon(toast: false);
+                RogueLog.Info($"[moon] debug-sail kingDrafts +{Run.PendingKingDrafts - king} expect=1");
+                Run.PendingKingDrafts = king;
+                Run.PendingDrafts = drafts;
+                Run.RedMoonsSurvived = moons;
+                Run.RedMoonTonight = true;
+                Run.ScheduledBloodMoon = false;
+                SettleSurvivedMoon(toast: false);
+                RogueLog.Info($"[moon] debug-revenge kingDrafts +{Run.PendingKingDrafts - king} expect=0");
+                Run.PendingKingDrafts = king;
+                Run.PendingDrafts = drafts;
+                Run.RedMoonsSurvived = moons;
+                Run.RedMoonTonight = false;
+                Run.ScheduledBloodMoon = false;
+                Systems.DifficultyHooks.DebugForceBlue = true;
+                SettleBlueMoon(toast: false, once: false);
+                RogueLog.Info($"[moon] debug-blue kingDrafts +{Run.PendingKingDrafts - king} expect=1");
+            }
+            finally
+            {
+                Run.PendingKingDrafts = king;
+                Run.PendingDrafts = drafts;
+                Run.RedMoonsSurvived = moons;
+                Run.RedMoonTonight = red;
+                Run.ScheduledBloodMoon = sched;
+                Systems.DifficultyHooks.DebugForceBlue = false;
+            }
+            DebugFactorSample();
+            DebugDraftSim("live");
+            var savedWeights = Run.SchoolWeight == null ? null : new System.Collections.Generic.List<int>(Run.SchoolWeight);
+            try
+            {
+                SchoolWeights.Ensure(Run);
+                for (var i = 0; i < Run.SchoolWeight.Count; i++)
+                    Run.SchoolWeight[i] = SchoolWeights.Start;
+                Run.SchoolWeight[(int)School.Random] = 40;
+                DebugDraftSim("random40");
+            }
+            finally
+            {
+                if (savedWeights != null)
+                    Run.SchoolWeight = savedWeights;
+            }
+            var train = UpgradeCatalog.Get("hunt_training");
+            var omen = UpgradeCatalog.Get("blood_omen");
+            var basic = UpgradeCatalog.Get("rnd_basic");
+            var kingCard = UpgradeCatalog.Get("king_random");
+            var fusion = UpgradeCatalog.Get("rnd_fusion");
+            var schoolFusion = UpgradeCatalog.Get("rnd_hunt");
+            RogueLog.Info($"[offer] removed hunt_training={train == null} blood_omen={omen == null} rnd_basic max={basic?.MaxStacks} rnd_fusion max={fusion?.MaxStacks} rnd_hunt max={schoolFusion?.MaxStacks} king_random max={kingCard?.MaxStacks}");
+            Systems.DraftTriggers.DebugListPortals();
+            UI.GamepadInput.DebugOfferSwitch();
+        }
+
+        private static void DebugFactorSample()
+        {
+            var run = new RunState();
+            SchoolWeights.Ensure(run);
+            run.SchoolWeight[(int)School.Hunt] = 20;
+            run.SchoolWeight[(int)School.Archery] = 10;
+            var fusion = SchoolWeights.Factor(run, UpgradeCatalog.Get("fk_double"));
+            var single = SchoolWeights.Factor(run, UpgradeCatalog.Get("hunt_instinct"));
+            RogueLog.Info($"[offer] factor fk_double hunt=20 archery=10 => {fusion:0.00} expect=1.50 mean=(20+10)/2/10");
+            RogueLog.Info($"[offer] factor hunt_instinct hunt=20 => {single:0.00} expect=2.00");
+        }
+
+        private static void DebugDraftSim(string label)
+        {
+            var counts = new System.Collections.Generic.Dictionary<string, int>();
+            var offersWithRandom = 0;
+            for (var i = 0; i < 200; i++)
+            {
+                var hit = false;
+                foreach (var id in SampleOffer())
+                {
+                    var def = UpgradeCatalog.Get(id);
+                    if (def == null || !def.HasSchool(School.Random))
+                        continue;
+                    hit = true;
+                    counts.TryGetValue(id, out var n);
+                    counts[id] = n + 1;
+                }
+                if (hit)
+                    offersWithRandom++;
+            }
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var kv in counts)
+                parts.Add(kv.Key + ":" + kv.Value);
+            parts.Sort();
+            RogueLog.Info($"[offer] sim {label} n=200 offersWithRandom={offersWithRandom} weights {SchoolWeights.Dump(Run)} cards={string.Join(",", parts)}");
+        }
+
+        private static List<string> SampleOffer()
+        {
+            var pool = UpgradeCatalog.All.Where(IsAvailable).ToList();
+            var offer = new List<string>();
+            var count = Math.Min(Math.Min(MaxOfferSize, ChoiceCount), pool.Count);
+            var schools = new System.Collections.Generic.HashSet<School>();
+            while (offer.Count < count)
+            {
+                var pick = WeightedPick(pool.Where(u => !offer.Contains(u.Id) && !schools.Contains(u.School)).ToList());
+                if (pick == null)
+                    break;
                 offer.Add(pick.Id);
-            else
-                offer[offer.Count - 1] = pick.Id;
-            RogueLog.Info("[KingdomRogue] fusion king forced " + pick.Id + " after " + Run.FusionKingWait + " drafts");
+                schools.Add(pick.School);
+            }
+            while (offer.Count < count)
+            {
+                var pick = WeightedPick(pool.Where(u => !offer.Contains(u.Id)).ToList());
+                if (pick == null)
+                    break;
+                offer.Add(pick.Id);
+            }
+            return offer;
+        }
+
+        /// <summary>Builds one offer against a blank run so the log shows the starting school weights.</summary>
+        public static void DebugFreshSchoolWeight()
+        {
+            var saved = Run;
+            try
+            {
+                Run = new RunState();
+                SchoolWeights.Rebuild(Run);
+                var offer = BuildOffer();
+                var even = Run.SchoolWeight != null && Run.SchoolWeight.Count > 0 && Run.SchoolWeight.TrueForAll(n => n == SchoolWeights.Start);
+                RogueLog.Info("[offer] school-weight " + SchoolWeights.Dump(Run) + (even ? " relative=same-as-card-weight" : "")
+                    + " fresh=1 offer=" + string.Join(",", offer));
+            }
+            finally
+            {
+                Run = saved;
+            }
         }
 
         private static void GenerateOffer(bool advanceAdvisor)
         {
+            var king = Run != null && Run.OfferIsKingDraft;
             if (advanceAdvisor && Run != null)
-            {
                 Run.DraftSerial++;
-                if (UpgradeCatalog.All.Any(u => u.FusionKing && IsAvailable(u)))
-                    Run.FusionKingWait++;
-            }
-            Run.CurrentOffer = BuildOffer();
+            Run.CurrentOffer = king ? BuildKingOffer() : BuildOffer();
             Run.OfferIsHeirloom = false;
+            Run.OfferIsKingDraft = king;
+            if (Run != null)
+            {
+                var weights = SchoolWeights.Dump(Run);
+                var even = Run.SchoolWeight != null && Run.SchoolWeight.Count > 0 && Run.SchoolWeight.TrueForAll(n => n == SchoolWeights.Start);
+                RogueLog.Info("[offer] school-weight " + weights + (even ? " relative=same-as-card-weight" : ""));
+            }
             if (PeriodicExtraChoices > 0)
                 RogueLog.Info($"[draft] periodic offer: 远洋商路 +{PeriodicExtraChoices} choices -> {Run.CurrentOffer.Count} cards");
             if (Run != null)
@@ -1476,10 +1821,13 @@ namespace KingdomRogue.Run
             var stacks = Run.Stacks(def.Id) + 1;
             Run.Picks[def.Id] = stacks;
             Run.PickOrder.Add(def.Id);
+            SchoolWeights.NoteChoice(Run, def.Id);
             RebuildStats();
 
             try { def.OnAcquire?.Invoke(stacks); }
             catch (Exception ex) { RogueLog.Error($"OnAcquire {def.Id}: {ex}"); }
+            try { Systems.RandomSchool.ResolvePick(def); }
+            catch (Exception ex) { RogueLog.Error($"RandomSchool {def.Id}: {ex}"); }
 
             Push($"获得：{def.Name}{(def.MaxStacks > 1 && !def.IsRepeatable ? $" Lv{stacks}" : "")}", SchoolColor(def.School));
             if (unlocked.Count > 0)
@@ -1495,12 +1843,13 @@ namespace KingdomRogue.Run
             var stats = new RogueStats();
             if (Run != null)
             {
+                Systems.RandomSchool.BeginRebuild(Run.Picks);
                 foreach (var kv in Run.Picks)
                 {
                     var def = UpgradeCatalog.Get(kv.Key);
                     if (def == null || CardRules.IsDormant(def, Run.Picks))
                         continue;
-                    def.Apply?.Invoke(stats, kv.Value);
+                    Systems.RandomSchool.ApplyCard(stats, def, kv.Value);
                 }
             }
 
@@ -1564,7 +1913,8 @@ namespace KingdomRogue.Run
             School.Siege => new Color(1f, 0.62f, 0.22f),
             School.Crown => new Color(0.78f, 0.55f, 1f),
             School.Blood => new Color(0.88f, 0.3f, 0.48f),
-            School.Voyage => new Color(0.35f, 0.85f, 0.9f),
+            School.Voyage => new Color(0.35f, 0.75f, 0.85f),
+            School.Random => new Color(0.72f, 0.45f, 0.95f),
             _ => Color.white,
         };
     }
