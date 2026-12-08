@@ -1,6 +1,8 @@
 ﻿param([int]$Since = 0)
 # Usage: Exc.ps1 [-Since 行号]  把日志里的异常按「第一条栈帧」分组计数，并输出日志总行数（用来统计新增异常）
-$log = "D:\SteamLibrary\steamapps\common\Kingdom Two Crowns\BepInEx\LogOutput.log"
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $here "ResolveGameDir.ps1")
+$log = Join-Path (Resolve-KingdomGameDir) "BepInEx\LogOutput.log"
 $l = cmd /c "type `"$log`""
 "total lines: $($l.Count)"
 $res = @{}

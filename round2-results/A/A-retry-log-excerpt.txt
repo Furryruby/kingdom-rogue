@@ -1,0 +1,23 @@
+﻿[Info   :KingdomRogue] [stats] LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] Debug: +3 gems
+[Info   :KingdomRogue] Picked build_bless_archer (箭雨/进阶) via=keyboard unlocked=[fus_arrownight]
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4
+[Info   :KingdomRogue] [stats] BlessArcher=True LumberCoins=2 LastStand=True EconPoints=4

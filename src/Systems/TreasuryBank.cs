@@ -16,6 +16,9 @@ namespace KingdomRogue.Systems
         private static Banker _banker;
         private static float _nextScan;
 
+        /// <summary>调试：当作岛上没有银行家，让利息先记在待转入。</summary>
+        public static bool DebugIgnoreBanker;
+
         private static RunState Run => RunManager.Run;
 
         /// <summary>Coins held by the banker (wallet + stash); 0 without a banker.</summary>
@@ -102,13 +105,43 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"[bank] interest +{amount} -> {(b != null ? "banker" : "pending")} (pending {Pending}, banker stash {StashNow()})");
         }
 
-        /// <summary>Once a second: keeps the banker reference fresh and moves pending interest to him as soon as he exists.</summary>
+        public static void Forget() => _banker = null;
+
+        /// <summary>调试：马上再找一次银行家，把待转入的利息存进去。</summary>
+        public static void DebugRevertDeposit(int amount)
+        {
+            if (amount <= 0)
+                return;
+            var b = Find();
+            if (b == null)
+                return;
+            try
+            {
+                b._stashedCoins = Math.Max(0, b._stashedCoins - amount);
+                SyncPile(b);
+            }
+            catch (Exception ex) { RogueLog.Warn("[bank] revert: " + ex.Message); }
+        }
+
+        public static void DebugFlushPending()
+        {
+            _nextScan = 0f;
+            _banker = null;
+            Tick();
+        }
+
+        /// <summary>Moves pending interest onto the banker. The scene is searched only until the first banker is found.</summary>
         public static void Tick()
         {
-            if (Time.time < _nextScan || !RunManager.HasRun || !GameAccess.IsPlaying)
+            if (!RunManager.HasRun || !GameAccess.IsPlaying)
                 return;
-            _nextScan = Time.time + 1f;
-            _banker = Find();
+            if (_banker == null)
+            {
+                if (Run.TreasuryPending <= 0 || Time.time < _nextScan)
+                    return;
+                _nextScan = Time.time + 10f;
+                _banker = Find();
+            }
             if (Run.TreasuryPending <= 0 || _banker == null || !GameAccess.HasAuthority)
                 return;
             var n = Run.TreasuryPending;
@@ -165,6 +198,8 @@ namespace KingdomRogue.Systems
 
         private static Banker Find()
         {
+            if (DebugIgnoreBanker)
+                return null;
             foreach (var b in GameAccess.FindAll<Banker>(true))
                 if (b != null)
                     return b;

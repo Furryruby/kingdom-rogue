@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.5.6";
+        public const string Version = "0.8.0";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
@@ -41,6 +41,9 @@ namespace KingdomRogue
         internal static ConfigEntry<float> TestArcherDamageMult;
         internal static ConfigEntry<bool> LogDamage;
         internal static ConfigEntry<string> OfferCards;
+        internal static ConfigEntry<string> GrantNegatives;
+        internal static ConfigEntry<string> SetCardStacks;
+        internal static ConfigEntry<string> HarvestBondChance;
         internal static ConfigEntry<float> TeleportX;
         // Purse (H2): the main purse has no capacity field in the game (it is physical), so these are tunable until measured in game.
         internal static ConfigEntry<int> PurseRefillTarget;
@@ -60,6 +63,15 @@ namespace KingdomRogue
         internal static ConfigEntry<bool> ModEnabled;
         internal static ConfigEntry<bool> GamepadEnabled, GamepadAllowP2, GamepadRumble;
         internal static ConfigEntry<string> GamepadModeButton;
+        internal static ConfigEntry<bool> HitchLog;
+        /// <summary>可行性探针：弓手每次射击后再射一支。默认关，关闭时挂钩立刻返回。</summary>
+        internal static ConfigEntry<bool> ProbeExtraArrow;
+        /// <summary>可行性探针：摇铃分配乘客时按特殊金币和铁剑加分。默认关。</summary>
+        internal static ConfigEntry<bool> ProbeEmbarkRank;
+        /// <summary>可行性探针：进入游戏后改读槽位 3（ch0_c2）。默认关。</summary>
+        internal static ConfigEntry<bool> LoadTestSlot;
+        /// <summary>可行性探针：把一个兵种的行为装到另一个兵种的实体上。默认关，只在槽位 3 跑一次。</summary>
+        internal static ConfigEntry<bool> ProbeImplant;
 
         private static Plugin _instance;
         private Harmony _harmony;
@@ -97,10 +109,19 @@ namespace KingdomRogue
             TryPatch("Prices", () => StatApplier.Patch(_harmony));
             TryPatch("Game", () => GamePatches.Patch(_harmony));
             TryPatch("Voyage", () => VoyageEffects.Patch(_harmony));
+            TryPatch("Feasibility", () => FeasibilityProbe.Patch(_harmony));
+            TryPatch("Boarding", () => BoardingPriority.Patch(_harmony));
+            TryPatch("Promotions", () => Promotions.Patch(_harmony));
+            TryPatch("FusionCards", () => FusionCards.Patch(_harmony));
             TryPatch("Hunt", () => HuntEffects.Patch(_harmony));
             TryPatch("Harvest", () => HarvestEffects.Patch(_harmony));
             TryPatch("Synergy", () => SynergyEffects.Patch(_harmony));
+            TryPatch("Crew", () => CrewWork.Patch(_harmony));
             TryPatch("Difficulty", () => DifficultyHooks.Patch(_harmony));
+            TryPatch("ShopStock", () => ShopStock.Patch(_harmony));
+            TryPatch("BlessingStack", () => BlessingStack.Patch(_harmony));
+            TryPatch("PortalGuard", () => PortalGuard.Patch(_harmony));
+            TryPatch("InputGuard", () => InputGuard.Patch(_harmony));
             TryPatch("DraftTriggers", () => DraftTriggers.Patch(_harmony));
             TryPatch("SaveSlots", () => SaveSlotHooks.Patch(_harmony));
             _patched = true;
@@ -122,7 +143,7 @@ namespace KingdomRogue
             RogueLog.Init(Log);
             ModEnabled = Config.Bind("General", "ModEnabled", true, "mod 总开关：false 时 mod 完全不生效。可在游戏开始菜单左上角点击切换，或按 F4。");
             StartingDrafts = Config.Bind("Run", "StartingDrafts", 1, "新一局开始时获得的抽卡次数");
-            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 4, "每隔几个黎明获得一次定期抽卡（v3 起默认 4；融合卡「丰年」把这一次变成 2 次）");
+            DraftEveryNDawns = Config.Bind("Run", "DraftEveryNDawns", 4, "每隔几个黎明获得一次定期抽卡（v3 起默认 4。丰年已删除，不再把这一次变成 2 次）");
             // v3: the old default was 1. A cfg written by an older version still says 1: move it to the new default once.
             var cfgRev = Config.Bind("Run", "ConfigRevision", 0, "内部标记，请勿修改（用于一次性迁移旧配置的默认值）");
             if (cfgRev.Value < 3)
@@ -142,6 +163,9 @@ namespace KingdomRogue
             TestArcherDamageMult = BindDebug("Test", "ArcherDamageMultiplier", 1f, "弓箭伤害的固定倍率，独立于抽卡（3 = +200%）");
             LogDamage = BindDebug("Debug", "LogDamage", false, "记录我方对敌人/野生动物造成的每次伤害");
             OfferCards = BindDebug("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");
+            GrantNegatives = BindDebug("Debug", "GrantNegatives", "", "按 Ctrl+Alt+F8 时重新读取。逗号分隔的负面 id（如 N9,N10,N11），每个加 1 层，已到上限的跳过");
+            SetCardStacks = BindDebug("Debug", "SetCardStacks", "", "按 Ctrl+Alt+F6 时重新读取。形如 voy_fleet:1,harvest_lumber:2，把这些卡设到指定层数并重算");
+            HarvestBondChance = BindDebug("Debug", "HarvestBondChance", "", "空=正式概率（盔甲 0.5%，特殊金币 1%）。填 1 则两种丰收羁绊掉落都按 100%");
             TeleportX = BindDebug("Debug", "TeleportX", 0f, "按 Ctrl+F8 时重新读取本项，并把君主传送到该 x 坐标（Shift+F11 的价格日志里有各建筑的 x）");
             PurseCapBag = Config.Bind("Purse", "MainCapacityBag", 40, "普通钱袋的物理容量（金币数，超过会从袋口掉出）。没有字段可读，这是估计值；实测值见日志 [purse] overflow，游戏内第一次溢出后会自动校准");
             PurseCapHermes = Config.Bind("Purse", "MainCapacityHermes", 60, "赫尔墨斯钱袋的物理容量估计值（同上）");
@@ -179,6 +203,11 @@ namespace KingdomRogue
             EnemyDamageMult = Config.Bind("Difficulty", "EnemyDamageMult", 1f, "全局：敌人对城墙/单位的伤害倍率（叠加在王冠等级之上）");
             WinOnAnyGreedDefeat = Config.Bind("Difficulty", "WinOnAnyGreedDefeat", false, "通关判定：false = 只有在最后一座岛击败贪婪（Game.DefeatGreed）才算通关并解锁下一级；true = 任何一座岛击败贪婪都算（最后一座岛的判定不准时用）");
             DifficultyConfig.Bind(Config);
+            HitchLog = Config.Bind("Diagnostics", "HitchLog", false, "卡顿诊断：true 时记录每个超过约 35ms 的帧里 mod 各部分的耗时、内存回收次数和移速钩子调用次数，并每 10 秒写一行汇总（[hitch]）。正常游玩请保持 false");
+            ProbeExtraArrow = BindDebug("Debug", "ProbeExtraArrow", false, "可行性探针：弓手每次射击后再立刻射一支。正常游玩保持 false");
+            ProbeEmbarkRank = BindDebug("Debug", "ProbeEmbarkRank", false, "可行性探针：摇铃登船时特殊金币多的骑士、吃过铁剑的骑士加分。正常游玩保持 false");
+            LoadTestSlot = BindDebug("Debug", "LoadTestSlot", false, "可行性探针：若当前不是槽位 3（ch0_c2），读取存档槽时改到槽位 3。正常游玩保持 false。不要用来打开正在玩的第 10 个存档。");
+            ProbeImplant = BindDebug("Debug", "ProbeImplant", false, "可行性探针：在槽位 3 生成一次性的单位副本，把另一兵种的组件装上去。正常游玩保持 false");
             LogDifficulty = BindDebug("Debug", "LogDifficulty", true, "输出 [difficulty] 日志（每次 AddEnemies 的数量、难度应用、血月表），用于游戏内验收", releaseValue: false);
             RogueLog.Verbose = BindDebug("Debug", "VerboseLogging", false, "输出详细日志").Value;
 #if ROGUE_RELEASE

@@ -89,9 +89,9 @@ namespace KingdomRogue.UI
             var w = Px(1180);
             var x = (Screen.width - w) / 2f;
             var y = Px(36);
-            var rowH = Px(52);
-            var top = y + Px(112);
-            var h = Px(112) + items.Count * rowH + Px(150);
+            var rowH = Px(40);
+            var top = y + Px(168);
+            var h = Px(168) + items.Count * rowH + Px(168);
             Fill(new Rect(x, y, w, h), FillPanel);
 
             GUI.Label(new Rect(x, y + Px(8), w, Px(36)),
@@ -100,21 +100,30 @@ namespace KingdomRogue.UI
             var sb = new StringBuilder();
             sb.Append($"可用传承点 <color=#FFD54F>{LegacyShop.Available}</color>　累计 {meta.Legacy}　已花 {meta.LegacySpent}　<color=#9E9E9E>购买永久有效；每个新王朝都可以免费退款重配</color>");
             GUI.Label(new Rect(x + Px(24), y + Px(48), w - Px(48), Px(26)), sb.ToString(), Body);
+            GUI.Label(new Rect(x + Px(24), y + Px(76), w - Px(48), Px(56)),
+                $"<color=#FFE082>{SchoolWeights.RulesText}</color>", Small);
             if (dynasty && RunManager.LastResult != null)
-                GUI.Label(new Rect(x + Px(24), y + Px(74), w - Px(48), Px(26)), "<color=#9E9E9E>上一局：" + RunManager.LastResult.Describe() + "</color>", Small);
+                GUI.Label(new Rect(x + Px(24), y + Px(134), w - Px(48), Px(26)), "<color=#9E9E9E>上一局：" + RunManager.LastResult.Describe() + "</color>", Small);
 
             for (var i = 0; i < items.Count; i++)
                 DrawRow(new Rect(x + Px(20), top + i * rowH, w - Px(40), rowH - Px(6)), i, items[i]);
 
             var yy = top + items.Count * rowH + Px(4);
             DrawSchoolRow(x + Px(20), yy, w - Px(40));
-            yy += Px(50);
+            yy += Px(92);
 
-            var resetRect = new Rect(x + Px(20), yy + Px(6), Px(340), Px(40));
-            var confirmRect = new Rect(x + w - Px(20) - Px(340), yy + Px(6), Px(340), Px(40));
-            DrawButton(resetRect, $"全部退款（免费洗点）  {RogueKeys.Label(RogueKeys.LegacyReset)}", new Color(0.7f, 0.35f, 0.3f), meta.LegacySpent > 0);
-            DrawButton(confirmRect, dynasty ? $"确认并开始  {Key(RogueKeys.LegacyConfirm)}" : $"关闭  {Key(RogueKeys.LegacyConfirm)}", Green, true);
-            GUI.Label(new Rect(x + Px(380), yy + Px(8), w - Px(760), Px(40)),
+            var resetLabel = $"全部退款（免费洗点）  {RogueKeys.Label(RogueKeys.LegacyReset)}";
+            var confirmLabel = dynasty ? $"确认并开始  {Key(RogueKeys.LegacyConfirm)}" : $"关闭  {Key(RogueKeys.LegacyConfirm)}";
+            var font = UiKit.Title != null ? UiKit.Title.fontSize : Px(22);
+            var resetW = Mathf.Clamp(EstimateWidth(resetLabel, font) + Px(110), Px(280), w * 0.56f);
+            var confirmW = Mathf.Clamp(EstimateWidth(confirmLabel, font) + Px(28), Px(220), w * 0.34f);
+            var resetRect = new Rect(x + Px(16), yy + Px(6), resetW, Px(40));
+            var confirmRect = new Rect(x + w - Px(16) - confirmW, yy + Px(6), confirmW, Px(40));
+            DrawButton(resetRect, resetLabel, new Color(0.7f, 0.35f, 0.3f), meta.LegacySpent > 0);
+            DrawButton(confirmRect, confirmLabel, Green, true);
+            var hintX = resetRect.xMax + Px(10);
+            var hintW = Mathf.Max(Px(80), confirmRect.x - hintX - Px(10));
+            GUI.Label(new Rect(hintX, yy + Px(4), hintW, Px(44)),
                 $"<color=#9E9E9E>↑/↓ 或 1-0 选择　{Key(RogueKeys.LegacyBuy)} 买一级　{Key(RogueKeys.LegacyRefund)} 退一级　{Key(RogueKeys.LegacySchoolNext)} 切换流派　也可以用鼠标点击</color>", Small);
 
             if (Clicked(resetRect))
@@ -180,27 +189,52 @@ namespace KingdomRogue.UI
 
         private static void DrawSchoolRow(float x, float y, float width)
         {
-            var chosen = LegacyShop.ChosenSchool;
-            if (!chosen.HasValue)
+            var chosen = LegacyShop.ChosenLine;
+            if (chosen == null)
             {
                 GUI.Label(new Rect(x + Px(14), y + Px(8), width, Px(30)),
-                    "<color=#757575>流派偏好：购买后可在这里选择一个流派（该流派卡权重 ×1.5，每个王朝都能换）</color>", Small);
+                    "<color=#757575>流派偏好：购买后可在这里选一条融合路线（路线上的流派卡权重 ×1.5，每个王朝都能换）</color>", Small);
                 return;
             }
-            var schools = (School[])Enum.GetValues(typeof(School));
-            GUI.Label(new Rect(x + Px(14), y + Px(8), Px(170), Px(30)), $"偏好流派（{Key(RogueKeys.LegacySchoolNext)}）：", Body);
-            var chipW = (width - Px(190)) / schools.Length;
-            for (var i = 0; i < schools.Length; i++)
+            var lines = CardRules.FusionPrefs;
+            GUI.Label(new Rect(x + Px(14), y + Px(8), Px(170), Px(30)), $"偏好路线（{Key(RogueKeys.LegacySchoolNext)}）：", Body);
+            var chipW = (width - Px(190)) / lines.Length;
+            for (var i = 0; i < lines.Length; i++)
             {
-                var s = schools[i];
-                var rect = new Rect(x + Px(180) + i * chipW, y + Px(4), chipW - Px(6), Px(36));
-                var col = RunManager.SchoolColor(s);
-                var on = s == chosen.Value;
+                var line = lines[i];
+                var rect = new Rect(x + Px(180) + i * chipW, y + Px(4), chipW - Px(6), Px(44));
+                var col = RunManager.SchoolColor(line.Schools[0]);
+                var on = line.Id == chosen.Id;
+                var schools = string.Join("、", line.Schools.Select(UpgradeCatalog.SchoolName));
                 FillColor(rect, on ? new Color(col.r, col.g, col.b, 0.9f) : new Color(0.16f, 0.15f, 0.18f, 0.95f));
-                GUI.Label(rect, on ? $"<color=#101010>{UpgradeCatalog.SchoolName(s)}</color>" : $"<color=#{Hex(col)}>{UpgradeCatalog.SchoolName(s)}</color>", Body);
+                var ink = on ? "#101010" : Hex(col);
+                GUI.Label(rect, $"<color=#{ink}>{line.Name}\n{schools}</color>", Small);
                 if (Clicked(rect))
-                    LegacyShop.SetSchool(s);
+                    LegacyShop.SetLine(line.Id);
             }
+            GUI.Label(new Rect(x + Px(14), y + Px(50), width, Px(28)),
+                $"<color=#FFE082>{CardRules.PartnerText(chosen)}</color>", Small);
+        }
+
+        private static GUIStyle _buttonText;
+        private static int _buttonTextSize = -1;
+
+        private static GUIStyle ButtonText()
+        {
+            var src = UiKit.Title;
+            if (src == null)
+                return GUI.skin.label;
+            if (_buttonText == null || _buttonTextSize != src.fontSize)
+            {
+                _buttonText = new GUIStyle(src)
+                {
+                    clipping = TextClipping.Clip,
+                    wordWrap = false,
+                    alignment = TextAnchor.MiddleCenter,
+                };
+                _buttonTextSize = src.fontSize;
+            }
+            return _buttonText;
         }
 
         private static void DrawButton(Rect rect, string text, Color color, bool enabled)
@@ -208,7 +242,7 @@ namespace KingdomRogue.UI
             var hover = enabled && Hover(rect);
             var c = enabled ? color : Grey;
             FillColor(rect, new Color(c.r, c.g, c.b, hover ? 0.95f : 0.75f));
-            GUI.Label(rect, enabled ? $"<color=#FFFFFF>{text}</color>" : $"<color=#8A8A8A>{text}</color>", UiKit.Title);
+            GUI.Label(rect, enabled ? $"<color=#FFFFFF>{text}</color>" : $"<color=#8A8A8A>{text}</color>", ButtonText());
         }
 
         // ───────────── run end summary ─────────────

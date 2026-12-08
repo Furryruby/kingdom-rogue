@@ -1,0 +1,606 @@
+[Message: Preloader] BepInEx 6.0.0-be.793 - KingdomTwoCrowns (2026/12/1 22:35:11)
+[Message: Preloader] Built from commit dbc82f05b8ea34833de5b6a723eb60dd8398e0b1
+[Info   :   BepInEx] System platform: Windows 10 64-bit
+[Info   :   BepInEx] Process bitness: 64-bit (x64)
+[Info   :   BepInEx] Running under Unity 6000.3.8f1
+[Info   :   BepInEx] Runtime version: 6.0.7
+[Info   :   BepInEx] Runtime information: .NET 6.0.7
+[Info   : Preloader] 0 patcher plugins loaded
+[Info   : Preloader] 0 assemblies discovered
+[Message:AssemblyPatcher] Executing 0 patch(es)
+[Message:   BepInEx] Chainloader initialized
+[Warning:Il2CppInterop] Class::Init signatures have been exhausted, using a substitute!
+[Info   :Il2CppInterop] Registered mono type Il2CppInterop.Runtime.DelegateSupport+Il2CppToMonoDelegateReference in il2cpp domain
+[Info   :   BepInEx] 1 plugin to load
+[Info   :   BepInEx] Loading [KingdomRogue 0.6.3]
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.UI.RogueDriver in il2cpp domain
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.Systems.RogueUnitTag in il2cpp domain
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.Systems.PromotionGlow in il2cpp domain
+[Info   :Il2CppInterop] Registered mono type KingdomRogue.Systems.RogueStructure in il2cpp domain
+[Info   :KingdomRogue] [OK] Economy patches
+[Info   :KingdomRogue] [OK] Damage patches
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type BeggarCamp and name OnEnable and parameters 
+[Warning:  HarmonyX] com.mod.kingdomrogue: You should only patch implemented methods/constructors to avoid issues. Patch the declared method virtual void Payable::OnEnable() instead of virtual void Payable::OnEnable().
+[Info   :KingdomRogue] [stat] spawn hooks 15
+[Info   :KingdomRogue] [OK] Prices patches
+[Info   :KingdomRogue] [OK] Game patches
+[Info   :KingdomRogue] [OK] Voyage patches
+[Info   :KingdomRogue] [OK] Feasibility patches
+[Info   :KingdomRogue] [OK] Boarding patches
+[Info   :KingdomRogue] [elite] patched Troll.PickupDog
+[Info   :KingdomRogue] [elite] patched Lurker.PickupDog
+[Info   :KingdomRogue] [OK] Promotions patches
+[Info   :KingdomRogue] [OK] FusionCards patches
+[Info   :KingdomRogue] [OK] Hunt patches
+[Info   :KingdomRogue] [farmer] 勤勉农夫 hooks: 2 farmer routine method(s) + Kingdom.isSafe
+[Info   :KingdomRogue] [OK] Harvest patches
+[Info   :KingdomRogue] [OK] Synergy patches
+[Info   :KingdomRogue] [crew] 协同施工已放弃，不再挂钩
+[Info   :KingdomRogue] [OK] Crew patches
+[Info   :KingdomRogue] [OK] Difficulty patches
+[Info   :KingdomRogue] [OK] ShopStock patches
+[Info   :KingdomRogue] [OK] BlessingStack patches
+[Info   :KingdomRogue] [OK] PortalGuard patches
+[Error  :KingdomRogue] [FAIL] InputGuard patches: System.Reflection.AmbiguousMatchException: Ambiguous match in Harmony patch for Wallet:DropCurrency
+ ---> System.Reflection.AmbiguousMatchException: Ambiguous match found.
+   at System.RuntimeType.GetMethodImplCommon(String name, Int32 genericParameterCount, BindingFlags bindingAttr, Binder binder, CallingConventions callConv, Type[] types, ParameterModifier[] modifiers)
+   at System.Type.GetMethod(String name, BindingFlags bindingAttr)
+   at HarmonyLib.AccessTools.<>c__DisplayClass27_0.<Method>b__0(Type t)
+   at HarmonyLib.AccessTools.FindIncludingBaseTypes[T](Type type, Func`2 func)
+   at HarmonyLib.AccessTools.Method(Type type, String name, Type[] parameters, Type[] generics)
+   --- End of inner exception stack trace ---
+   at HarmonyLib.AccessTools.Method(Type type, String name, Type[] parameters, Type[] generics)
+   at KingdomRogue.UI.InputGuard.Patch(Harmony harmony)
+   at KingdomRogue.Plugin.<ApplyPatches>b__46_17()
+   at KingdomRogue.Plugin.TryPatch(String name, Action patch)
+[Info   :KingdomRogue] [OK] DraftTriggers patches
+[Info   :KingdomRogue] [OK] SaveSlots patches
+[Info   :KingdomRogue] === KingdomRogue v0.6.3 loaded ===
+[Message:   BepInEx] Chainloader startup complete
+[Info   :KingdomRogue] [pad] rebuilt: 1 usable pad(s), owners=Player0(0) Player1(1) | XInput Gamepad owner=Player0 ps=False switch=False
+[Info   :KingdomRogue] [pad] gamepad connected: XInput Gamepad
+[Info   :KingdomRogue] [pad] bindings (game's own pad maps):
+  Player0 / XInput Gamepad:
+    Default(on): A→Submit+Pay; B→Pay+Cancel; Back→Debug; D-Pad Down→Pay+Vertical; D-Pad Left→Horizontal; D-Pad Right→Horizontal; D-Pad Up→ActivateRulerAbility+Vertical; Left Shoulder→ActivateRulerAbility; Left Stick Button→Debug; Left Stick X→Horizontal; Left Stick Y→Vertical; Left Trigger→Gallop; Right Shoulder→ActivateRulerAbility; Right Stick Button→Debug; Right Stick X→Horizontal; Right Stick Y→Vertical; Right Trigger→Gallop; Start→Start; X→ActivateRulerAbility; Y→ActivateRulerAbility; 
+    Menu(off): A→Submit+Pay; B→Pay+Cancel; Back→Debug; D-Pad Down→Pay+Vertical; D-Pad Left→Horizontal; D-Pad Right→Horizontal; D-Pad Up→ActivateRulerAbility+Vertical; Left Shoulder→MenuPrevTab; Left Stick Button→Debug; Left Stick X→Horizontal; Left Stick Y→Vertical; Left Trigger→Gallop; Right Shoulder→MenuNextTab; Right Stick Button→Debug; Right Stick X→Horizontal; Right Stick Y→Vertical; Right Trigger→Gallop; Start→Start; X→ActivateRulerAbility; Y→ActivateRulerAbility; 
+    Menu.PS4-JP(off): A→Cancel+Cancel; B→Pay+Submit; Back→Debug; D-Pad Down→Pay+Vertical; D-Pad Left→Horizontal; D-Pad Right→Horizontal; D-Pad Up→ActivateRulerAbility+Vertical; Left Shoulder→MenuPrevTab; Left Stick Button→Debug; Left Stick X→Horizontal; Left Stick Y→Vertical; Left Trigger→Gallop; Right Shoulder→MenuNextTab; Right Stick Button→Debug; Right Stick X→Horizontal; Right Stick Y→Vertical; Right Trigger→Gallop; Start→Start; X→ActivateRulerAbility; Y→ActivateRulerAbility; 
+[Info   :KingdomRogue] [hitch] t=0.00 frame=1247ms avg=16.7ms mod=0.0ms gc(net g0/g1/g2)=+35/+28/+24 gc(il2cpp)=+9 moverCalls=0 top:
+[Info   :KingdomRogue] [elite] charges reset on land -1
+[Info   :KingdomRogue] [hitch] t=0.02 frame=192ms avg=16.7ms mod=27.2ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: RunManager=8.7ms DifficultyHooks=4.1ms DifficultyManager=2.8ms HandleInput=2.2ms
+[Info   :KingdomRogue] [hitch] t=5.36 frame=1060ms avg=3.8ms mod=3.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+5 moverCalls=0 top: OnGUI=1.2ms RunManager=0.1ms StatApplier=0.1ms TechUnlocker=0.1ms
+[Info   :KingdomRogue] [elite] charges reset on land 0
+[Info   :KingdomRogue] [hitch] t=5.81 frame=295ms avg=5.4ms mod=3.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.9ms RunManager=0.3ms StatApplier=0.2ms HarvestEffects=0.2ms
+[Info   :KingdomRogue] [hitch] t=5.93 frame=77ms avg=7.4ms mod=0.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top:
+[Info   :KingdomRogue] [hitch] t=5.93 frame=81ms avg=9.2ms mod=0.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top:
+[Info   :KingdomRogue] [hitch] t=5.93 frame=39ms avg=4.2ms mod=0.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top:
+[Info   :KingdomRogue] [boarding] level loaded, will restore once
+[Info   :KingdomRogue] [hitch] t=5.93 frame=1220ms avg=4.3ms mod=0.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.1ms
+[Info   :KingdomRogue] [hitch] t=5.93 frame=191ms avg=5.5ms mod=0.1ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=7 top:
+[Info   :KingdomRogue] [hitch] t=5.93 frame=64ms avg=5.3ms mod=0.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top:
+[Info   :KingdomRogue] [hitch] summary 10s: frames=1683 fps=168 avg=4.5ms worst=1247ms@t=0.0 spikes=10 modAvg=1.58ms/frame | per s: mover=5 isSafe=116 flee=20 farm=0 getEnemies=0 | gc net=35/28/24 il2cpp=15
+[Info   :KingdomRogue] [hitch] t=6.59 frame=37ms avg=3.1ms mod=0.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top:
+[Info   :KingdomRogue] [font] UI font: bundled NotoSansSC-Rogue, line height 26
+[Info   :KingdomRogue] [keys] game keyboard bindings: Player0:A=Horizontal Player0:D=Horizontal Player0:S=Pay Player0:W=ActivateRulerAbility Player0:W=Vertical Player0:S=Vertical Player0:LeftShift=Gallop Player0:LeftArrow=Horizontal Player0:RightArrow=Horizontal Player0:DownArrow=Pay Player0:UpArrow=ActivateRulerAbility Player0:UpArrow=Vertical Player0:Escape=Start Player0:Return=Submit Player0:DownArrow=Vertical Player0:Tab=Debug Player0:Space=Submit Player0:KeypadEnter=Submit Player1:H=Horizontal Player1:K=Horizontal Player1:J=Pay Player1:G=Gallop Player1:J=Submit Player1:BackQuote=Start Player1:U=ActivateRulerAbility Player1:RightShift=Gallop
+[Info   :KingdomRogue] [keys] backpack keys: cycle=B place=L (default B/G conflicts with a game binding)
+[Info   :KingdomRogue] [keys] legacy panel keys: UpArrow/DownArrow/RightArrow/LeftArrow/Backspace/Tab/Return (also bound by the game: UpArrow,DownArrow,RightArrow,LeftArrow,Tab,Return; harmless, the game is paused while the panel is open)
+[Info   :KingdomRogue] [synergy] initial points: 骑士=11(Ⅰ✔Ⅱ✔) 狩猎=0(Ⅰ·Ⅱ·) 箭雨=6(Ⅰ✔Ⅱ·) 铁壁=9(Ⅰ✔Ⅱ·) 墨守=5(Ⅰ✔Ⅱ·) 王权=4(Ⅰ·Ⅱ·) 航海=4(Ⅰ·Ⅱ·) 国库=2(Ⅰ·Ⅱ·) 丰收=4(Ⅰ·Ⅱ·) 国库=2 丰收=4 econ=6 purseLevel=0
+[Info   :KingdomRogue] Run loaded for ch0_c4: picks=15 dawns=9 pending=0
+[Info   :KingdomRogue] [negative] restored negatives=[N1x1] choice=[] queue=[] nextPeriodic=12 bloodIn=5
+[Info   :KingdomRogue] [bless] Knight card=on statue=off stack=1.0
+[Info   :KingdomRogue] [knight] squad none cd=-1 walk=-1 knight=none | other Archer_norselands P10 [4F] cd=0.273 walk=0.65
+[Info   :KingdomRogue] [knight] Knight_norselands P7 [53] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P3 [42] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P4 [46] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P8 [54] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P1 [3A] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P2 [3E] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P6 [52] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P5 [4E] purse cap 12 -> 18 (vanilla 12, x1, special +0)
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] Boat boarding opened for Farmer
+[Info   :KingdomRogue] [voyage] slots main archer=6 worker=5 farmer=2 pikeman=0 knight=4
+[Info   :KingdomRogue] Boat slots Knight 3->4, Worker 3->5, Archer 4->6, Farmer 0->2 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 2/2/1/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] Boat: seated 1 restored passengers in their slots
+[Info   :KingdomRogue] [knight] Knight_norselands P2 [3E] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [bless] Knight._slashCooldown non-numeric (watched field unchanged)
+[Info   :KingdomRogue] [knight] Knight_norselands P1 [3A] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P4 [46] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P5 [4E] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P7 [53] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P8 [54] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P6 [52] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P3 [42] purse cap 15 -> 22 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] Blessing Knight applied
+[Info   :KingdomRogue] [purse] loaded from game save: spare 0 -> 0
+[Info   :KingdomRogue] Mason song: Wall5_norselands(Clone) build points 90 -> 63 (base 90, done 90)
+[Info   :KingdomRogue] [bond] attack speed +0% (tiers hunt=0 blood=0 crown=0 treasury=0 voyage=0; hunt rabbit=0 deer=0 value=0%; bloodNight=False; pay dawn=-1 today=False bank=0; guards L=0 R=0 land=-1; voyage islands=0 critIslands=0 supply land=-1 until=0; royal speed=0% total atkspd=0%; harvest tier=0 ground=0 heldHere=0 live=0 )
+[Info   :KingdomRogue] [negative] portal baseline wave=cooldown count=0 cooldown=8 portal=Dock@-236
+[Info   :KingdomRogue] [hitch] t=7.29 frame=462ms avg=3.4ms mod=544.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=4 step=berserkers top: StatApplier=201.4ms RunManager=95.9ms OnGUI=93.2ms SynergyEffects=31.0ms
+[Info   :KingdomRogue] [boarding] restored Knight_norselands P6 [52] land=0 savedX=-336.4 nowX=-335.7
+[Info   :KingdomRogue] [boarding] restore count=1
+[Info   :KingdomRogue] [elite] restore none
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3845 fps=384 avg=2.3ms worst=462ms@t=7.3 spikes=2 modAvg=0.52ms/frame slow=berserkers 201.4ms | per s: mover=3 isSafe=11667 flee=2307 farm=0 getEnemies=0 | gc net=37/29/24 il2cpp=16
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [dmg] Troll P9 hp=1/1 src=Knight 1->1 x1 bonus=0% roll=-->x1 kingDist=189
+[Info   :KingdomRogue] [dmg] kill Troll P9 src=Knight night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] [dmg] Troll P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4061 fps=406 avg=2.6ms worst=28ms@t=24.4 spikes=0 modAvg=0.43ms/frame | per s: mover=5 isSafe=12189 flee=2346 farm=0 getEnemies=0 | gc net=39/29/24 il2cpp=17
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [hitch] t=31.86 frame=40ms avg=3.3ms mod=0.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [work] noon farmers 0/7 archers 10/10
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P3 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.37->x1 kingDist=15.3
+[Info   :KingdomRogue] [dmg] kill CritterVariant_squirrel_norselands P3 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P3 after hit hp=0 dead=True
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P4 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.61->x1 kingDist=29.2
+[Info   :KingdomRogue] [dmg] kill CritterVariant_squirrel_norselands P4 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P4 after hit hp=0 dead=True
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3914 fps=391 avg=2.3ms worst=40ms@t=31.9 spikes=1 modAvg=0.46ms/frame | per s: mover=5 isSafe=11751 flee=2342 farm=0 getEnemies=0 | gc net=41/29/24 il2cpp=19
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3922 fps=392 avg=2.7ms worst=33ms@t=42.2 spikes=0 modAvg=0.41ms/frame | per s: mover=6 isSafe=11773 flee=2353 farm=0 getEnemies=0 | gc net=43/30/24 il2cpp=20
+[Info   :KingdomRogue] Squad extras requested (debug): 2 x Berserker for knight #1 (has 0, want 2, biome Norse Lands)
+[Info   :KingdomRogue] [elite] debug attached 4 archers to Knight_norselands P2 [3E] x=2
+[Info   :KingdomRogue] [toast] 调试：给最近的骑士补齐 2 名小队特殊单位，并带上 4 名弓手
+[Info   :KingdomRogue] [hitch] t=48.07 frame=50ms avg=3.1ms mod=54.6ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=6 top: HandleInput=29.2ms OnGUI=12.7ms
+[Info   :KingdomRogue] Squad extra spawned: Berserker (squad of knight #1, 1/2)
+[Info   :KingdomRogue] Squad extra spawned: Berserker (squad of knight #1, 2/2)
+[Info   :KingdomRogue] [toast] 携剑扈从：骑士小队多了 2 名狂战士
+[Info   :KingdomRogue] [hitch] t=51.48 frame=72ms avg=4.7ms mod=0.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3128 fps=313 avg=4.2ms worst=72ms@t=51.5 spikes=2 modAvg=0.50ms/frame | per s: mover=6 isSafe=8967 flee=1876 farm=0 getEnemies=0 | gc net=44/30/24 il2cpp=21
+[Info   :KingdomRogue] [work] dusk farmers 0/7 archers 6/6
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [fire] fire arrow prefab for Archer_norselands P4 [36]: Fire Arrow (own fire attack missing)
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=0 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2366 fps=237 avg=4.2ms worst=28ms@t=60.4 spikes=0 modAvg=0.42ms/frame | per s: mover=6 isSafe=6632 flee=1419 farm=0 getEnemies=0 | gc net=45/30/24 il2cpp=22
+[Info   :KingdomRogue] [dmg] Critter P3 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.77->x1 kingDist=31.6
+[Info   :KingdomRogue] [dmg] kill Critter P3 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P3 after hit hp=0 dead=True
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [hitch] t=72.28 frame=43ms avg=4.2ms mod=81.5ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+1 moverCalls=0 top: OnGUI=40.7ms
+[Info   :KingdomRogue] [hitch] t=72.60 frame=95ms avg=4.9ms mod=0.4ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2808 fps=281 avg=2.3ms worst=95ms@t=72.6 spikes=2 modAvg=0.46ms/frame | per s: mover=6 isSafe=7871 flee=1685 farm=0 getEnemies=0 | gc net=47/31/24 il2cpp=23
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [debug] panel 五派精英晋升
+[Info   :KingdomRogue] [debug] set unit_marksman=1
+[Info   :KingdomRogue] [debug] set hunt_promote=1
+[Info   :KingdomRogue] [debug] set work_promote=1
+[Info   :KingdomRogue] [debug] set farm_promote=1
+[Info   :KingdomRogue] [debug] set knight_promote=1
+[Info   :KingdomRogue] [toast] 流派羁绊：铁壁 Ⅱ —— 黎明修缮
+[Info   :KingdomRogue] Synergy established: 铁壁 Ⅱ 黎明修缮
+[Info   :KingdomRogue] [toast] 流派羁绊：丰收 Ⅰ —— 铁剑
+[Info   :KingdomRogue] Synergy established: 丰收 Ⅰ 铁剑
+[Info   :KingdomRogue] [toast] 流派羁绊：钱袋 Ⅰ —— 大钱袋
+[Info   :KingdomRogue] Synergy established: Purse Ⅰ 大钱袋
+[Info   :KingdomRogue] [synergy] points: 骑士=13(Ⅰ✔Ⅱ✔) 狩猎=2(Ⅰ·Ⅱ·) 箭雨=8(Ⅰ✔Ⅱ·) 铁壁=11(Ⅰ✔Ⅱ✔) 墨守=5(Ⅰ✔Ⅱ·) 王权=4(Ⅰ·Ⅱ·) 航海=4(Ⅰ·Ⅱ·) 国库=2(Ⅰ·Ⅱ·) 丰收=6(Ⅰ✔Ⅱ·) 国库=2 丰收=6 econ=10 purseLevel=1
+[Info   :KingdomRogue] [toast] 调试：卡牌层数已设置
+[Info   :KingdomRogue] [elite] promoted Archery Archer_norselands P10 [4F] progress=30 used=1/4 squad=yes
+[Info   :KingdomRogue] [elite] Archer_norselands P8 [47] waits, this squad already has 1
+[Info   :KingdomRogue] [elite] Archer_norselands P9 [4A] waits, this squad already has 1
+[Info   :KingdomRogue] [elite] Archer_norselands P2 [B] waits, this squad already has 1
+[Info   :KingdomRogue] [elite] promoted Hunt Archer_norselands P7 [43] progress=30 used=1/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Hunt Archer_norselands P1 [A] progress=30 used=2/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Hunt Archer_norselands P6 [3F] progress=30 used=3/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Hunt Archer_norselands P4 [36] progress=30 used=4/4 squad=no
+[Info   :KingdomRogue] [elite] Archer_norselands P5 [3B] ready but Hunt is full (4/4) progress=30
+[Info   :KingdomRogue] [elite] Archer_norselands P3 [32] ready but Hunt is full (4/4) progress=30
+[Info   :KingdomRogue] [elite] promoted Worker Worker_norselands P7 [4C] progress=50 used=1/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Worker Worker_norselands P5 [44] progress=50 used=2/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Worker Worker_norselands P6 [48] progress=50 used=3/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Worker Worker_norselands P8 [50] progress=50 used=4/4 squad=no
+[Info   :KingdomRogue] [elite] Worker_norselands P3 [3C] ready but Worker is full (4/4) progress=50
+[Info   :KingdomRogue] [elite] Worker_norselands P1 [34] ready but Worker is full (4/4) progress=50
+[Info   :KingdomRogue] [elite] Worker_norselands P2 [38] ready but Worker is full (4/4) progress=50
+[Info   :KingdomRogue] [elite] Worker_norselands P4 [40] ready but Worker is full (4/4) progress=50
+[Info   :KingdomRogue] [elite] promoted Farmer Farmer_norselands P3 [3D] progress=50 used=1/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Farmer Farmer_norselands P4 [41] progress=50 used=2/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Farmer Farmer_norselands P7 [4D] progress=50 used=3/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Farmer Farmer_norselands P5 [45] progress=50 used=4/4 squad=no
+[Info   :KingdomRogue] [elite] Farmer_norselands P8 [51] ready but Farmer is full (4/4) progress=50
+[Info   :KingdomRogue] [elite] Farmer_norselands P2 [39] ready but Farmer is full (4/4) progress=50
+[Info   :KingdomRogue] [elite] Farmer_norselands P1 [35] ready but Farmer is full (4/4) progress=50
+[Info   :KingdomRogue] [elite] promoted Knight Knight_norselands P7 [53] progress=30 used=1/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Knight Knight_norselands P3 [42] progress=30 used=2/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Knight Knight_norselands P4 [46] progress=30 used=3/4 squad=no
+[Info   :KingdomRogue] [elite] promoted Knight Knight_norselands P8 [54] progress=30 used=4/4 squad=no
+[Info   :KingdomRogue] [elite] Knight_norselands P1 [3A] ready but Knight is full (4/4) progress=30
+[Info   :KingdomRogue] [elite] Knight_norselands P2 [3E] ready but Knight is full (4/4) progress=30
+[Info   :KingdomRogue] [elite] Knight_norselands P6 [52] ready but Knight is full (4/4) progress=30
+[Info   :KingdomRogue] [elite] Knight_norselands P5 [4E] ready but Knight is full (4/4) progress=30
+[Info   :KingdomRogue] [elite] filled squadArchers=1 huntArchers=4 workers=4 farmers=4 knights=4
+[Info   :KingdomRogue] [toast] 调试：精英晋升 小队弓1 猎手弓4 工匠4 农民4 骑士4
+[Info   :KingdomRogue] [knight] squad Archer_norselands P10 [4F] cd=0.227 walk=0.747 knight=Knight_norselands P2 [3E] | other Archer_norselands P7 [43] cd=0.273 walk=0.65
+[Info   :KingdomRogue] [knight] Knight_norselands P7 [53] purse cap 22 -> 27 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P3 [42] purse cap 22 -> 27 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P4 [46] purse cap 22 -> 27 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [knight] Knight_norselands P8 [54] purse cap 22 -> 27 (vanilla 15 statue, x1, special +0)
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [voyage] slots main archer=10 worker=5 farmer=2 pikeman=0 knight=4
+[Info   :KingdomRogue] Boat slots Archer 6->10 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 2/2/1/2 (archers 2 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[Info   :KingdomRogue] [boarding] Knight_norselands P4 [46] coins=0 iron=False elite=True veteran=False cost=-30142
+[Info   :KingdomRogue] [boarding] Knight_norselands P4 [46] coins=0 iron=False elite=True veteran=False cost=-30142
+[Info   :KingdomRogue] [boarding] Knight_norselands P4 [46] coins=0 iron=False elite=True veteran=False cost=-30142
+[Info   :KingdomRogue] [boarding] Knight_norselands P4 [46] coins=0 iron=False elite=True veteran=False cost=-36142
+[Info   :KingdomRogue] [boarding] Knight_norselands P7 [53] coins=0 iron=False elite=True veteran=False cost=-8236
+[Info   :KingdomRogue] [boarding] Knight_norselands P7 [53] coins=0 iron=False elite=True veteran=False cost=-8236
+[Info   :KingdomRogue] [boarding] Knight_norselands P7 [53] coins=0 iron=False elite=True veteran=False cost=-8236
+[Info   :KingdomRogue] [boarding] Knight_norselands P7 [53] coins=0 iron=False elite=True veteran=False cost=-8236
+[Info   :KingdomRogue] [boarding] Knight_norselands P8 [54] coins=0 iron=False elite=True veteran=False cost=-30142
+[Info   :KingdomRogue] [boarding] Knight_norselands P8 [54] coins=0 iron=False elite=True veteran=False cost=-36142
+[Info   :KingdomRogue] [boarding] Knight_norselands P8 [54] coins=0 iron=False elite=True veteran=False cost=-30142
+[Info   :KingdomRogue] [boarding] Knight_norselands P8 [54] coins=0 iron=False elite=True veteran=False cost=-30142
+[Info   :KingdomRogue] [boarding] Knight_norselands P6 [52] coins=0 iron=False elite=False veteran=True cost=-9954
+[Info   :KingdomRogue] [boarding] Knight_norselands P6 [52] coins=0 iron=False elite=False veteran=True cost=-3954
+[Info   :KingdomRogue] [boarding] Knight_norselands P6 [52] coins=0 iron=False elite=False veteran=True cost=-3954
+[Info   :KingdomRogue] [boarding] Knight_norselands P6 [52] coins=0 iron=False elite=False veteran=True cost=-3954
+[Info   :KingdomRogue] [hitch] t=85.08 frame=186ms avg=2.3ms mod=136.0ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=9 step=berserkers top: StatApplier=109.0ms OnGUI=13.5ms
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [purse] player=0 bag Bag->Hermes reason=purse level 1
+[Info   :KingdomRogue] [toast] 赫尔墨斯钱袋：钱袋扩容了
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4109 fps=411 avg=2.8ms worst=186ms@t=85.1 spikes=1 modAvg=0.51ms/frame slow=berserkers 109.0ms | per s: mover=7 isSafe=11444 flee=2465 farm=0 getEnemies=0 | gc net=49/31/24 il2cpp=25
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=1 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [elite] Archer_norselands P4 [36] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] unit Farmer_norselands P2 [39] hp=0 hit 5->5 src=Ogre 
+[Info   :KingdomRogue] [elite] Archer_norselands P4 [36] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P9 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.39->x1 kingDist=23.7
+[Info   :KingdomRogue] [dmg] kill CritterVariant_squirrel_norselands P9 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P9 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer_norselands P7 [43] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P2 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.21->x1 kingDist=15.8
+[Info   :KingdomRogue] [dmg] kill Critter P2 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P2 after hit hp=0 dead=True
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=2 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [purse] player=0 purse capacity measured: bag=Hermes capacity=52 (wallet coins 52)
+[Info   :KingdomRogue] [purse] overflow #1: player=0 coins=52 visual=52 bag=Hermes spare=0 level=1 isMain=True
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #1, marked now 1
+[Info   :KingdomRogue] [coin] mark self-dropped (DropCurrency) #1, marked now 1
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4064 fps=406 avg=2.2ms worst=27ms@t=93.4 spikes=0 modAvg=0.53ms/frame | per s: mover=7 isSafe=7739 flee=2563 farm=0 getEnemies=0 | gc net=51/31/24 il2cpp=27
+[Info   :KingdomRogue] [elite] Knight_norselands P2 [3E] ready but Knight is full (4/4) progress=31
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P8 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=1.00->x1 kingDist=10.8
+[Info   :KingdomRogue] [dmg] kill CritterVariant_squirrel_norselands P8 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P8 after hit hp=0 dead=True
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4342 fps=434 avg=2.3ms worst=26ms@t=103.5 spikes=0 modAvg=0.44ms/frame | per s: mover=6 isSafe=8258 flee=2605 farm=0 getEnemies=0 | gc net=54/32/24 il2cpp=29
+[Info   :KingdomRogue] [fire] armed=Fire Arrow broken=False syncHits=3 misses=0
+[Info   :KingdomRogue] [dmg] fire arrow launched (copied from Fire Arrow: burn 3x1, every 1.5s)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P5 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.35->x1 kingDist=2.8
+[Info   :KingdomRogue] [dmg] kill CritterVariant_squirrel_norselands P5 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P5 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer_norselands P6 [3F] extra shots=1 (elite)
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 day)
+[Info   :KingdomRogue] [elite] Archer_norselands P7 [43] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P10 hp=1/1 src=Arrow 1->2 x1 bonus=10% roll=0.05->x2 kingDist=6.6
+[Info   :KingdomRogue] [dmg] kill CritterVariant_squirrel_norselands P10 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] CritterVariant_squirrel_norselands P10 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer_norselands P7 [43] extra shots=1 (elite)
+[Info   :KingdomRogue] [dmg] Critter P1 hp=1/1 src=Arrow 1->1 x1 bonus=10% roll=0.74->x1 kingDist=7.2
+[Info   :KingdomRogue] [dmg] kill Critter P1 src=Arrow night=False coinChance=0% coinCap=0/8
+[Info   :KingdomRogue] Rabbit killed: no extra coin (chance 0%, rolled bonus 0)
+[Info   :KingdomRogue] [dmg] Critter P1 after hit hp=0 dead=True
+[Info   :KingdomRogue] [elite] Archer_norselands P6 [3F] extra shots=1 (elite)
+[Info   :KingdomRogue] Nightfall (dawn 9, redMoon=False)
+[Info   :KingdomRogue] [wall] life x1.5 applied x1.5 walls=1
+[Info   :KingdomRogue] [hitch] t=115.42 frame=108ms avg=2.5ms mod=104.7ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=1 step=prices top: RunManager=103.1ms StatApplier=0.9ms OnGUI=0.3ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4184 fps=416 avg=2.5ms worst=108ms@t=115.4 spikes=1 modAvg=0.47ms/frame | per s: mover=6 isSafe=7906 flee=2493 farm=0 getEnemies=0 | gc net=56/32/24 il2cpp=31
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=4216 fps=422 avg=2.1ms worst=29ms@t=124.0 spikes=0 modAvg=0.45ms/frame | per s: mover=7 isSafe=8016 flee=2529 farm=0 getEnemies=0 | gc net=59/32/24 il2cpp=33
+[Info   :KingdomRogue] [hitch] t=132.81 frame=66ms avg=4.0ms mod=0.4ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.2ms
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies ToughTroll day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Squid day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Boss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies GauntletBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies KillerBoss day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies BossWithStealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Crusher day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Stealer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Knight day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Lurker day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 9->10 mult 0->0 -> count 0 (crown=0 equiv10 N1x1.1 night)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3626 fps=362 avg=4.2ms worst=66ms@t=132.8 spikes=1 modAvg=0.45ms/frame | per s: mover=5 isSafe=6898 flee=2175 farm=0 getEnemies=0 | gc net=61/32/24 il2cpp=34
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2371 fps=237 avg=4.2ms worst=26ms@t=144.6 spikes=0 modAvg=0.49ms/frame | per s: mover=6 isSafe=4514 flee=1422 farm=0 getEnemies=0 | gc net=62/32/24 il2cpp=36
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [hitch] t=150.39 frame=95ms avg=4.2ms mod=0.8ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.4ms
+[Info   :KingdomRogue] [hitch] t=151.09 frame=75ms avg=4.1ms mod=0.8ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.4ms
+[Info   :KingdomRogue] [hitch] t=152.62 frame=56ms avg=4.9ms mod=0.6ms gc(net g0/g1/g2)=+0/+0/+0 gc(il2cpp)=+0 moverCalls=0 top: OnGUI=0.3ms
+[Info   :KingdomRogue] [hitch] summary 10s: frames=2753 fps=275 avg=2.8ms worst=95ms@t=150.4 spikes=3 modAvg=0.52ms/frame | per s: mover=6 isSafe=5240 flee=1651 farm=0 getEnemies=0 | gc net=64/32/24 il2cpp=37
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies TrollWeak day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [difficulty] AddEnemies Archer day 10->10 mult 0->0 -> count 0 (crown=0 N1x1.1 night)
+[Info   :KingdomRogue] [hitch] summary 10s: frames=3578 fps=358 avg=3.0ms worst=30ms@t=159.1 spikes=0 modAvg=0.53ms/frame | per s: mover=5 isSafe=6807 flee=2146 farm=0 getEnemies=0 | gc net=66/33/24 il2cpp=39

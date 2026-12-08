@@ -15,11 +15,9 @@ namespace KingdomRogue.Systems
     {
         internal static int VeteranCap => SynergyEffects.VeteranCap; // 15; 25 with the voyage bond II
         internal static readonly string[] VeteranKinds = { "Archer", "Knight", "Worker", "Pikeman", "Farmer" };
-        private const float TickInterval = 2f;
 
         private static readonly Dictionary<IntPtr, int[]> BoatBase = new();
         private static readonly Dictionary<IntPtr, int> WharfBase = new();
-        private static float _nextTick;
         private static int _savedFreeParts = -1;
 
         public static void Patch(Harmony harmony)
@@ -27,6 +25,14 @@ namespace KingdomRogue.Systems
             var awake = AccessTools.Method(typeof(Boat), nameof(Boat.Awake));
             if (awake != null)
                 harmony.Patch(awake, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(BoatAwake_Postfix)));
+            var onEnable = AccessTools.Method(typeof(Boat), nameof(Boat.OnEnable));
+            if (onEnable != null)
+                harmony.Patch(onEnable, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(BoatAwake_Postfix)));
+            var carry = AccessTools.Method(typeof(CampaignSaveData), "SpawnCarryForwardUnits");
+            if (carry != null)
+                harmony.Patch(carry, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(CarryForward_Postfix)));
+            else
+                RogueLog.Warn("[voyage] CampaignSaveData.SpawnCarryForwardUnits not found");
             var canEmbark = AccessTools.PropertyGetter(typeof(EmbarkableRegistrar), nameof(EmbarkableRegistrar.CanPikemenAndFarmersEmbarkMainBoat));
             if (canEmbark != null)
                 harmony.Patch(canEmbark, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(CanPikemenAndFarmersEmbark_Postfix)));
@@ -42,30 +48,31 @@ namespace KingdomRogue.Systems
                 harmony.Patch(bagPay, postfix: new HarmonyMethod(typeof(VoyageEffects), nameof(BagPay_Postfix)));
         }
 
+        private static float _nextPurse;
+
         public static void Tick()
         {
-            if (!RunManager.HasRun || Time.time < _nextTick)
+            if (!RunManager.HasRun)
                 return;
-            _nextTick = Time.time + TickInterval;
-            // Between a campaign switch and RunManager reloading, Run/Stats still belong to the previous campaign; ChangeCurrencyBag would
-            // write that campaign's Hermes bag into the new campaign's save.
-            if (!GameAccess.IsPlaying || RunManager.Run.CampaignKey != GameAccess.CampaignKey)
+            if (GameAccess.IsPlaying && RunManager.Run.CampaignKey == GameAccess.CampaignKey && Time.time >= _nextPurse)
+            {
+                _nextPurse = Time.time + 0.5f;
+                try { ApplyPurse(RunManager.Stats); }
+                catch (Exception ex) { RogueLog.Debug("ApplyPurse: " + ex.Message); }
+            }
+        }
+
+        /// <summary>Boat and wharf numbers, from the same moments as the other stat refresh. Not on a timer.</summary>
+        public static void ApplyScene(RogueStats s)
+        {
+            if (s == null || !GameAccess.IsPlaying)
                 return;
-            var s = RunManager.Stats;
-            try
-            {
-                foreach (var b in GameAccess.FindAll<Boat>())
-                    if (b != null)
-                        ApplyCapacity(b, s);
-                foreach (var w in GameAccess.FindAll<Wharf>())
-                    if (w != null)
-                        ApplyWharfWork(w, s);
-                ApplyPurse(s);
-            }
-            catch (Exception ex)
-            {
-                RogueLog.Debug("VoyageEffects.Tick: " + ex.Message);
-            }
+            foreach (var b in GameAccess.FindAll<Boat>())
+                if (b != null)
+                    ApplyCapacity(b, s);
+            foreach (var w in GameAccess.FindAll<Wharf>())
+                if (w != null)
+                    ApplyWharfWork(w, s);
         }
 
         // ───────────── Boat capacity ─────────────
@@ -151,6 +158,8 @@ namespace KingdomRogue.Systems
             }
             if (ArcherBase.TryGetValue(b.Pointer, out var archerBase))
                 want["Archer"] = Cap(archerBase, ArcherExtra(s));
+            if (s.SquadArchersUncapped && want.ContainsKey("Archer"))
+                want["Archer"] += SquadArchers();
             var present = new HashSet<string>();
             foreach (var kv in slots)
                 if (kv.Key != null)
@@ -197,6 +206,7 @@ namespace KingdomRogue.Systems
             }
             if (b.HasSummonedPassengers)
                 GrantBoarding(emb, slots);
+            LogMainSlots(slots);
             if (changed.Count == 0)
                 return;
             RogueLog.Info($"Boat slots {string.Join(", ", changed)} (base farmers/workers/pikemen/knights/archers {string.Join("/", baseCaps)}/{(ArcherBase.TryGetValue(b.Pointer, out var ab) ? ab : -1)}, " +
@@ -220,6 +230,64 @@ namespace KingdomRogue.Systems
                 if (b.HasSummonedPassengers)
                     r.DistributeEmbarkees();
             }
+        }
+
+        /// <summary>跟着骑士的弓手。只在改船位时数一次，好让小队弓手不受坑位上限限制。</summary>
+        private static int SquadArchers()
+        {
+            var n = 0;
+            var archers = GameAccess.FindAll<Archer>();
+            if (archers == null)
+                return 0;
+            foreach (var archer in archers)
+            {
+                if (archer == null)
+                    continue;
+                try
+                {
+                    if (archer.HasKnight())
+                        n++;
+                }
+                catch { }
+            }
+            return n;
+        }
+
+        private static string _lastSlots;
+
+        private static void LogMainSlots(Il2CppSystem.Collections.Generic.Dictionary<Il2CppSystem.Type, Il2CppSystem.Collections.Generic.List<EmbarkeeSlot>> slots)
+        {
+            if (slots == null)
+                return;
+            int Count(string name)
+            {
+                foreach (var kv in slots)
+                    if (kv.Key != null && kv.Key.Name == name && kv.Value != null)
+                        return kv.Value.Count;
+                return 0;
+            }
+            var line = $"[voyage] slots main archer={Count("Archer")} worker={Count("Worker")} farmer={Count("Farmer")} pikeman={Count("Pikeman")} knight={Count("Knight")}";
+            if (line == _lastSlots)
+                return;
+            _lastSlots = line;
+            RogueLog.Info(line);
+        }
+
+        private static void CarryForward_Postfix([HarmonyArgument(1)] CampaignSaveData.CarryForward data)
+        {
+            static int Sum(Il2CppSystem.Collections.Generic.List<int> list)
+            {
+                if (list == null)
+                    return 0;
+                var n = 0;
+                for (var i = 0; i < list.Count; i++)
+                    n += list[i];
+                return n;
+            }
+            var knights = data.knightCoinCounts != null ? data.knightCoinCounts.Count : 0;
+            var squires = data.squireCoinCounts != null ? data.squireCoinCounts.Count : 0;
+            RogueLog.Info($"[voyage] carry-forward spawned Archer={Sum(data.numArchers)} Worker={Sum(data.numWorkers)} Farmer={data.numFarmers} Pikeman={data.numPikeman} Knight={knights} Squire={squires}");
+            VeteranLook.Poke();
         }
 
         // A loaded save restores passengers (IsEmbarked + SlotID) during Boat.Awake, before the run is loaded and the extra
@@ -275,6 +343,8 @@ namespace KingdomRogue.Systems
                 var counts = CountPassengers();
                 var run = RunManager.Run;
                 run.LastVoyage = counts;
+                BoardingPriority.MarkEmbarkedKnights();
+                VeteranLook.RememberPassengers();
                 RunManager.MarkDirty();
                 RogueLog.Info("Sail away with " + Describe(counts));
                 DumpEmbarkables();
@@ -320,22 +390,106 @@ namespace KingdomRogue.Systems
         private static int Count(Dictionary<string, int> counts, string kind) =>
             counts != null && counts.TryGetValue(kind, out var n) ? n : 0;
 
-        public const int SeaRouteMax = 2;
+        public const int SeaRouteMax = 1;
+        private static int _landingBattleFrame = -1;
+        public static bool LandingBattleSameFrame => _landingBattleFrame == Time.frameCount;
+
+        public static bool RushOn =>
+            Window(RunManager.Run, RunManager.Stats?.ShoreRush == true, RunManager.Run?.ShoreMoveLeft ?? 0);
+
+        public static float HuntGoldMult =>
+            Window(RunManager.Run, RunManager.Stats?.ShoreHunt == true, RunManager.Run?.ShoreHuntLeft ?? 0) ? 1.5f : 1f;
+
+        private static bool Window(RunState run, bool card, int left) =>
+            card && run != null && left > 0 && run.ShoreLand == GameAccess.CurrentLand;
+
+        private static void StartShore(RunState run, RogueStats s)
+        {
+            var land = GameAccess.CurrentLand;
+            run.ShoreLand = land;
+            run.ShoreMoveLeft = s.ShoreRush ? 1 : 0;
+            run.ShoreHuntLeft = s.ShoreHunt ? 3 : 0;
+            run.ShorePayLeft = s.ShorePay ? 3 : 0;
+            _landingBattleFrame = Time.frameCount;
+            if (s.ShoreRush)
+                RunManager.Push("顺风：今天所有单位移速 +100%，君主移速 +30%", RunManager.SchoolColor(School.Voyage), 8f);
+            if (s.ShoreHunt)
+                RunManager.Push("猎物丰登：前 3 天猎杀野生动物的金币 +50%", RunManager.SchoolColor(School.Voyage), 8f);
+            if (s.ShorePay)
+                RunManager.Push("登陆饷：从明天起，连续 3 个黎明各 +15 金币", RunManager.SchoolColor(School.Voyage), 8f);
+            if (s.ShoreRush || s.ShoreHunt || s.ShorePay)
+                RogueLog.Info($"[landing] shore land={land} move={run.ShoreMoveLeft} hunt={run.ShoreHuntLeft} pay={run.ShorePayLeft}");
+        }
+
+        /// <summary>Advance the landing-day windows. The dawn of the arrival frame does not count.</summary>
+        public static void TickShore()
+        {
+            var run = RunManager.Run;
+            if (run == null || run.ShoreLand < 0)
+                return;
+            if (LandingBattleSameFrame)
+            {
+                RogueLog.Info("[landing] shore dawn skipped, still the arrival day");
+                return;
+            }
+            if (GameAccess.CurrentLand != run.ShoreLand)
+            {
+                run.ShoreMoveLeft = run.ShoreHuntLeft = run.ShorePayLeft = 0;
+                run.ShoreLand = -1;
+                return;
+            }
+            if (run.ShoreMoveLeft > 0)
+                run.ShoreMoveLeft--;
+            if (run.ShoreHuntLeft > 0)
+                run.ShoreHuntLeft--;
+            if (run.ShorePayLeft > 0 && RunManager.Stats?.ShorePay == true)
+            {
+                GameAccess.GiveCoins(GameAccess.MainPlayer(), 15);
+                run.ShorePayLeft--;
+                RunManager.Push("登陆饷：+15 金币", RunManager.SchoolColor(School.Voyage));
+                RogueLog.Info($"[landing] 登陆饷 +15, left {run.ShorePayLeft}");
+            }
+            RogueLog.Info($"[landing] shore move={run.ShoreMoveLeft} hunt={run.ShoreHuntLeft} pay={run.ShorePayLeft}");
+            if (run.ShoreMoveLeft <= 0 && run.ShoreHuntLeft <= 0 && run.ShorePayLeft <= 0)
+                run.ShoreLand = -1;
+        }
+
+        /// <summary>岛志：每座岛只记一次。回到一座还没记过的岛也加。加成在随后的 RebuildStats 里写上。</summary>
+        private static void NoteIslandLog(RunState run, RogueStats s)
+        {
+            if (run == null || s == null || !s.IslandLog)
+                return;
+            run.IslandLogLands ??= new HashSet<int>();
+            var land = GameAccess.CurrentLand;
+            if (!run.IslandLogLands.Add(land))
+                return;
+            var n = run.IslandLogLands.Count;
+            RogueLog.Info($"[islandlog] land {land} recorded, count {n}");
+            if (n > 6)
+                return;
+            RunManager.Push($"岛志：这座岛记下了。攻速与双倍伤害概率 +5%（已记 {n} 座，最多 6 座）", RunManager.SchoolColor(School.Voyage), 8f);
+        }
 
         public static void OnLanding(RunState run, RogueStats s, bool newLand)
         {
-            if (newLand && s.LandingBattle)
+            ClearSpare(run);
+            NoteIslandLog(run, s);
+            if (!newLand && s.LandingBattle)
             {
-                run.LandingBattleTonight = true;
-                RunManager.Push("登陆战：今晚全体友军 30% 概率双倍伤害、30% 概率挡下伤害", RunManager.SchoolColor(School.Voyage), 8f);
-                RogueLog.Info("[landing] 登陆战 active until the next dawn");
+                run.LandingBattleLand = GameAccess.CurrentLand;
+                run.LandingBattleLeft = 3;
+                _landingBattleFrame = Time.frameCount;
+                RunManager.Push("登陆战：回到旧岛，前 3 天全体友军 30% 概率双倍伤害、30% 概率挡下伤害", RunManager.SchoolColor(School.Voyage), 8f);
+                RogueLog.Info($"[landing] 登陆战 land={run.LandingBattleLand} days=3");
             }
-            if (newLand && s.SeaRoute && run.SeaRouteBonus < SeaRouteMax)
+            else
             {
-                run.SeaRouteBonus++;
-                RunManager.Push($"远洋商路：定期抽卡选项 +{run.SeaRouteBonus}", RunManager.SchoolColor(School.Voyage), 8f);
-                RogueLog.Info($"[landing] 远洋商路 periodic draft choices +{run.SeaRouteBonus}");
+                run.LandingBattleLand = -1;
+                run.LandingBattleLeft = 0;
             }
+            StartShore(run, s);
+            VeteranLook.OnLanded(newLand);
+            // 远洋商路的 +1 选项在选卡时就固定生效，登岛不再另加。
             run.Veterans ??= new Dictionary<string, int>();
             var voyage = run.LastVoyage ?? new Dictionary<string, int>();
             var player = GameAccess.MainPlayer();
@@ -356,10 +510,20 @@ namespace KingdomRogue.Systems
             }
             if (newLand && s.LandingTradePct > 0f && player != null)
             {
-                var coins = Mathf.FloorToInt(GameAccess.Coins(player) * s.LandingTradePct);
+                var traders = GameAccess.ActivePlayers().Where(p => p != null).ToList();
+                var c0 = traders.Count > 0 ? GameAccess.Coins(traders[0]) : 0;
+                var c1 = traders.Count > 1 ? GameAccess.Coins(traders[1]) : 0;
+                var coop = traders.Count >= 2;
+                var coins = coop
+                    ? Mathf.FloorToInt((c0 + c1) * s.LandingTradePct * 0.5f)
+                    : Mathf.FloorToInt(c0 * s.LandingTradePct);
                 if (coins > 0)
                 {
-                    GameAccess.GiveCoins(player, coins);
+                    var split = CoopPayout.Give(coins);
+                    if (coop)
+                        RogueLog.Info($"[voyage] seatrade coop base={c0}+{c1} -> {coins} ({split.a}/{split.b})");
+                    else
+                        RogueLog.Info($"[voyage] seatrade base={c0} -> {coins}");
                     RunManager.Push($"海外贸易：+{coins} 金币", RunManager.SchoolColor(School.Voyage));
                 }
             }
@@ -384,11 +548,7 @@ namespace KingdomRogue.Systems
                     RunManager.Push("老兵传承：" + line, RunManager.SchoolColor(School.Voyage), 9f);
                 RogueLog.Info("Veterans resolved: " + string.Join("; ", resolved));
             }
-            if (newLand && s.LandingExtraDrafts > 0)
-            {
-                run.PendingDrafts += s.LandingExtraDrafts;
-                RunManager.Push($"海上霸主：额外 {s.LandingExtraDrafts} 次抽卡", RunManager.SchoolColor(School.Voyage));
-            }
+            // 海上霸主只加倍舰队船位，登岛不再多给抽卡。
             run.LastVoyage = new Dictionary<string, int>();
         }
 
@@ -397,7 +557,9 @@ namespace KingdomRogue.Systems
             // Additive per head: total bonus = headcount x per-head value, added to the card percentages (K6 chances).
             s.ArrowDamageMult += ArcherMult(s, V(run, "Archer")) - 1f;
             s.KnightTakenMult -= 1f - KnightTakenFactor(s, V(run, "Knight"));
-            s.SiegeDamageMult += PikemanMult(s, V(run, "Pikeman")) - 1f;
+            s.PikeDamageMult += PikemanMult(s, V(run, "Pikeman")) - 1f;
+            if (s.IslandLog)
+                s.IslandLogBonus = 0.05f * Math.Min(6, run.IslandLogLands != null ? run.IslandLogLands.Count : 0);
             if (s.VeteranWorkerPct > 0f)
                 s.WorkerWorkTimeMult *= WorkerFactor(s, V(run, "Worker"));
             if (s.VeteranFarmers)
@@ -405,7 +567,7 @@ namespace KingdomRogue.Systems
         }
 
         private static int V(RunState run, string kind) => Math.Min(VeteranCap, Count(run.Veterans, kind));
-        private static float ArcherMult(RogueStats s, int n) => 1f + s.VeteranArcherPct * n;
+        private static float ArcherMult(RogueStats s, int n) => 1f + Mathf.Min(0.3f, s.VeteranArcherPct * n);
         private static float PikemanMult(RogueStats s, int n) => 1f + s.VeteranPikemanPct * n;
         private static float KnightTakenFactor(RogueStats s, int n) => Mathf.Max(0.2f, 1f - s.VeteranKnightPct * n);
         private static float WorkerFactor(RogueStats s, int n) => Mathf.Max(0.5f, 1f - s.VeteranWorkerPct * n);
@@ -483,66 +645,82 @@ namespace KingdomRogue.Systems
 
         // ───────────── Purse ─────────────
 
+        private static readonly bool[] _purseSeen = new bool[2];
+        private static CurrencyBagHandler _purseHandler;
+
         private static void ApplyPurse(RogueStats s)
         {
             var key = RunManager.Run?.CampaignKey;
             var meta = RunManager.Meta;
-            if (key == null || meta == null)
+            var kingdom = GameAccess.Kingdom;
+            if (key == null || meta == null || kingdom == null)
                 return;
-            meta.HermesForcedCampaigns ??= new HashSet<string>();
-            meta.HermesBoughtCampaigns ??= new HashSet<string>();
-            var forced = meta.HermesForcedCampaigns.Contains(key);
-            var bought = meta.HermesBoughtCampaigns.Contains(key);
-            // K17: a Hermes bag that no purse level and no vanilla purchase explains (left in the campaign save by an older build) goes back to the
-            // plain bag. Challenge islands (not ch0_) may start with another bag type and are left alone.
-            var strayCheck = !s.HermesPurse && !forced && !bought && key.StartsWith("ch0_", StringComparison.Ordinal);
-            if (!s.HermesPurse && !forced && !strayCheck)
+            if (_purseHandler == null)
+                _purseHandler = GameAccess.FindAll<CurrencyBagHandler>().FirstOrDefault(h => h != null);
+            var handler = _purseHandler;
+            if (handler == null)
                 return;
-            var player = GameAccess.MainPlayer();
-            var wallet = player != null ? player.wallet : null;
-            var handler = GameAccess.FindAll<CurrencyBagHandler>().FirstOrDefault(h => h != null);
-            if (wallet == null || handler == null)
-                return;
-            if (strayCheck)
+            var anyHermes = false;
+            for (var i = 0; i < 2; i++)
             {
-                var hermes = handler.GetCurrencyBagByType(CurrencyBagType.Hermes, 0);
-                if (hermes == null || wallet._currencyBag == null || wallet._currencyBag.Pointer != hermes.Pointer)
-                    return;
-                RogueLog.Info($"Purse: stray Hermes bag in {key} (purse level 0, not bought in the vanilla shop) -> plain bag");
+                Player player = null;
+                try { player = kingdom.GetPlayer(i); } catch { }
+                var active = player != null && player.isActiveAndEnabled;
+                var joined = active && !_purseSeen[i];
+                _purseSeen[i] = active;
+                if (!active || player.wallet == null)
+                    continue;
+                var bought = meta.HermesBoughtFor(key, i);
+                var forced = meta.HermesForcedFor(key, i);
+                var wantHermes = s.HermesPurse || bought;
+                if (wantHermes)
+                    anyHermes = true;
+                var have = BagName(player.wallet);
+                if (wantHermes && have != "Hermes")
+                {
+                    if (s.HermesPurse && !forced && !bought)
+                        meta.MarkHermesForced(key, i);
+                    handler.ChangeCurrencyBag(CurrencyBagType.Hermes, i);
+                    var reason = i == 1 && joined ? "p2 joined" : "purse level 1";
+                    RogueLog.Info($"[purse] player={i} bag {have}->Hermes reason={reason}");
+                    if (i == 0)
+                        RunManager.Push("赫尔墨斯钱袋：钱袋扩容了", RunManager.SchoolColor(School.Treasury));
+                    RunStore.SaveMeta(meta);
+                }
+                else if (!wantHermes && have == "Hermes" && !bought && key.StartsWith("ch0_", StringComparison.Ordinal))
+                {
+                    handler.ChangeCurrencyBag(CurrencyBagType.Bag, i);
+                    meta.ClearHermesForced(key, i);
+                    RogueLog.Info($"[purse] player={i} bag Hermes->Bag reason=no purse card");
+                    RunStore.SaveMeta(meta);
+                }
+                else if (i == 1 && joined && have == "Hermes" && wantHermes)
+                    RogueLog.Info($"[purse] player=1 bag Hermes reason=p2 joined");
             }
-            var want = s.HermesPurse || bought ? CurrencyBagType.Hermes : CurrencyBagType.Bag;
-            if (s.HermesPurse && !forced && !bought)
+            if (!anyHermes)
             {
-                if (GameAccess.FindAll<CurrencyBagPayable>(includeInactive: true).Any(p => p != null))
-                    return;
-                meta.HermesForcedCampaigns.Add(key);
-                RunStore.SaveMeta(meta);
-            }
-            else if (!s.HermesPurse && forced)
-            {
-                meta.HermesForcedCampaigns.Remove(key);
-                RunStore.SaveMeta(meta);
-            }
-            var target = handler.GetCurrencyBagByType(want, 0);
-            if (target == null || wallet._currencyBag == target)
-                return;
-            handler.ChangeCurrencyBag(want, 0);
-            if (want == CurrencyBagType.Bag)
-            {
-                // ChangeCurrencyBag also writes the campaign save; put it back so a reload does not bring Hermes back.
                 try
                 {
-                    if (CampaignSaveData.current != null && CampaignSaveData.current.unlockedCurrencyBagType != CurrencyBagType.Bag)
+                    if (CampaignSaveData.current != null && CampaignSaveData.current.unlockedCurrencyBagType == CurrencyBagType.Hermes)
                         CampaignSaveData.current.unlockedCurrencyBagType = CurrencyBagType.Bag;
                 }
                 catch (Exception ex) { RogueLog.Debug("reset unlockedCurrencyBagType: " + ex.Message); }
             }
-            RogueLog.Info($"Purse switched to {want} ({wallet._currencyBag?.name}), saved bag={CampaignSaveData.current?.unlockedCurrencyBagType}");
-            if (s.HermesPurse)
-                RunManager.Push("赫尔墨斯钱袋：钱袋扩容了", RunManager.SchoolColor(School.Treasury));
         }
 
-        private static void BagPay_Postfix(CurrencyBagPayable __instance)
+        private static string BagName(Wallet wallet)
+        {
+            try
+            {
+                var n = wallet != null && wallet._currencyBag != null ? wallet._currencyBag.name : "";
+                if (n.IndexOf("Hermes", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return "Hermes";
+            }
+            catch { }
+            return "Bag";
+        }
+
+        private static void BagPay_Postfix(CurrencyBagPayable __instance, Player player)
         {
             try
             {
@@ -550,15 +728,49 @@ namespace KingdomRogue.Systems
                 var meta = RunManager.Meta;
                 if (__instance == null || key == null || meta == null || __instance.UnlocksCurrencyBagType != CurrencyBagType.Hermes)
                     return;
-                meta.HermesBoughtCampaigns ??= new HashSet<string>();
-                if (meta.HermesBoughtCampaigns.Add(key))
+                var idx = Math.Max(0, GameAccess.PlayerIndex(player));
+                if (!meta.HermesBoughtFor(key, idx))
+                {
+                    meta.MarkHermesBought(key, idx);
                     RunStore.SaveMeta(meta);
-                RogueLog.Info($"Purse: Hermes bag bought in the vanilla shop ({key})");
+                }
+                RogueLog.Info($"[purse] player={idx} bought Hermes (kept) ({key})");
             }
             catch (Exception ex) { RogueLog.Debug("BagPay_Postfix: " + ex.Message); }
         }
 
         // ───────────── Debug ─────────────
+
+        /// <summary>登岛把备用钱袋清成 0。已经存进快照的也一起清，避免读档又加回来。</summary>
+        private static void ClearSpare(RunState run)
+        {
+            if (run == null)
+                return;
+            var before = run.SpareCoins;
+            run.SpareCoins = 0;
+            run.SpareFrom0 = 0;
+            run.SpareFrom1 = 0;
+            run.SpareCoinsAtSave = 0;
+            RogueLog.Info($"[purse] landing cleared spare {before} -> 0");
+        }
+
+        /// <summary>只跑清备用这一步，测完把原来的枚数放回去。</summary>
+        public static void DebugClearSpare()
+        {
+            var run = RunManager.Run;
+            if (run == null)
+                return;
+            var coins = run.SpareCoins;
+            var from0 = run.SpareFrom0;
+            var from1 = run.SpareFrom1;
+            var saved = run.SpareCoinsAtSave;
+            ClearSpare(run);
+            run.SpareCoins = coins;
+            run.SpareFrom0 = from0;
+            run.SpareFrom1 = from1;
+            run.SpareCoinsAtSave = saved;
+            RogueLog.Info($"[purse] landing spare restored {run.SpareCoins} snapshot={run.SpareCoinsAtSave}");
+        }
 
         public static void DebugSimulateLanding()
         {
@@ -583,7 +795,7 @@ namespace KingdomRogue.Systems
             RunManager.MarkDirty();
         }
 
-        /// <summary>F3: launch the boat of every wharf that has not launched yet (skips collecting parts and building).</summary>
+        /// <summary>F3: launch every unlaunched wharf. With no wharf, spawn one boat from a lighthouse or sail point, or reapply capacity to a boat already on the island.</summary>
         public static void DebugLaunchBoat()
         {
             var n = 0;
@@ -599,7 +811,63 @@ namespace KingdomRogue.Systems
                 }
                 catch (Exception ex) { RogueLog.Warn("LaunchBoat: " + ex.Message); }
             }
-            RunManager.Push(n > 0 ? $"调试：码头直接造好了船（{n}）" : "调试：没有可下水的码头", Color.cyan);
+            if (n > 0)
+            {
+                RunManager.Push($"调试：码头直接造好了船（{n}）", Color.cyan);
+                return;
+            }
+            var boats = GameAccess.FindAll<Boat>(includeInactive: true);
+            var haveBoat = false;
+            if (boats != null)
+            {
+                foreach (var b in boats)
+                    if (b != null)
+                        haveBoat = true;
+            }
+            if (haveBoat)
+            {
+                ApplyScene(RunManager.Stats);
+                RogueLog.Info("Debug: boat already on the island, capacity reapplied");
+                RunManager.Push("调试：岛上已有船，已重写船位", Color.cyan);
+                return;
+            }
+            if (TrySpawnDebugBoat())
+                RunManager.Push("调试：灯塔造了一艘船", Color.cyan);
+            else
+                RunManager.Push("调试：没有可下水的码头", Color.cyan);
+        }
+
+        /// <summary>Pressed only. Uses the lighthouse or sail point's own SpawnBoat, then the boat's awake hook writes the slot log.</summary>
+        private static bool TrySpawnDebugBoat()
+        {
+            foreach (var light in GameAccess.FindAll<Lighthouse>(includeInactive: true))
+            {
+                if (light == null)
+                    continue;
+                try
+                {
+                    var boat = light.SpawnBoat();
+                    RogueLog.Info($"Debug: lighthouse SpawnBoat={(boat != null ? boat.name : "null")} x={(boat != null ? boat.transform.position.x : light.transform.position.x):F0}");
+                    if (boat != null)
+                        return true;
+                }
+                catch (Exception ex) { RogueLog.Warn("lighthouse SpawnBoat: " + ex.Message); }
+            }
+            foreach (var sail in GameAccess.FindAll<BoatSailPosition>(includeInactive: true))
+            {
+                if (sail == null)
+                    continue;
+                try
+                {
+                    var boat = sail.SpawnBoat();
+                    RogueLog.Info($"Debug: sail SpawnBoat={(boat != null ? boat.name : "null")} x={(boat != null ? boat.transform.position.x : sail.transform.position.x):F0}");
+                    if (boat != null)
+                        return true;
+                }
+                catch (Exception ex) { RogueLog.Warn("sail SpawnBoat: " + ex.Message); }
+            }
+            RogueLog.Info("Debug: no lighthouse or sail position spawned a boat");
+            return false;
         }
 
         /// <summary>Ctrl+Shift+F3: spawn 8 farmers, workers, pikemen, knights and archers at the monarch (boat capacity tests).</summary>

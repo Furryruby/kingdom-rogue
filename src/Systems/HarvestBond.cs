@@ -19,8 +19,28 @@ namespace KingdomRogue.Systems
     internal static class HarvestBond
     {
         public const int CapPerCoin = 6, AttackPerCoin = 2;
-        public const float ArmorChance = 0.005f, CoinChance = 0.01f;
-        private const float TickInterval = 0.5f, PickRange = 1.2f, StallSeconds = 12f, RestoreDelay = 3f;
+        public static float ArmorChance => BondChance(0.01f);
+
+        public static void DebugArmorRolls()
+        {
+            var hits = 0;
+            for (var i = 0; i < 1000; i++)
+                if (UnityEngine.Random.value < ArmorChance)
+                    hits++;
+            RogueLog.Info($"[review] armor chance={ArmorChance:P2} hits={hits}/1000");
+        }
+        public static float CoinChance => BondChance(0.01f);
+
+        private static float BondChance(float formal)
+        {
+            var raw = Plugin.HarvestBondChance?.Value;
+            if (string.IsNullOrWhiteSpace(raw))
+                return formal;
+            if (float.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p) && p > 0f)
+                return p >= 1f ? 1f : p;
+            return formal;
+        }
+        private const float TickInterval = 10f, PickRange = 1.2f, StallSeconds = 12f, RestoreDelay = 3f;
         private static readonly Color CoinTint = new(1f, 0.82f, 0.15f);
 
         /// <summary>Special coins held per knight / squire (by object pointer). Not in the game save: see <see cref="RestoreHeld"/>.</summary>
@@ -47,6 +67,29 @@ namespace KingdomRogue.Systems
         public static bool RestorePending { get; private set; } = true;
 
         private static int HeldBy(Knight k) => k != null && Held.TryGetValue(k.Pointer, out var n) ? n : 0;
+
+        private static readonly HashSet<IntPtr> IronSword = new();
+
+        /// <summary>这名骑士身上的丰收特殊金币数。登船探针用来排序。</summary>
+        internal static int SpecialCoinCount(Knight k) => HeldBy(k);
+
+        /// <summary>登船探针用：给这一名骑士记上特殊金币和铁剑。只在内存里，关探针后不再读取。</summary>
+        internal static void MarkForProbe(Knight k, int coins, bool iron)
+        {
+            if (k == null)
+                return;
+            if (coins > 0)
+                Held[k.Pointer] = coins;
+            else
+                Held.Remove(k.Pointer);
+            if (iron)
+                IronSword.Add(k.Pointer);
+            else
+                IronSword.Remove(k.Pointer);
+        }
+
+        /// <summary>这名骑士是不是由铁匠铺盔甲晋升来的。只活在内存里，读档后要重新晋升才还在。</summary>
+        internal static bool HasIronSword(Knight k) => k != null && IronSword.Contains(k.Pointer);
         public static int CapBonus(Knight k) => HeldBy(k) * CapPerCoin;
         public static int AttackBonus(Knight k) => HeldBy(k) * AttackPerCoin;
 
@@ -60,15 +103,23 @@ namespace KingdomRogue.Systems
                     UnityEngine.Object.Destroy(it.Go);
             Items.Clear();
             Held.Clear();
+            IronSword.Clear();
             RestorePending = true;
             _restoreAt = 0f;
         }
 
         // ───────────── patches ─────────────
 
+        /// <summary>Dedup when both <see cref="DropCoins_Postfix"/> and the ReceiveFarming rollover fire for one harvest.</summary>
+        private static IntPtr _lastFarmDrop;
+        private static float _lastFarmDropAt;
+
         public static void Patch(Harmony harmony)
         {
+            // DropCoins is an IEnumerator; on some IL2CPP builds the postfix never runs. ReceiveFarming is Void and
+            // fires every farming tick — detect point rollover (harvest) there, and keep DropCoins as a backup.
             P(harmony, typeof(Farmland), nameof(Farmland.DropCoins), postfix: nameof(DropCoins_Postfix));
+            P(harmony, typeof(Farmland), nameof(Farmland.ReceiveFarming), prefix: nameof(ReceiveFarming_Prefix), postfix: nameof(ReceiveFarming_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.OnTriggerEnter2D), prefix: nameof(Trigger_Prefix));
             P(harmony, typeof(Knight), nameof(Knight.CanPickupDroppable), postfix: nameof(CanPickup_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.OnEnable), postfix: nameof(Reapply_Postfix));
@@ -97,18 +148,55 @@ namespace KingdomRogue.Systems
 
         private static void DropCoins_Postfix(Farmland __instance)
         {
+            try { TryFarmDrop(__instance, "farm"); }
+            catch (Exception ex) { RogueLog.Debug("Harvest DropCoins_Postfix: " + ex.Message); }
+        }
+
+        /// <summary>Farm points before this tick; -1 = skip.</summary>
+        private static void ReceiveFarming_Prefix(Farmland __instance, out int __state)
+        {
+            __state = -1;
             try
             {
-                var tier = Tier;
-                if (tier < 1 || __instance == null || __instance.yieldCurrencyType != CurrencyType.Coins)
-                    return;
-                var x = __instance.transform.position.x;
-                if (UnityEngine.Random.value < ArmorChance)
-                    SpawnArmor(x, "farm");
-                if (tier >= 2 && UnityEngine.Random.value < CoinChance)
-                    SpawnCoin(x, "farm");
+                if (__instance != null)
+                    __state = __instance.currentFarmPoints;
             }
-            catch (Exception ex) { RogueLog.Debug("Harvest DropCoins_Postfix: " + ex.Message); }
+            catch { __state = -1; }
+        }
+
+        private static void ReceiveFarming_Postfix(Farmland __instance, int __state)
+        {
+            try
+            {
+                if (__instance == null || __state < 0)
+                    return;
+                // Harvest resets points (e.g. 4→0). Pure progress increases them; skipped ticks leave them unchanged.
+                if (__instance.currentFarmPoints >= __state)
+                    return;
+                TryFarmDrop(__instance, "farm");
+            }
+            catch (Exception ex) { RogueLog.Debug("Harvest ReceiveFarming_Postfix: " + ex.Message); }
+        }
+
+        private static void TryFarmDrop(Farmland farm, string why)
+        {
+            if (farm == null || farm.yieldCurrencyType != CurrencyType.Coins)
+                return;
+            var tier = Tier;
+            if (tier < 1)
+                return;
+            var now = Time.unscaledTime;
+            if (farm.Pointer == _lastFarmDrop && now - _lastFarmDropAt < 0.75f)
+                return;
+            _lastFarmDrop = farm.Pointer;
+            _lastFarmDropAt = now;
+
+            var x = farm.transform.position.x;
+            var dropBoost = Promotions.FarmBonusNear(x) ? 2f : 1f;
+            if (UnityEngine.Random.value < ArmorChance * dropBoost)
+                SpawnArmor(x, why);
+            if (tier >= 2 && UnityEngine.Random.value < CoinChance * dropBoost)
+                SpawnCoin(x, why);
         }
 
         private static Item Find(GameObject go)
@@ -138,7 +226,10 @@ namespace KingdomRogue.Systems
                 var it = Find(__0);
                 if (it == null)
                     return true;
-                Grant(__instance, it);
+                if (it.Assigned != null && it.Assigned.Pointer == __instance.Pointer)
+                    Grant(__instance, it);
+                else
+                    RogueLog.Info($"[bond] special coin #{it.Id} ignored {__instance.name} assigned={(it.Assigned != null ? it.Assigned.name : "nobody")}");
                 return false;
             }
             catch (Exception ex)
@@ -175,7 +266,11 @@ namespace KingdomRogue.Systems
         {
             try
             {
-                if (__0 == null || __1 == null || !Held.TryGetValue(__0.Pointer, out var n) || n <= 0)
+                if (__0 == null || __1 == null)
+                    return;
+                if (__0._needsArmor)
+                    IronSword.Add(__1.Pointer);
+                if (!Held.TryGetValue(__0.Pointer, out var n) || n <= 0)
                     return;
                 Held.Remove(__0.Pointer);
                 Held[__1.Pointer] = HeldBy(__1) + n;
@@ -298,18 +393,197 @@ namespace KingdomRogue.Systems
                 RunManager.Push("特殊金币：农田里掉出了一枚特殊金币，附近的骑士或侍从会去捡", RunManager.SchoolColor(School.Harvest), 6f);
         }
 
+        /// <summary>把分数最高的两名骑士放进君主的小队，好让特殊金币的选取里出现跟随小队。</summary>
+        private static void EnsureFollower()
+        {
+            var knights = GameAccess.FindAll<Knight>();
+            if (knights == null || knights.Length == 0)
+            {
+                RogueLog.Info("[bond] no knight to put in formation");
+                return;
+            }
+            var already = 0;
+            foreach (var k in knights)
+                if (BoardingPriority.FollowsMonarch(k))
+                    already++;
+            if (already >= 2)
+            {
+                RogueLog.Info($"[bond] followers already {already}");
+                return;
+            }
+            var player = GameAccess.MainPlayer();
+            var formation = PlayerFormation(player);
+            if (formation == null && player != null)
+            {
+                var activate = AccessTools.Method(player.GetType(), "ActivateFormation");
+                if (activate != null && activate.GetParameters().Length == 0)
+                {
+                    try { activate.Invoke(player, null); }
+                    catch (Exception ex) { RogueLog.Warn("[bond] ActivateFormation: " + ex.Message); }
+                }
+                else if (activate != null)
+                    RogueLog.Info("[bond] ActivateFormation params=" + string.Join(",", activate.GetParameters().Select(p => p.ParameterType.Name)));
+                formation = PlayerFormation(player);
+            }
+            Formation form = formation as Formation;
+            if (form == null || form.formationType != Formation.FormationType.PlayerFormation)
+            {
+                form = null;
+                foreach (var f in GameAccess.FindAll<Formation>(includeInactive: true))
+                {
+                    if (f != null && f.formationType == Formation.FormationType.PlayerFormation)
+                    {
+                        form = f;
+                        break;
+                    }
+                }
+            }
+            if (form == null)
+            {
+                RogueLog.Info("[bond] no player formation");
+                return;
+            }
+            try
+            {
+                form.followPlayer = true;
+                form.maxRecruitDistance = 500f;
+                form.StartRecruiting();
+            }
+            catch (Exception ex) { RogueLog.Warn("[bond] StartRecruiting: " + ex.Message); }
+            var gaps = new List<int>();
+            try
+            {
+                var types = form.unitTypes;
+                var slots = form.units;
+                var n = Math.Min(types?.Length ?? 0, slots?.Length ?? 0);
+                for (var i = 0; i < n; i++)
+                {
+                    if (slots[i] == null && (types[i] == Formation.UnitTypes.Gap || types[i] == Formation.UnitTypes.Knight || types[i] == Formation.UnitTypes.Squire))
+                        gaps.Add(i);
+                }
+                RogueLog.Info("[bond] open slots " + string.Join(",", gaps));
+            }
+            catch (Exception ex) { RogueLog.Warn("[bond] slots: " + ex.Message); }
+            var setFormation = AccessTools.Method(typeof(Knight), "set__currentFormation");
+            var ranked = knights.Where(k => k != null).OrderByDescending(BoardingPriority.Bonus).Take(2).ToArray();
+            var place = 0;
+            foreach (var knight in ranked)
+            {
+                try
+                {
+                    if (player != null)
+                    {
+                        var px = player.transform.position;
+                        knight.transform.position = new Vector3(px.x + (place == 0 ? -1.2f : 1.2f), px.y, px.z);
+                    }
+                    place++;
+                    var unit = knight.TryCast<Formation.IFormationUnit>();
+                    var slot = -1;
+                    if (unit != null && gaps.Count > 0)
+                    {
+                        slot = gaps[0];
+                        gaps.RemoveAt(0);
+                        form.unitTypes[slot] = Formation.UnitTypes.Knight;
+                        form.units[slot] = unit;
+                    }
+                    setFormation?.Invoke(knight, new object[] { form });
+                    var inForm = unit != null && form.IsInFormation(unit);
+                    var readType = slot >= 0 ? form.unitTypes[slot].ToString() : "-";
+                    RogueLog.Info($"[bond] join {knight.name} slot={slot} typeNow={readType} inForm={inForm} follow={BoardingPriority.FollowsMonarch(knight)} bonus={BoardingPriority.Bonus(knight)}");
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Warn("[bond] join " + knight.name + ": " + (ex.InnerException?.Message ?? ex.Message));
+                }
+            }
+        }
+
+        private static object PlayerFormation(Player player)
+        {
+            if (player == null)
+                return null;
+            var getter = AccessTools.PropertyGetter(player.GetType(), "_formation")
+                         ?? AccessTools.Method(player.GetType(), "get__formation");
+            if (getter == null)
+                return null;
+            try { return getter.Invoke(player, null); }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[bond] player formation: " + ex.Message);
+                return null;
+            }
+        }
+
         /// <summary>Debug (Ctrl+Alt+F12 / Ctrl+Alt+Shift+F12): at the monarch's feet.</summary>
         public static void DebugSpawn(bool armor)
         {
             var p = GameAccess.MainPlayer();
             if (p == null || !RunManager.HasRun)
                 return;
-            var x = p.transform.position.x;
+            EnsureFollower();
+            var x = p.transform.position.x + 6f;
             if (armor)
                 SpawnArmor(x, "debug");
             else
+            {
                 SpawnCoin(x, "debug");
+                ProveOwner();
+            }
             RunManager.Push(armor ? "调试：在君主脚下生成 1 件盔甲" : "调试：在君主脚下生成 1 枚特殊金币", Color.cyan);
+        }
+
+        /// <summary>把没被派中的骑士挪到币上撞一次，确认他捡不走，再让被派中的人捡。</summary>
+        private static void ProveOwner()
+        {
+            if (Items.Count == 0)
+                return;
+            var it = Items[Items.Count - 1];
+            var knights = GameAccess.FindAll<Knight>();
+            try { Dispatch(it, knights); }
+            catch (Exception ex)
+            {
+                RogueLog.Warn("[bond] passerby dispatch: " + ex.Message);
+                return;
+            }
+            if (it.Assigned == null || it.Go == null || it.D == null)
+            {
+                RogueLog.Info("[bond] passerby test: nobody assigned");
+                return;
+            }
+            var col = it.Go.GetComponent<Collider2D>() ?? it.Go.GetComponentInChildren<Collider2D>();
+            if (col == null)
+            {
+                RogueLog.Info("[bond] passerby test: no collider");
+                return;
+            }
+            Knight other = null;
+            if (knights != null)
+            {
+                foreach (var k in knights)
+                {
+                    if (k != null && k.Pointer != it.Assigned.Pointer && Available(k))
+                    {
+                        other = k;
+                        break;
+                    }
+                }
+            }
+            if (other == null)
+            {
+                RogueLog.Info("[bond] passerby test: no second knight");
+                return;
+            }
+            var coinX = it.Go.transform.position.x;
+            other.transform.position = new Vector3(coinX, other.transform.position.y, other.transform.position.z);
+            try { other.OnTriggerEnter2D(col); }
+            catch (Exception ex) { RogueLog.Warn("[bond] passerby touch: " + ex.Message); }
+            var held = it.Go != null && it.D != null && !it.D.pickedUp;
+            RogueLog.Info($"[bond] passerby {other.name} touched #{it.Id} assigned={it.Assigned.name} stillThere={held}");
+            if (!held || it.Assigned == null)
+                return;
+            it.Assigned.transform.position = new Vector3(coinX, it.Assigned.transform.position.y, it.Assigned.transform.position.z);
+            try { it.Assigned.OnTriggerEnter2D(col); }
+            catch (Exception ex) { RogueLog.Warn("[bond] assignee touch: " + ex.Message); }
         }
 
         // ───────────── pick-up ─────────────
@@ -317,6 +591,8 @@ namespace KingdomRogue.Systems
         private static void Grant(Knight k, Item it)
         {
             if (k == null || it.D == null || it.D.pickedUp)
+                return;
+            if (it.Assigned == null || it.Assigned.Pointer != k.Pointer)
                 return;
             it.D.pickedUp = true;
             var run = RunManager.Run;
@@ -337,8 +613,21 @@ namespace KingdomRogue.Systems
                 k.SetDroppableTarget(null);
             Items.Remove(it);
             UnityEngine.Object.Destroy(it.Go);
+            var holds = HeldBy(k);
+            CoinScale.Apply(k, holds);
+            var root = k.transform.localScale.x;
+            var body = 0f;
+            var bodyName = "";
+            foreach (var child in k.GetComponentsInChildren<Transform>(true))
+            {
+                if (child == null || (child.name != "CoinBody" && child.name != "EliteBody"))
+                    continue;
+                body = child.localScale.x;
+                bodyName = child.name;
+                break;
+            }
             RogueLog.Info($"[bond] harvest special coin #{it.Id} picked by {k.name} cap {capBefore}->{w?.TotalCapacity} atk {atkBefore}->{k._attackDamage} " +
-                          $"portal {portalBefore}->{k._portalDamage} (holds {HeldBy(k)}, coins {w?.Coins})");
+                          $"portal {portalBefore}->{k._portalDamage} (holds {holds}, scale={1f + 0.1f * holds:0.00}, body={bodyName}:{body:0.00}, root={root:0.00}, coins {w?.Coins})");
             RunManager.Push($"特殊金币：{(k._needsArmor ? "侍从" : "骑士")}钱袋上限 +{CapPerCoin}、攻击 +{AttackPerCoin}", RunManager.SchoolColor(School.Harvest), 6f);
         }
 
@@ -424,17 +713,27 @@ namespace KingdomRogue.Systems
 
             Knight best = null;
             var bestDist = float.MaxValue;
+            var bestBonus = int.MinValue;
+            var followers = 0;
             for (var pass = 0; pass < 2 && best == null; pass++)
             {
                 foreach (var c in knights)
                 {
                     if (c == null || !Available(c) || IsAssigned(c) || (pass == 0 && it.Tried.Contains(c.Pointer)))
                         continue;
+                    var bonus = BoardingPriority.Bonus(c);
+                    if (BoardingPriority.FollowsMonarch(c))
+                    {
+                        bonus += 5000;
+                        if (pass == 0)
+                            followers++;
+                    }
                     var d = Mathf.Abs(c.transform.position.x - x);
-                    if (d < bestDist)
+                    if (bonus > bestBonus || (bonus == bestBonus && d < bestDist))
                     {
                         best = c;
                         bestDist = d;
+                        bestBonus = bonus;
                     }
                 }
                 if (best == null && pass == 0)
@@ -448,7 +747,7 @@ namespace KingdomRogue.Systems
             it.Nudged = false;
             it.Deadline = Time.time + 20f + 2f * bestDist / Mathf.Max(0.5f, best._walkSpeed);
             best.SetDroppableTarget(it.D);
-            RogueLog.Info($"[bond] special coin #{it.Id} assigned to {best.name} dist={bestDist:0.#} ({(best._needsArmor ? "squire" : "knight")}, coins {best.Wallet?.Coins}/{best.Wallet?.TotalCapacity}, deadline {it.Deadline - Time.time:0}s)");
+            RogueLog.Info($"[bond] special coin #{it.Id} assigned to {best.name} dist={bestDist:0.#} bonus={bestBonus} follow={BoardingPriority.FollowsMonarch(best)} followersInPick={followers} ({(best._needsArmor ? "squire" : "knight")}, coins {best.Wallet?.Coins}/{best.Wallet?.TotalCapacity}, deadline {it.Deadline - Time.time:0}s)");
         }
 
         private static void Release(Item it)
@@ -477,7 +776,7 @@ namespace KingdomRogue.Systems
             try
             {
                 return k != null && k.gameObject.activeInHierarchy && k.Wallet != null && !k.isCharging && !k.isRetreating
-                       && !k._beingControlled && !k.summonedToBoat && !k.HasFormation();
+                       && !k._beingControlled && !k.summonedToBoat;
             }
             catch { return false; }
         }

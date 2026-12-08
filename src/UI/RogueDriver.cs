@@ -16,6 +16,8 @@ namespace KingdomRogue.UI
     {
         private bool _showDetails;
         private int _detailsLine;
+        private float _modalBottom;
+        private bool _uiLayoutLogged;
         private int _detailsPage; // F6 + Tab / LB·RB cycle the details pages, see PageNames
         private GUIStyle _badge;
 
@@ -29,8 +31,31 @@ namespace KingdomRogue.UI
 
         public RogueDriver(IntPtr ptr) : base(ptr) { }
 
+        private bool _playtestPauseLogged;
+
+        /// <summary>这轮自动测试期间把时间停住，避免夜里的存档继续走。</summary>
+        private void HoldPlaytestPause()
+        {
+            var flag = Plugin.SetCardStacks?.Value ?? "";
+            if (!Plugin.DebugAllowed)
+                return;
+            if (flag.IndexOf("playtest_batch", StringComparison.OrdinalIgnoreCase) < 0)
+                return;
+            if (!GameAccess.IsPlaying)
+                return;
+            if (Time.timeScale <= 0.001f)
+                return;
+            Time.timeScale = 0f;
+            if (_playtestPauseLogged)
+                return;
+            _playtestPauseLogged = true;
+            RogueLog.Info("[moon] playtest pause timeScale=0");
+        }
+
         private void Update()
         {
+            HoldPlaytestPause();
+            Systems.RandomSchool.Tick(Time.deltaTime);
             try
             {
                 // 总开关快捷键：仅在游戏菜单（开始菜单/暂停菜单）打开时有效。
@@ -48,23 +73,50 @@ namespace KingdomRogue.UI
                 if (!Plugin.ModEnabled.Value)
                 {
                     ContractPause.Sync(false);
+                    DebugPanel.SyncCursor(false);
+                    PadDevice.SetMouseBlocked(false);
                     return;
                 }
 
+                DebugPanel.RunPending();
+
+                HitchProbe.BeginFrame();
+                FeasibilityProbe.Tick();
                 RunManager.Tick();
+                HitchProbe.Mark(HitchProbe.RunMgr);
+                if (RunManager.HoldOldEffects)
+                {
+                    HandleInput();
+                    HitchProbe.Mark(HitchProbe.Input);
+                    return;
+                }
                 StatApplier.Tick();
+                HitchProbe.Mark(HitchProbe.Stat);
                 TechUnlocker.Tick();
+                HitchProbe.Mark(HitchProbe.Tech);
                 StructureManager.Tick();
+                HitchProbe.Mark(HitchProbe.Struct);
                 UnitSpawner.Tick();
+                HitchProbe.Mark(HitchProbe.Spawn);
                 KingdomEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Kingdom);
                 VoyageEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Voyage);
                 HuntEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Hunt);
                 HarvestEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Harvest);
+                FusionCards.Tick();
                 SynergyEffects.Tick();
+                HitchProbe.Mark(HitchProbe.Synergy);
                 TreasuryBank.Tick();
+                HitchProbe.Mark(HitchProbe.Treasury);
                 DifficultyManager.Tick();
+                HitchProbe.Mark(HitchProbe.DiffMgr);
                 DifficultyHooks.Tick();
+                HitchProbe.Mark(HitchProbe.DiffHooks);
                 HandleInput();
+                HitchProbe.Mark(HitchProbe.Input);
             }
             catch (Exception ex)
             {
@@ -78,8 +130,18 @@ namespace KingdomRogue.UI
                 if (RunManager.DetailsOpen && !_showDetails)
                     NegativeEffects.ClearNew();
                 RunManager.DetailsOpen = _showDetails;
-                try { ContractPause.Sync(Plugin.ModEnabled.Value && RunManager.WantsPause); }
+                var pause = Plugin.ModEnabled.Value && RunManager.WantsPause;
+                try { ContractPause.Sync(pause); }
                 catch (Exception ex) { RogueLog.Warn("ContractPause.Sync: " + ex.Message); }
+                // Release the debug cursor before the pause grabs it, and take it back after the pause lets go.
+                if (pause)
+                    DebugPanel.SyncCursor(false);
+                try { InputGuard.SyncCursor(pause); }
+                catch (Exception ex) { RogueLog.Debug("InputGuard: " + ex.Message); }
+                if (!pause)
+                    DebugPanel.SyncCursor(DebugPanel.Open);
+                try { PadDevice.SetMouseBlocked(DebugPanel.PointerOver); }
+                catch (Exception ex) { RogueLog.Debug("SetMouseBlocked: " + ex.Message); }
             }
         }
 
@@ -97,8 +159,12 @@ namespace KingdomRogue.UI
 
         private void LateUpdate()
         {
-            if (Plugin.ModEnabled.Value)
-                DamageHooks.EndFrame();
+            HoldPlaytestPause();
+            if (!Plugin.ModEnabled.Value)
+                return;
+            HitchProbe.Start();
+            DamageHooks.EndFrame();
+            HitchProbe.Mark(HitchProbe.Late);
         }
 
         private static void ToggleMod() => Plugin.SetModEnabled(!Plugin.ModEnabled.Value);
@@ -126,7 +192,7 @@ namespace KingdomRogue.UI
             Plugin.DebugHotkeys.Value = on;
             Plugin.LogDamage.Value = on;
             RogueLog.Info($"Debug mode {(on ? "ON" : "OFF")} (Insert): DebugHotkeys={on} LogDamage={on}");
-            RunManager.Push(on ? "调试模式：开（调试热键与详细日志已启用，再按 Insert 关闭）" : "调试模式：关", Color.cyan);
+            RunManager.Push(on ? "调试模式：开（右侧可以鼠标点，热键仍可用，再按 Insert 关闭）" : "调试模式：关", Color.cyan);
         }
         private void HandleInput()
         {
@@ -141,54 +207,34 @@ namespace KingdomRogue.UI
                     SynergyEffects.DebugSquad();
                 }
                 else if (ctrl && shift)
-                {
-                    var n = 0;
-                    var found = 0;
-                    foreach (var b in GameAccess.FindAll<ConstructionBuildingComponent>(includeInactive: true))
-                    {
-                        if (b == null)
-                            continue;
-                        found++;
-                        if (b._currentBuildPoints >= b._buildPoints)
-                            continue;
-                        try { b.ForceComplete(); n++; }
-                        catch (System.Exception ex) { RogueLog.Warn("ForceComplete: " + ex.Message); }
-                    }
-                    RogueLog.Info($"Debug: completed {n} scaffoldings (found {found} construction components)");
-                    RunManager.Push($"调试：瞬间完成 {n} 处建造", Color.cyan);
-                }
+                    DebugActions.CompleteConstruction();
                 else if (ctrl)
-                    DebugEnemies(redMoon: false);
+                    DebugActions.Enemies(redMoon: false);
                 else if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
-                {
-                    var n = 0;
-                    foreach (var w in GameAccess.FindAll<Wall>())
-                    {
-                        var d = w != null ? w._damageable : null;
-                        if (d == null || d.isDead)
-                            continue;
-                        d.hitPoints = 1;
-                        n++;
-                    }
-                    RogueLog.Info($"Debug: {n} walls set to 1 hp");
-                    RunManager.Push($"调试：{n} 座城墙血量设为 1", Color.cyan);
-                }
+                    DebugActions.WallsToOneHp();
                 else
-                {
-                    UnitSpawner.SpawnNearPlayer("Archer", 1);
-                    RunManager.Push("调试：生成 1 名弓箭手", Color.cyan);
-                }
+                    DebugActions.SpawnArcher();
             }
             if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F11)
                 && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
                 && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))
-                DebugEnemies(redMoon: true);
+                DebugActions.Enemies(redMoon: true);
 
             var f6Ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             var f6Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && Input.GetKeyDown(KeyCode.F6))
+            var f6Alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && f6Alt && Input.GetKeyDown(KeyCode.F6))
+                VeteranLook.SelfTest();
+            else if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Shift && Input.GetKeyDown(KeyCode.F6))
                 RunManager.DebugSimulateDrafts(200);
-            else if (Input.GetKeyDown(KeyCode.F6))
+            else if (Plugin.DebugHotkeys.Value && f6Ctrl && f6Alt && !f6Shift && Input.GetKeyDown(KeyCode.F6))
+            {
+                Plugin.Cfg?.Reload();
+                RunManager.DebugSetCardStacks(Plugin.SetCardStacks?.Value);
+            }
+            else if (Plugin.DebugHotkeys.Value && f6Alt && f6Shift && !f6Ctrl && Input.GetKeyDown(KeyCode.F6))
+                Systems.RandomSchool.SelfTest();
+            else if (Input.GetKeyDown(KeyCode.F6) && !f6Ctrl && !f6Alt)
             {
                 _showDetails = !_showDetails;
                 _detailsLine = 0;
@@ -273,13 +319,25 @@ namespace KingdomRogue.UI
             }
 
             // J3: every offer (draft, heirloom) is mandatory: it cannot be collapsed (F7 no longer does anything), skipped or saved for later.
+            if (NegativeEffects.NoticePending && NoticeConfirmKey())
+            {
+                NegativeEffects.ConfirmNotice();
+                return;
+            }
             if (RunManager.OfferOpen)
             {
+                NudgeFocus(RunManager.Run.CurrentOffer.Count);
+                if (ConfirmKey())
+                {
+                    RunManager.Pick(Mathf.Clamp(GamepadInput.CardFocus, 0, Math.Max(0, RunManager.Run.CurrentOffer.Count - 1)), "keyboard");
+                    StatApplier.ForceNextTick();
+                    return;
+                }
                 for (var i = 0; i < RunManager.Run.CurrentOffer.Count && i < RunManager.MaxOfferSize; i++)
                 {
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                     {
-                        RunManager.Pick(i);
+                        RunManager.Pick(i, "keyboard");
                         StatApplier.ForceNextTick();
                         return;
                     }
@@ -289,14 +347,22 @@ namespace KingdomRogue.UI
             }
             else if (NegativeEffects.ChoiceOpen && !ChoiceLocked)
             {
+                NudgeFocus(RunManager.Run.NegativeChoice.Count);
+                if (ConfirmKey())
+                {
+                    NegativeEffects.Choose(Mathf.Clamp(GamepadInput.CardFocus, 0, RunManager.Run.NegativeChoice.Count - 1), "keyboard");
+                    return;
+                }
                 for (var i = 0; i < RunManager.Run.NegativeChoice.Count; i++)
                 {
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                     {
-                        NegativeEffects.Choose(i);
+                        NegativeEffects.Choose(i, "keyboard");
                         return;
                     }
                 }
+                if (Input.GetKeyDown(KeyCode.R))
+                    NegativeEffects.RerollChoice();
             }
 
             if (Plugin.DebugHotkeys.Value)
@@ -306,15 +372,18 @@ namespace KingdomRogue.UI
                 {
                     var ctrlDown = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                     var altDown = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-                    if (ctrlDown && shiftDown)
+                    if (ctrlDown && altDown && shiftDown)
+                        RunManager.DebugPlaytestBatch();
+                    else if (ctrlDown && altDown && !shiftDown)
                     {
-                        var p = GameAccess.MainPlayer();
-                        var taken = p == null ? 0 : GameAccess.TakeCoins(p, GameAccess.Coins(p));
-                        RogueLog.Info($"Debug: emptied purse ({taken} coins)");
-                        RunManager.Push($"调试：清空钱袋（{taken} 金币）", Color.cyan);
+                        Plugin.Cfg?.Reload();
+                        NegativeEffects.DebugGrant(Plugin.GrantNegatives?.Value);
+                        RunManager.Push("调试：已按配置加上负面层数", Color.cyan);
                     }
+                    else if (ctrlDown && shiftDown)
+                        DebugActions.EmptyPurse();
                     else if (ctrlDown)
-                        DebugTeleport();
+                        DebugActions.Teleport();
                     else if (shiftDown)
                         NegativeEffects.DebugDraw(NegativeKind.Periodic);
                     else if (altDown)
@@ -327,15 +396,15 @@ namespace KingdomRogue.UI
                     RunManager.DebugOfferHighTier();
                 if (Input.GetKeyDown(KeyCode.F11))
                 {
+                    var altF11 = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
                     if (shiftDown && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))
-                        DebugForceUpgradeNearest();
+                        DebugActions.ForceUpgradeNearest();
+                    else if (shiftDown && altF11)
+                        DamageHooks.DebugBloodMail();
                     else if (shiftDown)
                         RunManager.DebugDumpStats();
                     else if (!Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
-                    {
-                        StructureManager.PlaceAtPlayer(StructureKind.Brazier);
-                        RunManager.Push("调试：在君主脚下建造了烽火台（夜间灼烧附近敌人）", Color.cyan);
-                    }
+                        DebugActions.PlaceBrazier();
                 }
                 var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
@@ -344,14 +413,22 @@ namespace KingdomRogue.UI
                     RunManager.DebugOfferConfigured();
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F9))
                 {
-                    GameAccess.GiveCoins(GameAccess.MainPlayer(), 50);
-                    RogueLog.Info("Debug: +50 coins");
+                    if (alt)
+                        DebugActions.AddGems(3);
+                    else
+                        DebugActions.AddCoins(50);
                 }
                 if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F2))
                     VoyageEffects.DebugSail();
+                if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F2))
+                    Promotions.DebugCrossOnce();
+                if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F4))
+                    StatApplier.DebugHarvestCap();
                 if (Input.GetKeyDown(KeyCode.F3))
                 {
-                    if (ctrl && shift)
+                    if (alt && shift && !ctrl)
+                        FeasibilityProbe.PromoteNearest();
+                    else if (ctrl && shift)
                         VoyageEffects.DebugSpawnCrew();
                     else if (ctrl)
                         VoyageEffects.DebugSummon();
@@ -361,11 +438,7 @@ namespace KingdomRogue.UI
                         VoyageEffects.DebugLaunchBoat();
                 }
                 if (ctrl && shift && !alt && Input.GetKeyDown(KeyCode.F12))
-                {
-                    UnitSpawner.SpawnNearPlayer("Farmer", 1);
-                    RogueLog.Info("Debug: spawned 1 farmer near the monarch (peasant promoted to Farmer)");
-                    RunManager.Push("调试：在君主身边生成 1 名农民（需要农舍才会开垦农田）", Color.cyan);
-                }
+                    DebugActions.SpawnFarmer();
                 if (ctrl && alt && Input.GetKeyDown(KeyCode.F12))
                     HarvestBond.DebugSpawn(armor: shift);
                 if (ctrl && shift && Input.GetKeyDown(KeyCode.F7))
@@ -380,11 +453,52 @@ namespace KingdomRogue.UI
                     HuntEffects.SpawnRabbits(RunManager.Stats, true);
                 if (alt && !ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
                     HuntEffects.SpawnDeer(RunManager.Stats, true);
+                if (alt && shift && !ctrl && Input.GetKeyDown(KeyCode.F9))
+                    HuntEffects.DebugFurCap();
                 if (ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
-                {
-                    StructureManager.ResetForRunEnd();
-                    RunManager.ResetRunManually();
-                }
+                    DebugActions.ResetRun();
+            }
+        }
+
+        private static bool PlainKey() =>
+            !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)
+            && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift)
+            && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt);
+
+        private static void NudgeFocus(int count)
+        {
+            if (count <= 0 || !PlainKey())
+                return;
+            var left = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A);
+            var right = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D);
+            if (left)
+                GamepadInput.CardFocus = Math.Max(0, GamepadInput.CardFocus - 1);
+            if (right)
+                GamepadInput.CardFocus = Math.Min(count - 1, GamepadInput.CardFocus + 1);
+        }
+
+        private static bool ConfirmKey() =>
+            PlainKey() && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter));
+
+        private static bool NoticeConfirmKey() =>
+            ConfirmKey() || (Input.GetMouseButtonDown(0));
+
+        private void DrawNotice()
+        {
+            var text = NegativeEffects.NoticeText ?? "";
+            var w = Px(720);
+            var h = Px(160);
+            var rect = new Rect((Screen.width - w) / 2f, Px(180), w, h);
+            Fill(rect, _fillPanel);
+            GUI.Label(new Rect(rect.x + Px(16), rect.y + Px(16), rect.width - Px(32), Px(80)),
+                $"<color=#FF8A65>{text}</color>", _body);
+            GUI.Label(new Rect(rect.x + Px(16), rect.y + Px(100), rect.width - Px(32), Px(40)),
+                "<color=#BDBDBD>效果已经生效。按空格、回车或点击此处继续。</color>", _small);
+            var ev = Event.current;
+            if (ev != null && ev.type == EventType.MouseDown && ev.button == 0 && Contains(rect, ev.mousePosition))
+            {
+                ev.Use();
+                NegativeEffects.ConfirmNotice();
             }
         }
 
@@ -427,6 +541,13 @@ namespace KingdomRogue.UI
                 return;
             }
 
+            if (NegativeEffects.NoticePending)
+            {
+                if (GamepadInput.Confirm)
+                    NegativeEffects.ConfirmNotice();
+                return;
+            }
+
             if (NegativeEffects.ChoiceOpen)
             {
                 var count = RunManager.Run.NegativeChoice.Count;
@@ -441,6 +562,8 @@ namespace KingdomRogue.UI
                     GamepadInput.Pulse();
                     NegativeEffects.Choose(index);
                 }
+                if (GamepadInput.Reroll && !ChoiceLocked)
+                    NegativeEffects.RerollChoice();
                 return;
             }
 
@@ -455,7 +578,7 @@ namespace KingdomRogue.UI
                     var index = GamepadInput.CardFocus;
                     GamepadInput.ResetFocus();
                     GamepadInput.Pulse();
-                    RunManager.Pick(index);
+                    RunManager.Pick(index, "pad");
                     StatApplier.ForceNextTick();
                     return;
                 }
@@ -489,119 +612,6 @@ namespace KingdomRogue.UI
                     RunManager.LastResult = null;
                 if (GamepadInput.Back)
                     GamepadInput.ExitManual();
-            }
-        }
-
-        private static void DebugForceUpgradeNearest()
-        {
-            var player = GameAccess.MainPlayer();
-            if (player == null)
-                return;
-            var px = player.transform.position.x;
-            PayableUpgrade best = null;
-            var bestDist = 6f;
-            foreach (var u in GameAccess.FindAll<PayableUpgrade>())
-            {
-                if (u == null || !u.HasUpgrade())
-                    continue;
-                var dist = Mathf.Abs(u.transform.position.x - px);
-                if (dist < bestDist)
-                {
-                    best = u;
-                    bestDist = dist;
-                }
-            }
-            if (best == null)
-            {
-                RunManager.Push("调试：君主 6 格内没有可升级的建筑", Color.cyan);
-                return;
-            }
-            var name = best.name;
-            var bx = best.transform.position.x;
-            // Pay() reads the paying player (interactingPlayer); nobody is paying outside the kingdom, which threw a NullReferenceException.
-            Player prevPayer = null;
-            try
-            {
-                prevPayer = best.interactingPlayer;
-                if (prevPayer == null)
-                    best.interactingPlayer = player;
-            }
-            catch { }
-            try { best.UpgradeNow(); }
-            catch (System.Exception ex)
-            {
-                bool gone;
-                try { gone = best == null || !best.gameObject.activeInHierarchy || !best.HasUpgrade(); }
-                catch { gone = true; }
-                RogueLog.Warn($"UpgradeNow {name}@{bx:F1}: {ex.GetType().Name}: {ex.Message} (upgrade {(gone ? "still happened" : "did not happen")})");
-                if (!gone)
-                {
-                    RunManager.Push($"调试：强制升级 {name} 失败（见日志）", Color.cyan);
-                    return;
-                }
-            }
-            try
-            {
-                if (best != null && prevPayer == null)
-                    best.interactingPlayer = null;
-            }
-            catch { }
-            RogueLog.Info($"Debug: force-upgraded {name} at x={bx:F1}");
-            RunManager.Push($"调试：强制升级 {name}", Color.cyan);
-        }
-
-        private static void DebugTeleport()
-        {
-            Plugin.Cfg.Reload();
-            var player = GameAccess.MainPlayer();
-            if (player == null)
-                return;
-            var x = Plugin.TeleportX.Value;
-            var pos = player.transform.position;
-            player.transform.position = new Vector3(x, pos.y, pos.z);
-            RogueLog.Info($"Debug: teleported king {pos.x:F1} -> {x:F1}");
-            RunManager.Push($"调试：传送到 x={x:F0}", Color.cyan);
-        }
-
-        private static void DebugEnemies(bool redMoon)
-        {
-            try
-            {
-                var enemies = GameAccess.Mgr?.enemies;
-                if (enemies == null)
-                    return;
-                if (redMoon)
-                {
-                    enemies.RecvRedMoonStart();
-                    RunManager.Push("调试：强制开启血月", Color.cyan);
-                }
-                else
-                {
-                    var waves = Resources.FindObjectsOfTypeAll<Wave>();
-                    Wave pick = null;
-                    foreach (var w in waves)
-                    {
-                        if (w.type != WaveType.Regular)
-                            continue;
-                        if (pick == null || w.name == "Regular")
-                            pick = w;
-                    }
-                    if (pick != null)
-                    {
-                        enemies.SpawnWaveImmediate(pick);
-                        RunManager.Push($"调试：刷出一波敌人（{pick.name}）", Color.cyan);
-                    }
-                    else
-                    {
-                        enemies.SpawnRetaliation();
-                        RunManager.Push("调试：没有找到普通波次，尝试反击波", Color.cyan);
-                    }
-                }
-                RogueLog.Info($"Debug enemies redMoon={redMoon}");
-            }
-            catch (System.Exception ex)
-            {
-                RogueLog.Warn("Debug enemies failed: " + ex.Message);
             }
         }
 
@@ -716,7 +726,9 @@ namespace KingdomRogue.UI
 
         private void OnGUI()
         {
+            HitchProbe.Start();
             OnGuiMain();
+            HitchProbe.Mark(HitchProbe.Gui);
             try
             {
                 if (GamepadInput.Active)
@@ -749,31 +761,40 @@ namespace KingdomRogue.UI
                     return;
                 EnsureStyles();
                 DrawToasts();
+                DrawRandomNotices();
                 if (!RunManager.HasRun)
                     return;
+                if (DebugPanel.TakeClick())
+                {
+                    DebugPanel.Draw();
+                    return;
+                }
                 DrawHud();
                 // The legacy shop covers everything else while it is open.
                 if (RunManager.LegacyPanelOpen)
                 {
                     LegacyPanel.Draw();
+                    DebugPanel.Draw();
                     return;
                 }
                 // The crown selection (after the legacy shop, before the first draft) covers everything too.
                 if (RunManager.CrownPanelOpen)
                 {
                     CrownPanel.Draw();
+                    DebugPanel.Draw();
                     return;
                 }
-                // J3: every offer (and the 先见 choice) is mandatory; the details panel (Y / F6) never covers it.
-                var modal = RunManager.OfferOpen || NegativeEffects.ChoiceOpen;
-                if (_showDetails && modal)
-                    DrawDetails();
+                // 抽卡、先见画在顶栏下面。F6 再画在它们下面，两边都不互相盖住。
+                _modalBottom = 0f;
                 if (RunManager.OfferOpen)
                     DrawDraft();
                 else if (NegativeEffects.ChoiceOpen)
                     DrawForesight();
-                if (_showDetails && !modal)
+                if (NegativeEffects.NoticePending)
+                    DrawNotice();
+                if (_showDetails)
                     DrawDetails();
+                DebugPanel.Draw();
             }
             catch (Exception ex)
             {
@@ -935,6 +956,34 @@ namespace KingdomRogue.UI
             GUI.color = Color.white;
         }
 
+        private GUIStyle _noticeStyle;
+
+        private void DrawRandomNotices()
+        {
+            var list = Systems.RandomSchool.Notices;
+            if (list.Count == 0)
+                return;
+            _noticeStyle ??= new GUIStyle(_body)
+            {
+                wordWrap = true,
+                alignment = TextAnchor.UpperLeft,
+                fontSize = (int)Mathf.Max(16, Px(18)),
+                richText = true,
+            };
+            var y = Px(78);
+            foreach (var n in list)
+            {
+                var text = n.Text + $"\n<color=#FFE082>还剩 {Mathf.CeilToInt(Mathf.Max(0f, n.Left))} 秒（游戏暂停不计时）</color>";
+                var h = Mathf.Max(Px(84), Mathf.RoundToInt(_noticeStyle.CalcHeight(new GUIContent(StripColor(text)), Px(760)) + Px(18)));
+                var rect = new Rect(Px(20), y, Px(780), h);
+                Fill(rect, _fillPanel);
+                GUI.color = new Color(0.85f, 0.75f, 1f);
+                GUI.Label(new Rect(rect.x + Px(12), rect.y + Px(8), rect.width - Px(24), rect.height - Px(12)), text, _noticeStyle);
+                GUI.color = Color.white;
+                y += h + Px(8);
+            }
+        }
+
         private static bool _choiceWasOpen;
         private static float _choiceOpenedAt = -100f;
         private static bool ChoiceLocked => Time.realtimeSinceStartup < _choiceOpenedAt + RunManager.OfferLockSeconds;
@@ -972,13 +1021,17 @@ namespace KingdomRogue.UI
 
             var titleH = Px(34);
             var hintH = Px(24);
-            var y0 = Px(30) + titleH + hintH + Px(8);
-            Fill(new Rect(x0 - Px(16), Px(22), totalW + Px(32), y0 - Px(22) + cardH + Px(40)), _fillPanel);
+            var panelTop = HudBottom() + Px(8);
+            var y0 = panelTop + Px(8) + titleH + hintH + Px(8);
+            Fill(new Rect(x0 - Px(16), panelTop, totalW + Px(32), y0 - panelTop + cardH + Px(40)), _fillPanel);
             var queued = RunManager.Run.NegativeQueue.Count;
-            GUI.Label(new Rect(x0, Px(28), totalW, titleH),
+            var reroll = NegativeEffects.CanRerollChoice
+                ? $"R 重抽 ×{RunManager.Run.RerollCharges} · {NegativeEffects.RerollCost} 金"
+                : $"<color=#9E9E9E>R 重抽需要 2 次、{NegativeEffects.RerollCost} 金</color>";
+            GUI.Label(new Rect(x0, panelTop + Px(6), totalW, titleH),
                 $"<color=#FF8A65>先见：从两个负面效果中选一个承受</color>", _title);
-            GUI.Label(new Rect(x0, Px(28) + titleH, totalW, hintH),
-                $"<color=#BDBDBD>游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}　｜　按 1-{n} 或点击卡片</color>", _smallCenter);
+            GUI.Label(new Rect(x0, panelTop + Px(6) + titleH, totalW, hintH),
+                $"<color=#BDBDBD>游戏已暂停{(queued > 0 ? $"，之后还有 {queued} 次" : "")}　｜　按 1-{n} 或点击卡片　｜　{reroll}</color>", _smallCenter);
 
             var ev = Event.current;
             for (var i = 0; i < n; i++)
@@ -988,7 +1041,7 @@ namespace KingdomRogue.UI
                     continue;
                 var rect = new Rect(cardsX0 + i * (cardW + gap), y0, cardW, cardH);
                 var hover = ev != null && Contains(rect, ev.mousePosition);
-                var padFocus = GamepadInput.Active && i == GamepadInput.CardFocus;
+                var padFocus = i == GamepadInput.CardFocus;
                 Fill(rect, hover || padFocus ? _fillCardHover : _fillCard);
                 if (padFocus)
                     GamepadInput.DrawFocusFrame(rect);
@@ -1009,13 +1062,23 @@ namespace KingdomRogue.UI
                 if (hover && ev.type == EventType.MouseDown && ev.button == 0 && !ChoiceLocked)
                 {
                     ev.Use();
-                    NegativeEffects.Choose(i);
+                    NegativeEffects.Choose(i, "mouse");
                     return;
                 }
             }
 
-            GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
-                "<color=#9E9E9E>来自传承「先见」：必须选一个，不能跳过。F6 / Y 可先看详情。</color>", _smallCenter);
+            GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(40)),
+                "<color=#9E9E9E>来自传承「先见」：必须选一个，不能跳过。方向键或 A/D 切换，空格或回车确认，也可以点击。F6 / Y 可先看详情。</color>", _smallCenter);
+            _modalBottom = y0 + cardH + Px(52);
+        }
+
+        /// <summary>顶栏（有背包时含第二行）的下沿。抽卡面板从这里再往下画。</summary>
+        private float HudBottom()
+        {
+            var bottom = Px(10) + Px(28);
+            if (StructureManager.BackpackTotal > 0)
+                bottom = Px(34) + Px(28);
+            return bottom;
         }
 
         private void DrawDraft()
@@ -1029,7 +1092,7 @@ namespace KingdomRogue.UI
             var totalW = Mathf.Max(cardsW, Px(960));
             var x0 = (Screen.width - totalW) / 2f;
             var cardsX0 = (Screen.width - cardsW) / 2f;
-            var y0 = Px(70);
+            var y0 = HudBottom() + Px(56);
 
             Fill(new Rect(x0 - Px(16), y0 - Px(48), totalW + Px(32), cardH + Px(96)), _fillPanel);
             string title;
@@ -1058,10 +1121,11 @@ namespace KingdomRogue.UI
                 DrawCard(rect, i, def, run);
             }
 
-            GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(24)),
+            GUI.Label(new Rect(x0, y0 + cardH + Px(8), totalW, Px(40)),
                 run.OfferIsHeirloom
-                    ? "<color=#9E9E9E>来自传承「传家宝」的额外选择，选完后才进入第一次正常抽卡。必须选择，游戏已暂停。</color>"
-                    : "<color=#9E9E9E>抽卡必须选择：不能收起或跳过，全部选完后游戏自动恢复。可以点击卡片，Esc 打开暂停菜单，F6 / Y 看详情。背包建筑选完后再放。</color>", _small);
+                    ? "<color=#9E9E9E>来自传承「传家宝」的额外选择。方向键或 A/D 切换，空格或回车确认，也可以点击。</color>"
+                    : "<color=#9E9E9E>抽卡必须选择。方向键或 A/D 切换，空格或回车确认，也可以点击。Esc 打开暂停菜单，F6 / Y 看详情。</color>", _small);
+            _modalBottom = y0 + cardH + Px(52);
         }
 
         [HideFromIl2Cpp]
@@ -1069,8 +1133,18 @@ namespace KingdomRogue.UI
         {
             var ev = Event.current;
             var hover = ev != null && Contains(rect, ev.mousePosition);
-            var padFocus = GamepadInput.Active && GamepadInput.UiOfferShown && index == GamepadInput.CardFocus;
+            var padFocus = index == GamepadInput.CardFocus;
             Fill(rect, hover || padFocus ? _fillCardHover : _fillCard);
+            if (def.IsKing)
+            {
+                var gold = new Color(1f, 0.78f, 0.22f, 1f);
+                GUI.color = gold;
+                Fill(new Rect(rect.x - Px(4), rect.y - Px(4), rect.width + Px(8), Px(6)), _fillSolid);
+                Fill(new Rect(rect.x - Px(4), rect.y + rect.height - Px(2), rect.width + Px(8), Px(6)), _fillSolid);
+                Fill(new Rect(rect.x - Px(4), rect.y, Px(6), rect.height), _fillSolid);
+                Fill(new Rect(rect.x + rect.width - Px(2), rect.y, Px(6), rect.height), _fillSolid);
+                GUI.color = Color.white;
+            }
             if (padFocus)
                 GamepadInput.DrawFocusFrame(rect);
 
@@ -1105,18 +1179,23 @@ namespace KingdomRogue.UI
                 $"{UpgradeCatalog.SchoolLabel(def)} · {UpgradeCatalog.TierName(def.Tier)} · <color={rarityColor}>{UpgradeCatalog.RarityName(def.Rarity)}</color> · {level}{tag}", _small);
 
             GUI.Label(new Rect(inner.x, inner.y + Px(56), inner.width, Px(90)), def.Desc(next), _body);
-
-            var unlocks = CardRules.UnlockedBy(def, run.Picks);
-            if (unlocks.Count > 0)
+            var kingHint = CardRules.SecondKingHint(run.Picks, def);
+            if (!string.IsNullOrEmpty(kingHint))
+                GUI.Label(new Rect(inner.x, inner.y + Px(146), inner.width, Px(48)), $"<color=#FFE082>{kingHint}</color>", _small);
+            else
             {
-                var names = string.Join("、", unlocks.Take(3).Select(u => u.Name)) + (unlocks.Count > 3 ? $" 等 {unlocks.Count} 张" : "");
-                GUI.Label(new Rect(inner.x, inner.y + Px(146), inner.width, Px(70)), $"<color=#FF9E40>◆ 解锁：{names}</color>", _small);
+                var unlocks = CardRules.UnlockedBy(def, run.Picks);
+                if (unlocks.Count > 0)
+                {
+                    var names = string.Join("、", unlocks.Take(3).Select(u => u.Name)) + (unlocks.Count > 3 ? $" 等 {unlocks.Count} 张" : "");
+                    GUI.Label(new Rect(inner.x, inner.y + Px(146), inner.width, Px(70)), $"<color=#FF9E40>◆ 解锁：{names}</color>", _small);
+                }
             }
 
             if (hover && ev.type == EventType.MouseDown && ev.button == 0)
             {
                 ev.Use();
-                RunManager.Pick(index);
+                RunManager.Pick(index, "mouse");
                 StatApplier.ForceNextTick();
             }
         }
@@ -1124,7 +1203,12 @@ namespace KingdomRogue.UI
         private void DrawDetails()
         {
             var run = RunManager.Run;
-            var rect = new Rect(Px(12), Px(44), Px(720), Screen.height - Px(90));
+            var modal = RunManager.OfferOpen || NegativeEffects.ChoiceOpen;
+            var top = modal ? Mathf.Max(Px(44), _modalBottom + Px(8)) : Px(44);
+            // 手柄提示条画在最后，高约 50。翻页提示留在它上面。
+            var foot = GamepadInput.Active ? Px(120) : Px(90);
+            var height = Mathf.Max(Px(140), Screen.height - top - foot);
+            var rect = new Rect(Px(12), top, modal ? Screen.width - Px(24) : Px(720), height);
             Fill(rect, _fillPanel);
 
             var sb = new StringBuilder();
@@ -1189,11 +1273,12 @@ namespace KingdomRogue.UI
                 var owned2 = LegacyShop.OwnedSummary();
                 sb.AppendLine($"      <color=#9E9E9E>已购：{(owned2.Count > 0 ? string.Join("，", owned2) : "无")}（只读，传承商店只在新王朝开始时开放）</color>");
                 if (!string.IsNullOrEmpty(run.PreferredSchool))
-                    sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{(Enum.TryParse<School>(run.PreferredSchool, out var ps) ? UpgradeCatalog.SchoolName(ps) : run.PreferredSchool)}　王卡上限 {CardRules.KingCap}</color>");
+                    sb.AppendLine($"      <color=#9E9E9E>本王朝偏好流派：{CardRules.FusionPrefText(CardRules.FusionPrefOf(run.PreferredSchool))}　王卡上限 {CardRules.KingCap}</color>");
             }
             sb.AppendLine(TreasuryBank.DetailLine());
             sb.AppendLine($"<b>王冠</b>：{DifficultyManager.HudText()}　<color=#9E9E9E>等级效果见「负面效果」页</color>");
             sb.AppendLine($"<b>击杀</b>：{run.Kills}");
+            sb.AppendLine(DamageHooks.ExpectationText());
 
             var pageText = sb.ToString();
             if (_detailsPage == 1)
@@ -1221,6 +1306,12 @@ namespace KingdomRogue.UI
             if (lines.Length > visible)
                 GUI.Label(new Rect(rect.x + Px(12), rect.y + rect.height - Px(30), rect.width - Px(24), rowH),
                     $"<color=#9E9E9E>PageUp / PageDown 翻页（{_detailsLine + 1}-{Math.Min(lines.Length, _detailsLine + visible)} / {lines.Length}）</color>", _detailsStyle);
+            if (modal && !_uiLayoutLogged)
+            {
+                _uiLayoutLogged = true;
+                var hintY = rect.y + rect.height - Px(30);
+                RogueLog.Info($"[ui] hudBottom={HudBottom():0} modalBottom={_modalBottom:0} details={rect.y:0}-{rect.yMax:0} hint={hintY:0} screen={Screen.height} padBar={GamepadInput.Active}");
+            }
         }
 
         private static string KindName(string kind) => kind switch

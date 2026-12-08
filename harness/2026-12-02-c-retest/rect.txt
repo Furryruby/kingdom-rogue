@@ -1,0 +1,36 @@
+go 2026-12-02T10:20:59.3281104+08:00
+0 dead
+1 pid=49252 hwnd=0 iconic=False rect=0,0,0,0 title=
+2 pid=49252 hwnd=399786 iconic=False rect=177,177,1169,694 title=BepInEx 6.0.0-be.793 - KingdomTwoCrowns
+3 pid=49252 hwnd=399786 iconic=False rect=177,177,1169,694 title=BepInEx 6.0.0-be.793+dbc82f05b8ea34833de5b6a723eb60dd8398e0b1 - KingdomTwoCrowns
+4 pid=49252 hwnd=399786 iconic=False rect=177,177,1169,694 title=BepInEx 6.0.0-be.793+dbc82f05b8ea34833de5b6a723eb60dd8398e0b1 - KingdomTwoCrowns
+5 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+6 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+7 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+8 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+9 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+10 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+10 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+11 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+11 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+12 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+12 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+13 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+13 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+14 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+14 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+15 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+15 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+16 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+16 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+17 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+17 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+18 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+18 pid=52760 hwnd=0 iconic=False rect=0,0,0,0 title=
+19 pid=49252 hwnd=924160 iconic=False rect=0,0,1707,1067 title=KingdomTwoCrowns
+20 dead
+21 dead
+22 dead
+23 dead
+24 dead
+done

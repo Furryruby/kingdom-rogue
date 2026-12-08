@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using HarmonyLib;
 using KingdomRogue.Core;
 using KingdomRogue.Data;
@@ -72,11 +73,17 @@ namespace KingdomRogue.Systems
         {
             if (stats.InterestPct > 0f)
             {
-                // K26: both monarchs' purses (main + spare purse at level III+) earn one interest together, capped once, paid into the treasury.
-                var coins = 0;
-                foreach (var player in GameAccess.ActivePlayers())
-                    coins += SynergyEffects.InterestBase(player);
-                var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(coins * stats.InterestPct));
+                // Solo: one purse. Coop: both purses summed, then ×½, same cap, still paid into the treasury.
+                var players = GameAccess.ActivePlayers().Where(p => p != null).ToList();
+                var b0 = players.Count > 0 ? SynergyEffects.InterestBase(players[0]) : 0;
+                var b1 = players.Count > 1 ? SynergyEffects.InterestBase(players[1]) : 0;
+                var coop = players.Count >= 2;
+                var raw = coop ? (b0 + b1) * stats.InterestPct * 0.5f : b0 * stats.InterestPct;
+                var interest = Mathf.Min(stats.InterestCap, Mathf.FloorToInt(raw));
+                if (coop)
+                    RogueLog.Info($"[bank] interest coop base={b0}+{b1} rate={stats.InterestPct * 100f:0.#}%x0.5 -> {interest} (cap {stats.InterestCap})");
+                else
+                    RogueLog.Info($"[bank] interest base={b0} rate={stats.InterestPct * 100f:0.#}% -> {interest} (cap {stats.InterestCap})");
                 if (interest > 0)
                 {
                     TreasuryBank.AddInterest(interest);

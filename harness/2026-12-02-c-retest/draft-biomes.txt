@@ -1,0 +1,31 @@
+[Info   :KingdomRogue] Card filtered by biome: siege_ninja (biome=原版(橡树桦树))
+[Info   :KingdomRogue] Card filtered by biome: siege_berserker (biome=原版(橡树桦树))
+[Info   :KingdomRogue] Card filtered by biome: fus_navygun (biome=原版(橡树桦树))
+[Info   :KingdomRogue] Card filtered by biome: fus_pitchfork (biome=原版(橡树桦树))
+[Info   :KingdomRogue] [draftsim] 200 offers, picks=15: hunt_training=19 war_arrow=19 voy_supply=18 unit_militia=17 wall_mend=17 knight_squire=17 hunt_instinct=16 siege_oil=15 eco_harvest=15 war_rapid=14 eco_windfall=13 hunt_fur=13 voy_shipwright=13 hunt_migration=13 war_wall=12 war_siege=12 voy_searoute=11 unit_merc=11 blood_bounty=11 build_bless_knight=10 eco_refuge=10 war_range=10 knight_shieldwall=10 knight_volley=10 war_steed=10 build_bless_archer=9 siege_works=9 eco_dice=9 blood_omen=8 harvest_market=8 harvest_lumber=8 struct_brazier=7 blood_frenzy=7 eco_guild=7 war_armor=7 eco_tax=7 fus_craftsmen=7 blood_rampart=6 fus_militia=6 build_stone=6 voy_veterans=5 eco_gems=5 fus_sappers=5 knight_promote=5 blood_pact=5 blood_laststand=5 fus_fortress=5 blood_mail=5 fus_huntereye=5 fus_arrownight=5 fus_royalcity=5 fus_artillery=5 voy_landing=5 knight_charge=5 fus_thorns=5 fus_firerain=4 voy_fleet=4 fus_scorch=4 fus_crusade=4 fus_loneking=4 blood_sacrifice=4 fus_migration=4 fus_drive=4 fus_navyarcher=4 fus_tamer=4 unit_marksman=4 struct_banner=4 blood_gift=3 fus_horsearcher=3 struct_barracks=3 fus_estate=3 fus_bounty=3 fus_sniper=2 fus_martyr=2 fus_expedition=2 fus_siegeknight=2 fus_usurp=2 fus_bloodhunt=2 fus_parapet=2 war_knight=1
+[Info   :KingdomRogue] [draftsim] current map: biome=原版(橡树桦树) units=[Catapult,Ballista,Pikeman,Bomb]
+[Info   :KingdomRogue] [draftsim/biome] biome=0 原版(橡树桦树) units=Catapult, Ballista, Pikeman, Bomb: war_siege=14 siege_catapult=0 siege_ninja=0 siege_berserker=0 siege_works=12 fus_navygun=0 fus_pitchfork=0 fus_artillery=1
+[Info   :KingdomRogue] Card filtered by biome: siege_berserker (biome=Shogun)
+[Info   :KingdomRogue] [draftsim/biome] biome=1 Shogun units=Catapult, Ballista, Pikeman, Bomb, Ninja: war_siege=13 siege_catapult=0 siege_ninja=11 siege_berserker=0 siege_works=15 fus_navygun=2 fus_pitchfork=0 fus_artillery=1
+[Info   :KingdomRogue] Card filtered by biome: siege_ninja (biome=Dead Lands)
+[Info   :KingdomRogue] Card filtered by biome: siege_berserker (biome=Dead Lands)
+[Info   :KingdomRogue] Card filtered by biome: fus_navygun (biome=Dead Lands)
+[Info   :KingdomRogue] Card filtered by biome: fus_pitchfork (biome=Dead Lands)
+[Info   :KingdomRogue] [draftsim/biome] biome=2 Dead Lands units=Catapult, Ballista, Pikeman, Bomb: war_siege=11 siege_catapult=0 siege_ninja=0 siege_berserker=0 siege_works=13 fus_navygun=0 fus_pitchfork=0 fus_artillery=3
+[Info   :KingdomRogue] Card filtered by biome: war_siege (biome=Norse Lands)
+[Info   :KingdomRogue] Card filtered by biome: siege_ninja (biome=Norse Lands)
+[Info   :KingdomRogue] Card filtered by biome: siege_works (biome=Norse Lands)
+[Info   :KingdomRogue] Card filtered by biome: fus_navygun (biome=Norse Lands)
+[Info   :KingdomRogue] Card filtered by biome: fus_pitchfork (biome=Norse Lands)
+[Info   :KingdomRogue] [draftsim/biome] biome=3 Norse Lands units=Bomb, Berserker, Ghost: war_siege=0 siege_catapult=0 siege_ninja=0 siege_berserker=9 siege_works=0 fus_navygun=0 fus_pitchfork=0 fus_artillery=5
+[Info   :KingdomRogue] Card filtered by biome: siege_ninja (biome=80s)
+[Info   :KingdomRogue] Card filtered by biome: siege_berserker (biome=80s)
+[Info   :KingdomRogue] Card filtered by biome: fus_navygun (biome=80s)
+[Info   :KingdomRogue] Card filtered by biome: fus_pitchfork (biome=80s)
+[Info   :KingdomRogue] [draftsim/biome] biome=4 80s units=Catapult, Ballista, Pikeman, Bomb: war_siege=11 siege_catapult=0 siege_ninja=0 siege_berserker=0 siege_works=17 fus_navygun=0 fus_pitchfork=0 fus_artillery=3
+[Info   :KingdomRogue] Card filtered by biome: siege_ninja (biome=Call of Olympus)
+[Info   :KingdomRogue] Card filtered by biome: siege_berserker (biome=Call of Olympus)
+[Info   :KingdomRogue] Card filtered by biome: fus_navygun (biome=Call of Olympus)
+[Info   :KingdomRogue] Card filtered by biome: fus_pitchfork (biome=Call of Olympus)
+[Info   :KingdomRogue] [draftsim/biome] biome=5 Call of Olympus units=Catapult, Ballista, Pikeman, Ghost: war_siege=9 siege_catapult=0 siege_ninja=0 siege_berserker=0 siege_works=4 fus_navygun=0 fus_pitchfork=0 fus_artillery=3
+[Info   :KingdomRogue] [draftsim] guarded cards: eco_compound(needs eco_interest: missing, appeared 0); hunt_stag(needs hunt_herd: missing, appeared 0); build_iron(needs build_stone: missing, appeared 0); fus_crownsac(needs war_ward: missing, appeared 0); king_islandlog(needs king_searuler: missing, appeared 0); king_goldtouch(needs king_empire: missing, appeared 0); king_granary(needs king_population: missing, appeared 0); king_totem(needs king_forest: missing, appeared 0); king_volley(needs king_iron: missing, appeared 0); king_eternal(needs king_architect: owned, appeared 0); king_excalibur(needs king_roundtable: owned, appeared 0); king_doomcannon(needs king_arsenal: missing, appeared 0); king_dynasty(needs king_destiny: missing, appeared 0)

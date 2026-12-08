@@ -26,8 +26,8 @@ namespace KingdomRogue.Systems
     internal static class SynergyEffects
     {
         public const string HermesCardId = "eco_hermes";
-        public const int Tier1Points = 3, Tier2Points = 6;
-        public static readonly int[] EconThresholds = { 4, 8, 12, 16 };
+        public const int Tier1Points = 5, Tier2Points = 11;
+        public static readonly int[] EconThresholds = { 8, 16, 24, 32 };
         public static readonly string[] Roman = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ" };
         public static readonly string[] PurseNames = { "", "大钱袋", "双钱袋", "三钱袋", "金库" };
         public static readonly string[] PurseDescs =
@@ -41,34 +41,34 @@ namespace KingdomRogue.Systems
 
         public static readonly BondDef[] Bonds =
         {
-            new() { School = School.Knight, Name1 = "携剑扈从", Desc1 = "每支战争小队额外携带 1 名特殊单位（Norse 地图：狂战士）；没有可随队的特殊单位的地图（含 Shogun）改为每队 +2 名弓手",
-                    Name2 = "百战之师", Desc2 = "每队携带 2 名特殊单位（无特殊单位的地图：每队 +4 名弓手）；这些额外单位享受骑士减伤与反伤的一半" },
-            new() { School = School.Hunt, Name1 = "猎获", Desc1 = $"达到 3 点后，每猎杀 1 只兔子（含北欧松鸡、松鼠）全局攻速 +0.1%，每头鹿 +0.3%（本局累计，最多 +{BondEffects.HuntCap * 100f:0}%）",
+            new() { School = School.Knight, Name1 = "携剑扈从", Desc1 = "已有的特殊兵可以编进骑士小队（北欧为狂战士）。不额外生成单位",
+                    Name2 = "百战之师", Desc2 = "每队可以编入 2 名已有的特殊兵，并且留在队里。这些单位享受骑士减伤与反伤的一半" },
+            new() { School = School.Hunt, Name1 = "猎获", Desc1 = $"达到 5 点后，每猎杀 1 只兔子（含北欧松鸡、松鼠）全局攻速 +0.1%，每头鹿 +0.3%（本局累计，最多 +{BondEffects.HuntCap * 100f:0}%）",
                     Name2 = "猎手本色", Desc2 = "猎获累计的数值同样加到全体友军的双倍伤害概率上" },
             new() { School = School.Archery, Name1 = "火箭 Ⅰ", Desc1 = "弓手每次射击 10% 概率射出火箭（原版火箭：命中后灼烧）",
                     Name2 = "火箭 Ⅱ", Desc2 = "火箭概率提高到 25%（与「火焰箭雨」概率相加）" },
             new() { School = School.Bulwark, Name1 = "石匠号子", Desc1 = "城墙、箭塔的建造与升级工时 -30%",
-                    Name2 = "夜幕加固", Desc2 = "每晚开始时所有城墙回满生命" },
+                    Name2 = "黎明修缮", Desc2 = "每个黎明所有城墙回满生命，已经打掉的城墙也修复到满血" },
             new() { School = School.Siege, Name1 = "熟练工兵", Desc1 = "当前地图有的工程兵种（投石机、弩炮、长矛兵，以及忍者、狂战士、战魂）双倍伤害概率 +20%",
                     Name2 = "烈焰弹", Desc2 = "工程兵种双倍伤害概率合计 +50%；本图有投石机时，投石机命中处的敌人被点燃（3 秒，每秒 1 点灼烧，吃火油桶、焦土加成）" },
             new() { School = School.Crown, Name1 = "王旗", Desc1 = $"任一君主 {BondEffects.RoyalRange:0} 格内的战斗单位移速 +15%、双倍伤害概率 +25%",
                     Name2 = "御驾亲征", Desc2 = $"移速改为 +25%；君主 {BondEffects.RoyalHealRange:0} 格内的部队每次打出双倍伤害，25% 概率回复 1 点生命（骑士为钱袋 1 枚金币，不超过上限）" },
-            new() { School = School.Blood, Name1 = "嗜血", Desc1 = "血月夜（含拆传送门后的复仇血月）全体友军攻速 +50%",
-                    Name2 = "血祭", Desc2 = "血月夜全体友军双倍伤害概率 +50%；每击杀 1 只怪，离它最近的受损城墙回复 1% 最大生命（至少 1 点）" },
-            new() { School = School.Voyage, Name1 = "远航补给", Desc1 = "登陆新岛后的前 3 天，所有建筑、升级与招募价格 -1（最低 1），登岛时立即获得 10 枚金币；此后每登陆一个新岛，全局攻速永久 +4%",
-                    Name2 = "老兵名录", Desc2 = "老兵每种上限 15 → 25；此后每登陆一个新岛，全体友军双倍伤害概率永久 +4%" },
+            new() { School = School.Voyage, Name1 = "扩编登船", Desc1 = "大船多带 1 名工匠、2 名农民",
+                    Name2 = "随行小队", Desc2 = "在上一档之外，再多带 4 名弓手和 1 支骑士小队。小队可以不带弓手，也可以把跟着的弓手都带上，不受船上弓手坑数量限制" },
             new() { School = School.Treasury, Name1 = "军饷", Desc1 = $"每天黎明优先从国库扣 {BondEffects.PayCoins} 枚金币（国库不足时从君主钱袋扣，都不足则当天不生效）；付清的这一天全体战斗单位攻速 +30%",
                     Name2 = "王室卫队", Desc2 = $"城堡左右两侧各常驻 1 支骑士小队（骑士 + 随从弓手）；骑士阵亡后 {BondEffects.GuardRespawnDays} 天补齐" },
             new() { School = School.Harvest, Name1 = "铁剑", Desc1 = $"农田每次产出金币时 {HarvestBond.ArmorChance * 100f:0.#}% 概率掉落一件铁匠铺盔甲（侍从捡到晋升为骑士）",
                     Name2 = "特殊金币", Desc2 = $"农田每次产出金币时另有 {HarvestBond.CoinChance * 100f:0}% 概率掉落一枚金色的特殊金币，只有骑士和侍从会捡（钱袋满了也会专门走过去，夜里只捡城墙内的）；" +
                                                 $"捡到的单位钱袋上限 +{HarvestBond.CapPerCoin}（不补金币）、攻击和打传送门伤害各 +{HarvestBond.AttackPerCoin}，侍从不会因此晋升，之后晋升为骑士时加成保留，被打到降级时消失" },
+            new() { School = School.Random, Name1 = "偶得", Desc1 = "通过随机获得的卡，数值效果 +10%（开关类效果不变）",
+                    Name2 = "奇缘", Desc2 = "通过随机获得的卡，数值效果 +25%（开关类效果不变）" },
         };
 
         // ───────────── points (pure functions of the picks) ─────────────
 
         public static int[] Points(IReadOnlyDictionary<string, int> picks)
         {
-            var pts = new int[10];
+            var pts = new int[(int)School.Random + 1];
             if (picks == null)
                 return pts;
             foreach (var kv in picks)
@@ -80,12 +80,19 @@ namespace KingdomRogue.Systems
                     continue;
                 if (def.IsKing)
                 {
-                    pts[(int)def.School] += 2 * kv.Value;
+                    pts[(int)def.School] += 4 * kv.Value;
                     continue;
                 }
-                pts[(int)def.School] += kv.Value;
                 if (def.School2.HasValue)
-                    pts[(int)def.School2.Value] += kv.Value;
+                {
+                    pts[(int)def.School] += kv.Value;
+                    if (def.School2.Value != def.School)
+                        pts[(int)def.School2.Value] += kv.Value;
+                    if (def.School3.HasValue && def.School3.Value != def.School && def.School3.Value != def.School2.Value)
+                        pts[(int)def.School3.Value] += kv.Value;
+                    continue;
+                }
+                pts[(int)def.School] += 2 * kv.Value;
             }
             return pts;
         }
@@ -96,11 +103,8 @@ namespace KingdomRogue.Systems
 
         public static int Tier(int points) => points >= Tier2Points ? 2 : points >= Tier1Points ? 1 : 0;
 
-        public static int PurseLevelOf(IReadOnlyDictionary<string, int> picks)
-        {
-            var bonus = picks != null && picks.TryGetValue(HermesCardId, out var n) && n > 0 ? 1 : 0;
-            return Math.Min(4, EconLevel(EconOf(Points(picks))) + bonus);
-        }
+        public static int PurseLevelOf(IReadOnlyDictionary<string, int> picks) =>
+            Math.Min(4, EconLevel(EconOf(Points(picks))));
 
         public const string MajestyCardId = "crown_majesty";
 
@@ -108,32 +112,16 @@ namespace KingdomRogue.Systems
         public static int KingCapBonus(IReadOnlyDictionary<string, int> picks) =>
             picks != null && picks.TryGetValue(MajestyCardId, out var n) && n > 0 ? 1 : 0;
 
-        /// <summary>Card face of 赫尔墨斯钱袋: shows the live "当前 Ⅰ → Ⅱ" change (generic text when there is no run, e.g. in the card export).</summary>
-        public static string HermesDesc()
-        {
-            const string tail = "：Ⅰ 级换成赫尔墨斯钱袋，Ⅱ 级起增加备用钱袋（多出的金币进备用钱袋，不再从袋口掉出）；不计经济点数，钱袋达到 Ⅳ 级后不再出现";
-            var run = RunManager.Run;
-            if (run == null)
-                return "钱袋等级 +1" + tail;
-            var econ = Math.Min(4, EconLevel(EconOf(Points(run.Picks))));
-            string R(int l) => l <= 0 ? "无" : Roman[l];
-            if (run.Stacks(HermesCardId) > 0)
-                return $"钱袋等级 +1（已生效：经济点数 {R(econ)} + 选卡 +1 = 钱袋 {R(Math.Min(4, econ + 1))}）" + tail;
-            return $"钱袋等级 +1（当前 {R(econ)} → {R(Math.Min(4, econ + 1))}）" + tail;
-        }
-
         /// <summary>Text for the "+1 骑士" badge on a card face and in the card list export.</summary>
         public static string PointBadge(UpgradeDef def)
         {
             if (def == null)
                 return "";
-            if (def.Id == HermesCardId)
-                return "钱袋等级 +1（不计点）";
-            var p = def.IsKing ? 2 : 1;
-            var text = $"+{p} {UpgradeCatalog.SchoolName(def.School)}";
+            if (def.IsKing)
+                return $"+4 {UpgradeCatalog.SchoolName(def.School)}";
             if (def.School2.HasValue)
-                text += $" +{p} {UpgradeCatalog.SchoolName(def.School2.Value)}";
-            return text;
+                return $"+1 {UpgradeCatalog.SchoolName(def.School)} +1 {UpgradeCatalog.SchoolName(def.School2.Value)}";
+            return $"+2 {UpgradeCatalog.SchoolName(def.School)}";
         }
 
         // ───────────── derived state ─────────────
@@ -166,19 +154,48 @@ namespace KingdomRogue.Systems
             var pts = Points(run?.Picks);
             s.SchoolPoints = pts;
             s.EconPoints = EconOf(pts);
-            var bonus = run != null && run.Stacks(HermesCardId) > 0 ? 1 : 0;
-            s.PurseLevel = Math.Min(4, EconLevel(s.EconPoints) + bonus);
+            s.PurseLevel = Math.Min(4, EconLevel(s.EconPoints));
             if (s.PurseLevel >= 1)
                 s.HermesPurse = true;
 
             int T(School sc) => Tier(pts[(int)sc]);
-            var tiers = Bonds.Select(b => b.Placeholder ? 0 : T(b.School)).ToArray();
+            var tiers = new int[Bonds.Length];
+            for (var i = 0; i < Bonds.Length; i++)
+                tiers[i] = Bonds[i].Placeholder ? 0 : T(Bonds[i].School);
+            if (s.BondTiers == null || s.BondTiers.Length <= (int)School.Random)
+                s.BondTiers = new int[(int)School.Random + 1];
             for (var i = 0; i < Bonds.Length; i++)
                 s.BondTiers[(int)Bonds[i].School] = tiers[i];
+
+            var voyage = T(School.Voyage);
+            if (voyage >= 1)
+            {
+                s.BoatExtraWorkers += 1;
+                s.BoatExtraFarmers += 2;
+            }
+            if (voyage >= 2)
+            {
+                s.BoatExtraArchers += 4;
+                s.BoatExtraKnights += 1;
+                s.SquadArchersUncapped = true;
+            }
+            if (run != null && run.Stacks("king_searuler") > 0)
+            {
+                s.BoatExtraArchers += 2;
+                s.BoatExtraWorkers += 2;
+                s.BoatExtraFarmers += 2;
+                s.BoatExtraKnights += 1;
+                s.SquadArchersUncapped = true;
+            }
 
             var knight = T(School.Knight);
             s.SquadSpecials = knight;
             s.SquadShare = knight >= 2;
+            if (knight > 0)
+            {
+                try { EnlistLivingKnights(); }
+                catch (Exception ex) { RogueLog.Debug("enlist: " + ex.Message); }
+            }
 
             var archery = T(School.Archery);
             s.FireArrowChance += archery >= 2 ? 0.25f : archery >= 1 ? 0.10f : 0f;
@@ -191,7 +208,7 @@ namespace KingdomRogue.Systems
             s.EngineerBonus = siege >= 2 ? 0.5f : siege >= 1 ? 0.2f : 0f;
             s.FlameShot = siege >= 2;
 
-            s.VeteranCap = T(School.Voyage) >= 2 ? 25 : 15;
+            s.VeteranCap = 15;
             _veteranCap = s.VeteranCap;
             BondEffects.Apply(s);
 
@@ -347,6 +364,8 @@ namespace KingdomRogue.Systems
             if (now < _next1s)
                 return;
             _next1s = now + 1f;
+            try { ClampSpare("tick"); }
+            catch (Exception ex) { RogueLog.Debug("ClampSpare: " + ex.Message); }
             try { PurseTick(); }
             catch (Exception ex) { RogueLog.Debug("PurseTick: " + ex.Message); }
             try { DropCheck(); }
@@ -419,29 +438,39 @@ namespace KingdomRogue.Systems
                     return true;
                 var run = RunManager.Run;
                 var s = RunManager.Stats;
-                var isMain = GameAccess.MainPlayer() != null && __instance.Pointer == GameAccess.MainPlayer().Pointer;
+                var idx = GameAccess.PlayerIndex(__instance);
+                var isMain = idx <= 0;
 
                 // Measure the physical capacity: the fallen coin has already been removed from the visual stack.
                 var key = BagKey(wallet);
                 var visual = -1;
                 try { visual = wallet._currencyBag != null ? wallet._currencyBag._currencyObjects.Count + 1 : -1; } catch { }
-                if (isMain && visual > 0 && !ObservedCap.ContainsKey(key))
+                if (visual > 0 && !ObservedCap.ContainsKey(key + idx))
                 {
-                    ObservedCap[key] = visual;
-                    RogueLog.Info($"[purse] main purse capacity measured: bag={key} capacity={visual} (wallet coins {wallet.Coins}) — estimate was {(key == "Hermes" ? Plugin.PurseCapHermes.Value : Plugin.PurseCapBag.Value)}");
+                    ObservedCap[key + idx] = visual;
+                    RogueLog.Info($"[purse] player={idx} purse capacity measured: bag={key} capacity={visual} (wallet coins {wallet.Coins})");
                 }
                 if (_overflowLogs++ < 40)
-                    RogueLog.Info($"[purse] overflow #{_overflowLogs}: main coins={wallet.Coins} visual={visual} bag={key} spare={run.SpareCoins} level={s.PurseLevel} isMain={isMain}");
+                    RogueLog.Info($"[purse] overflow #{_overflowLogs}: player={idx} coins={wallet.Coins} visual={visual} bag={key} spare={run.SpareCoins} level={s.PurseLevel} isMain={isMain}");
 
-                if (!isMain || s.PurseLevel < 2)
+                if (s.PurseLevel < 2 || idx < 0)
                     return true;
-                var cap = SpareCap(s, wallet);
+                SyncSpare(run);
+                var capWallet = GameAccess.MainPlayer()?.wallet ?? wallet;
+                var cap = SpareCap(s, capWallet);
                 if (run.SpareCoins >= cap)
-                    return true; // spare purse full too: vanilla drops the coin
-                // Without removing the coin the wallet would still hold it and the bag would re-drip it, falling out again forever.
+                {
+                    RogueLog.Info($"[purse] overflow player={idx} spare full -> vanilla");
+                    return true;
+                }
                 wallet.RemoveCurrency(CurrencyType.Coins, 1);
-                run.SpareCoins++;
+                if (idx <= 0)
+                    run.SpareFrom0++;
+                else
+                    run.SpareFrom1++;
+                run.SpareCoins = run.SpareFrom0 + run.SpareFrom1;
                 RunManager.MarkDirty();
+                RogueLog.Info($"[purse] overflow player={idx} -> spare {run.SpareCoins}/{cap}");
                 return false;
             }
             catch (Exception ex)
@@ -451,40 +480,66 @@ namespace KingdomRogue.Systems
             }
         }
 
+        private static void SyncSpare(RunState run)
+        {
+            if (run.SpareFrom0 + run.SpareFrom1 == run.SpareCoins)
+                return;
+            if (run.SpareFrom0 == 0 && run.SpareFrom1 == 0 && run.SpareCoins > 0)
+                run.SpareFrom0 = run.SpareCoins;
+            else
+                run.SpareCoins = run.SpareFrom0 + run.SpareFrom1;
+        }
+
         private static void PurseTick()
         {
             var run = RunManager.Run;
             var s = RunManager.Stats;
+            SyncSpare(run);
             if (s.PurseLevel < 2 || run.SpareCoins <= 0 || RunManager.IsNight)
             {
                 _refilling = false;
                 return;
             }
-            var w = GameAccess.MainPlayer()?.wallet;
-            if (w == null || Time.time < _nextRefill)
+            if (Time.time < _nextRefill)
                 return;
-            var coins = w.Coins;
-            var cap = MainCap(w);
-            var target = Plugin.PurseRefillTarget.Value > 0 ? Plugin.PurseRefillTarget.Value : (int)(cap * 0.9f);
-            var below = Plugin.PurseRefillBelow.Value > 0 ? Plugin.PurseRefillBelow.Value : cap / 2;
-            if (!_refilling && coins >= below)
-                return;
-            if (coins >= target)
+            var moved = 0;
+            foreach (var player in GameAccess.ActivePlayers())
+            {
+                if (player?.wallet == null)
+                    continue;
+                var idx = GameAccess.PlayerIndex(player);
+                var from = idx <= 0 ? run.SpareFrom0 : run.SpareFrom1;
+                if (from <= 0)
+                    continue;
+                var w = player.wallet;
+                var coins = w.Coins;
+                var cap = MainCap(w);
+                var target = Plugin.PurseRefillTarget.Value > 0 ? Plugin.PurseRefillTarget.Value : (int)(cap * 0.9f);
+                var below = Plugin.PurseRefillBelow.Value > 0 ? Plugin.PurseRefillBelow.Value : cap / 2;
+                if (coins >= below || coins >= target)
+                    continue;
+                var n = Math.Min(Math.Min(from, target - coins), 20);
+                if (n <= 0)
+                    continue;
+                w.AddCurrency(CurrencyType.Coins, n);
+                if (idx <= 0)
+                    run.SpareFrom0 -= n;
+                else
+                    run.SpareFrom1 -= n;
+                moved += n;
+                RogueLog.Info($"[purse] refill player={idx} +{n}: {coins} -> {coins + n} (target {target}, below {below}, cap {cap})");
+            }
+            if (moved <= 0)
             {
                 _refilling = false;
                 return;
             }
+            run.SpareCoins = run.SpareFrom0 + run.SpareFrom1;
             _refilling = true;
-            // Batches of at most 20: the bag drips one visual coin per 0.15s and too many at once get squeezed out of the opening.
-            var n = Math.Min(Math.Min(run.SpareCoins, target - coins), 20);
-            if (n <= 0)
-                return;
-            w.AddCurrency(CurrencyType.Coins, n);
-            run.SpareCoins -= n;
             RunManager.MarkDirty();
-            _nextRefill = Time.time + 0.6f + n * 0.15f;
+            _nextRefill = Time.time + 0.6f + moved * 0.15f;
             PlayChime();
-            RogueLog.Info($"[purse] refill +{n}: main {coins} -> {coins + n} (target {target}, below {below}, cap {cap}), spare now {run.SpareCoins}");
+            RogueLog.Info($"[purse] refill spare now {run.SpareCoins}");
         }
 
         /// <summary>After a level drop the spare purse may hold more than its new capacity: the excess falls at the monarch's feet.</summary>
@@ -507,6 +562,11 @@ namespace KingdomRogue.Systems
                 return;
             }
             run.SpareCoins = cap;
+            var over = run.SpareFrom0 + run.SpareFrom1 - cap;
+            var cut0 = Math.Min(run.SpareFrom0, Math.Max(0, over));
+            run.SpareFrom0 -= cut0;
+            over -= cut0;
+            run.SpareFrom1 = Math.Max(0, run.SpareFrom1 - over);
             GameAccess.DropCoin(player.transform.position, excess, selfDropped: true);
             RunManager.MarkDirty();
             RunManager.Push($"钱袋降级：{excess} 枚备用金币掉在脚下", RunManager.SchoolColor(School.Treasury), 7f);
@@ -522,6 +582,8 @@ namespace KingdomRogue.Systems
                 if (run == null || run.Ended)
                     return;
                 run.SpareCoinsAtSave = run.SpareCoins;
+                BoardingPriority.OnGameSave();
+                Promotions.WriteSave();
                 RunStore.SaveRun(run);
                 RogueLog.Info($"[purse] game save: spare snapshot={run.SpareCoinsAtSave} (main coins {GameAccess.Coins(GameAccess.MainPlayer())}, dawn={GameAccess.IslandDay}, night={RunManager.IsNight})");
             }
@@ -530,6 +592,9 @@ namespace KingdomRogue.Systems
 
         private static void LevelLoaded_Postfix(bool __0)
         {
+            BoardingPriority.OnLevelLoaded();
+            Promotions.OnLevelLoaded();
+            CrewWork.OnLevelLoaded();
             // Loading from a save brings the wallet back to the saved value: the spare purse must go back to the same moment.
             if (__0)
                 _pendingRestore = true;
@@ -543,7 +608,34 @@ namespace KingdomRogue.Systems
                 return;
             RogueLog.Info($"[purse] loaded from game save: spare {run.SpareCoins} -> {run.SpareCoinsAtSave}");
             run.SpareCoins = run.SpareCoinsAtSave;
+            SyncSpare(run);
             RunManager.MarkDirty();
+            ClampSpare("load");
+        }
+
+        /// <summary>Spare coins above the current purse capacity are cut. A load can restore a snapshot taken when the bag was larger.</summary>
+        private static void ClampSpare(string why)
+        {
+            var run = RunManager.Run;
+            var s = RunManager.Stats;
+            var player = GameAccess.MainPlayer();
+            if (run == null || s == null || player?.wallet == null || s.PurseLevel < 2)
+                return;
+            SyncSpare(run);
+            var cap = SpareCap(s, player.wallet);
+            if (cap <= 0 || run.SpareCoins <= cap)
+                return;
+            var before = run.SpareCoins;
+            run.SpareCoins = cap;
+            if (run.SpareCoinsAtSave > cap)
+                run.SpareCoinsAtSave = cap;
+            var over = run.SpareFrom0 + run.SpareFrom1 - cap;
+            var cut0 = Math.Min(run.SpareFrom0, Math.Max(0, over));
+            run.SpareFrom0 -= cut0;
+            over -= cut0;
+            run.SpareFrom1 = Math.Max(0, run.SpareFrom1 - over);
+            RunManager.MarkDirty();
+            RogueLog.Info($"[purse] spare clamped {before} -> {cap} ({why})");
         }
 
         // ───────────── H1 hooks from RunManager ─────────────
@@ -551,6 +643,7 @@ namespace KingdomRogue.Systems
         public static void OnDawn(RunState run, RogueStats s)
         {
             BondEffects.OnDawn(run, s);
+            RestoreWalls();
             if (s.PurseLevel >= 4 && run.SpareCoins >= 20)
             {
                 var w = GameAccess.MainPlayer()?.wallet;
@@ -567,23 +660,35 @@ namespace KingdomRogue.Systems
 
         public static void OnNightfall()
         {
+        }
+
+        public static void DebugRestoreWalls() => RestoreWalls();
+
+        private static void RestoreWalls()
+        {
             var s = RunManager.Stats;
-            if (!s.NightFortify)
+            if (s == null || !s.NightFortify)
                 return;
             var healed = 0;
-            foreach (var w in GameAccess.FindAll<Wall>())
+            foreach (var w in GameAccess.FindAll<Wall>(true))
             {
                 var d = w != null ? w._damageable : null;
-                if (d == null || d.isDead)
+                if (d == null)
                     continue;
                 var max = w.GetTotalMaxHitPoints();
-                if (d.hitPoints >= max)
+                if (max <= 0)
                     continue;
+                if (!d.isDead && d.hitPoints >= max)
+                    continue;
+                d.isDead = false;
                 d.hitPoints = max;
+                try { w.UpdateGraphics(); }
+                catch (Exception ex) { RogueLog.Warn("dawn wall graphics: " + ex.Message); }
                 healed++;
             }
-            RunManager.Push($"夜幕加固：{healed} 座城墙回满生命", RunManager.SchoolColor(School.Bulwark));
-            RogueLog.Info($"Night fortify: {healed} walls restored to full health");
+            if (healed > 0)
+                RunManager.Push($"黎明修缮：{healed} 座城墙回到满血", RunManager.SchoolColor(School.Bulwark));
+            RogueLog.Info($"Dawn fortify: {healed} walls restored to full health");
         }
 
         public static void OnRedMoonStart(RunState run, RogueStats s)
@@ -595,13 +700,13 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"Crimson omen: +1 crown ward (now {RunManager.WardCharges})");
         }
 
-        public static void OnRedMoonSurvived(RunState run, RogueStats s)
+        public static void OnRedMoonSurvived(RunState run, RogueStats s, bool scheduled)
         {
-            if (!s.BloodGift)
+            if (!scheduled || !s.BloodGift)
                 return;
             run.PendingDrafts++;
             RunManager.Push("血之馈赠：额外获得 1 次抽卡", RunManager.SchoolColor(School.Blood), 8f);
-            RogueLog.Info("Blood gift: +1 draft after surviving the red moon");
+            RogueLog.Info("Blood gift: +1 draft after surviving a scheduled red moon");
         }
 
         // ───────────── K30 voyage landing ─────────────
@@ -616,7 +721,8 @@ namespace KingdomRogue.Systems
         private static void MasonTick()
         {
             var on = RunManager.Stats.MasonSong;
-            if (!on && BuildBase.Count == 0)
+            var season = Seasons.BuildPoints;
+            if (!on && Mathf.Abs(season - 1f) < 0.001f && BuildBase.Count == 0)
                 return;
             var adjusted = 0;
             foreach (var c in GameAccess.FindAll<ConstructionBuildingComponent>())
@@ -629,17 +735,17 @@ namespace KingdomRogue.Systems
                 var cur = c._buildPoints;
                 if (!BuildBase.TryGetValue(key, out var e) || cur != e.applied)
                     e = (cur, cur); // new object, or the game changed the value: take it as the new base
-                var want = on ? Math.Max(1, (int)Math.Round(e.baseP * 0.7)) : e.baseP;
+                var want = Math.Max(1, (int)Math.Round(e.baseP * (on ? 0.7 : 1.0) * season));
                 if (cur != want)
                 {
                     c._buildPoints = want;
                     adjusted++;
                     if (_masonLogs++ < 30)
-                        RogueLog.Info($"Mason song: {c.name} build points {cur} -> {want} (base {e.baseP}, done {c._currentBuildPoints:0.#})");
+                        RogueLog.Info($"[build] {c.name} points {cur} -> {want} (base {e.baseP}, mason={on}, season x{season:0.00})");
                 }
                 BuildBase[key] = (e.baseP, want);
             }
-            if (!on)
+            if (!on && Mathf.Abs(season - 1f) < 0.001f)
                 BuildBase.Clear();
             else if (BuildBase.Count > 300)
                 BuildBase.Clear();
@@ -962,8 +1068,10 @@ namespace KingdomRogue.Systems
                 if (__instance == null || !Squads.TryGetValue(__instance.Pointer, out var sq))
                     return;
                 sq.Specials.RemoveAll(g => !IsAlive(g));
+                foreach (var g in sq.Specials)
+                    Recruit(__instance, g);
                 if (sq.Specials.Count > 0)
-                    RogueLog.Info($"Squad returned (knight #{sq.Id}): {sq.Specials.Count} special(s) stay in town");
+                    RogueLog.Info($"[synergy] squad kept {sq.Specials.Count} special(s) after disband (knight #{sq.Id})");
             }
             catch (Exception ex) { RogueLog.Debug("Disband_Postfix: " + ex.Message); }
         }
@@ -972,6 +1080,18 @@ namespace KingdomRogue.Systems
         /// Makes sure the knight's squad has its extra units alive and following: <paramref name="tier"/> berserkers (Norse) or
         /// 2 x <paramref name="tier"/> archers (every map whose special unit cannot join a squad: no special unit, or the Shogun ninja).
         /// </summary>
+        private static void EnlistLivingKnights()
+        {
+            if (!RunManager.HasRun || RunManager.Stats.SquadSpecials <= 0)
+                return;
+            var knights = GameAccess.FindAll<Knight>();
+            if (knights == null)
+                return;
+            foreach (var knight in knights)
+                if (knight != null)
+                    TopUpSquad(knight, RunManager.Stats.SquadSpecials, "live");
+        }
+
         private static void TopUpSquad(Knight knight, int tier, string why)
         {
             var sq = SquadOf(knight);
@@ -985,12 +1105,32 @@ namespace KingdomRogue.Systems
             // The extra archers must not take the places vanilla archers would fill.
             knight._maxArchers = berserker ? sq.BaseMaxArchers : sq.BaseMaxArchers + want;
             var need = want - sq.Specials.Count;
-            if (need <= 0)
+            if (need <= 0 || !berserker)
+            {
+                if (need > 0)
+                    RogueLog.Info($"[synergy] squad enlist skipped ({why}): this map has no berserker to enlist, not spawning");
                 return;
-            var x = knight.transform.position.x;
-            for (var i = 0; i < need; i++)
-                UnitSpawner.SpawnAt(berserker ? "Berserker" : "Archer", x, 1, ch => OnSpecialSpawned(knight, ch, berserker, want, why));
-            RogueLog.Info($"Squad extras requested ({why}): {need} x {(berserker ? "Berserker" : "archer")} for knight #{sq.Id} (has {sq.Specials.Count}, want {want}, biome {MapUnits.CurrentBiomeName})");
+            }
+            foreach (var b in GameAccess.FindAll<Berserker>())
+            {
+                if (need <= 0 || b == null)
+                    break;
+                if (!IsAlive(b.gameObject))
+                    continue;
+                if (sq.Specials.Contains(b.gameObject))
+                    continue;
+                var taken = false;
+                foreach (var other in Squads.Values)
+                    if (other.Specials.Contains(b.gameObject))
+                        taken = true;
+                if (taken)
+                    continue;
+                if (!Recruit(knight, b.gameObject))
+                    continue;
+                sq.Specials.Add(b.gameObject);
+                need--;
+                RogueLog.Info($"[synergy] squad enlisted berserker {b.name} for knight #{sq.Id} ({sq.Specials.Count}/{want})");
+            }
         }
 
         private static void OnSpecialSpawned(Knight knight, Character ch, bool berserker, int want, string why)
@@ -1019,9 +1159,6 @@ namespace KingdomRogue.Systems
             if (b != null)
             {
                 b.TryRecruit(knight);
-                var list = knight._additionalFollowers;
-                if (list != null && !list.Contains(b))
-                    list.Add(b); // so Knight.DisbandAdditionalFollowers releases it on the way home
                 return true;
             }
             var a = go.GetComponent<Archer>();
@@ -1030,6 +1167,71 @@ namespace KingdomRogue.Systems
             if (!a.HasKnight() || a._knight == null || a._knight.Pointer != knight.Pointer)
                 a.SetKnight(knight);
             return true;
+        }
+
+        /// <summary>北欧：先数场上的狂战士，再放进一只已有的，只走编入，不另生成。测完把这只删掉。</summary>
+        public static void DebugEnlistExisting()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var before = CountSceneBerserkers();
+            Berserker spawned = null;
+            var player = GameAccess.MainPlayer();
+            var x = (player != null ? player.transform.position.x : 0f) + 8f;
+            foreach (var prefab in Resources.FindObjectsOfTypeAll<Berserker>())
+            {
+                if (prefab == null || prefab.gameObject.scene.IsValid())
+                    continue;
+                var go = UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(x, player != null ? player.transform.position.y : 0f, 0f), Quaternion.identity);
+                spawned = go.GetComponent<Berserker>();
+                RogueLog.Info("[synergy] dlc placed existing " + prefab.name);
+                break;
+            }
+            var placed = CountSceneBerserkers();
+            Knight knight = null;
+            var best = float.MaxValue;
+            foreach (var k in GameAccess.FindAll<Knight>())
+            {
+                if (k == null || !k.gameObject.scene.IsValid())
+                    continue;
+                var d = player != null ? Mathf.Abs(k.transform.position.x - player.transform.position.x) : 0f;
+                if (d < best)
+                {
+                    best = d;
+                    knight = k;
+                }
+            }
+            Knight placedKnight = null;
+            if (knight == null)
+            {
+                foreach (var prefab in Resources.FindObjectsOfTypeAll<Knight>())
+                {
+                    if (prefab == null || prefab.gameObject.scene.IsValid())
+                        continue;
+                    var go = UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(x + 3f, player != null ? player.transform.position.y : 0f, 0f), Quaternion.identity);
+                    placedKnight = go.GetComponent<Knight>();
+                    knight = placedKnight;
+                    RogueLog.Info("[synergy] dlc placed knight " + prefab.name);
+                    break;
+                }
+            }
+            if (knight != null)
+                TopUpSquad(knight, 1, "dlc");
+            var after = CountSceneBerserkers();
+            RogueLog.Info($"[synergy] dlc enlist before={before} placed={placed} after={after} knight={(knight != null)} map={MapUnits.BiomeName(MapUnits.Biome)}");
+            if (spawned != null)
+                UnityEngine.Object.Destroy(spawned.gameObject);
+            if (placedKnight != null)
+                UnityEngine.Object.Destroy(placedKnight.gameObject);
+        }
+
+        private static int CountSceneBerserkers()
+        {
+            var n = 0;
+            foreach (var b in GameAccess.FindAll<Berserker>())
+                if (b != null && b.gameObject.scene.IsValid())
+                    n++;
+            return n;
         }
 
         /// <summary>Debug (Alt+F10): give the nearest knight its squad specials right now (no real charge needed).</summary>
@@ -1058,7 +1260,21 @@ namespace KingdomRogue.Systems
             }
             var want = Math.Max(1, RunManager.Stats.SquadSpecials);
             TopUpSquad(best, want, "debug");
-            RunManager.Push($"调试：给最近的骑士补齐 {want} 名小队特殊单位", Color.cyan);
+            var attached = 0;
+            foreach (var archer in GameAccess.FindAll<Archer>())
+            {
+                if (archer == null || attached >= 4)
+                    continue;
+                var following = false;
+                try { following = archer.HasKnight() && archer._knight != null; }
+                catch { following = true; }
+                if (following)
+                    continue;
+                archer.SetKnight(best);
+                attached++;
+            }
+            RogueLog.Info($"[elite] debug attached {attached} archers to {best.name} x={best.transform.position.x:0}");
+            RunManager.Push($"调试：给最近的骑士补齐 {want} 名小队特殊单位，并带上 {attached} 名弓手", Color.cyan);
         }
 
         public static void DebugAddSpare(int n)
@@ -1094,7 +1310,7 @@ namespace KingdomRogue.Systems
             var bagKey = BagKey(w);
             var observed = string.Join(",", ObservedCap.Select(kv => $"{kv.Key}={kv.Value}"));
             RogueLog.Info($"[synergy] {Summary(s)}");
-            RogueLog.Info($"[synergy] EconPoints={s.EconPoints} PurseLevel={s.PurseLevel} (economy level {EconLevel(s.EconPoints)} + 赫尔墨斯卡 {(run.Stacks(HermesCardId) > 0 ? 1 : 0)}) " +
+            RogueLog.Info($"[synergy] EconPoints={s.EconPoints} PurseLevel={s.PurseLevel} (economy level {EconLevel(s.EconPoints)}) " +
                           $"SpareCoins={run.SpareCoins}/{(w != null ? SpareCap(s, w) : 0)} SpareCoinsAtSave={run.SpareCoinsAtSave} mainCoins={(w != null ? w.Coins : -1)} bag={bagKey} " +
                           $"mainCap={(w != null ? MainCap(w) : -1)} observedCap=[{observed}] refilling={_refilling}");
             RogueLog.Info($"[synergy] squadSpecials={s.SquadSpecials} squadShare={s.SquadShare} deerPerDawn={s.DeerPerDawn} deerCoinBonus={s.DeerCoinBonus} " +
@@ -1110,7 +1326,8 @@ namespace KingdomRogue.Systems
         {
             var sb = new StringBuilder();
             sb.AppendLine("<b><color=#FFD54F>流派羁绊</color></b>　<color=#9E9E9E>（Tab 下一页「负面效果」，Shift+Tab 上一页）</color>");
-            sb.AppendLine("<color=#9E9E9E>计点：每张卡每层给所属流派 1 点；融合卡两个流派各 1 点；王卡 / 进阶王卡各 2 点；「赫尔墨斯钱袋」不计点。点数随持有的卡实时变化。</color>");
+            sb.AppendLine(DamageHooks.ExpectationText());
+            sb.AppendLine("<color=#9E9E9E>计点：单流派每层 2 点；融合卡两个流派各 1 点；王卡 4 点。点数随持有的卡实时变化。钱袋等级只看国库、丰收、狩猎的经济点数。</color>");
             sb.AppendLine();
             var pts = s.SchoolPoints;
 
@@ -1120,10 +1337,9 @@ namespace KingdomRogue.Systems
             var hunt = pts[(int)School.Hunt];
             var econLevel = EconLevel(s.EconPoints);
             var nextEcon = EconThresholds.FirstOrDefault(t => s.EconPoints < t);
-            var hermes = run.Stacks(HermesCardId) > 0 ? 1 : 0;
             sb.AppendLine($"<color=#{ColorHex(School.Treasury)}><b>钱袋（国库 {treasury} + 丰收 {harvest} + 狩猎 {hunt} = {s.EconPoints} 点）</b></color>　" +
                           (s.PurseLevel > 0
-                              ? $"<b>钱袋 {Roman[s.PurseLevel]} {PurseNames[s.PurseLevel]}</b>（经济点数 {(econLevel > 0 ? Roman[econLevel] : "0")}{(hermes > 0 ? " + 选卡 +1" : "")}）"
+                              ? $"<b>钱袋 {Roman[s.PurseLevel]} {PurseNames[s.PurseLevel]}</b>（经济点数 {(econLevel > 0 ? Roman[econLevel] : "0")}）"
                               : "钱袋：原版") +
                           (nextEcon > 0 ? $"　下一档 {nextEcon} 点" : "　经济点数已满级"));
             for (var l = 1; l <= 4; l++)

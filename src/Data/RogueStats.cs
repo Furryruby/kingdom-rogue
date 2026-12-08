@@ -27,8 +27,17 @@ namespace KingdomRogue.Data
 
         // Hunt
         public float WildlifeDamageMult = 1f;
+        public int WildlifeDamageBonus;
         // Rabbits (small critters): common hunt cards act on these.
         public int RabbitsPerDawn;
+        /// <summary>猎场开辟：1 层兔鹿合计 +4，2 层 +8。</summary>
+        public int QuarryStacks;
+        /// <summary>战利品架：每天固定 5 金。攻速加成存在本局存档里，每天 +1%，到 10% 停止。</summary>
+        public bool TrophyRack;
+        /// <summary>王室敕令：每次重抽少收的金币，1 层 1 枚，2 层 2 枚。</summary>
+        public int EdictDiscount;
+        /// <summary>传令官：君主 10 格内友军移速 +15%，白天黑夜都算。</summary>
+        public bool PageAura;
         public bool RabbitDoubling;
         /// <summary>Chance that a rabbit drops one extra coin; each full 1.0 is a guaranteed extra coin, the remainder is the chance for one more.</summary>
         public float RabbitExtraCoinChance;
@@ -40,6 +49,7 @@ namespace KingdomRogue.Data
         public float DeerCoinMult = 1f;
         public float HuntRangeMult = 1f;
         public float GemShardChance;
+        public bool FurTrade;
         /// <summary>猎手训练: night cooldown cut per wildlife kill of that archer today (first HuntEffects.TrainingKills kills).</summary>
         public float HunterTrainingPct;
         /// <summary>鹿群: deer cloned at dawn, up to HuntEffects.MaxHerdDeer alive.</summary>
@@ -58,6 +68,24 @@ namespace KingdomRogue.Data
         public float KnightDamageMult = 1f;
         public float KnightCooldownMult = 1f;
         public float SiegeDamageMult = 1f;
+        /// <summary>长矛兵双倍伤害层（重型弩矢、老兵长枪兵）。弩炮走 <see cref="SiegeDamageMult"/>。</summary>
+        public float PikeDamageMult = 1f;
+        /// <summary>兵工厂给长矛兵的独立伤害倍率。投石机和弩炮走 <see cref="EngineerDamageX"/>。</summary>
+        public float PikeArsenalX = 1f;
+        /// <summary>铁血王国：全体伤害的独立倍率区，与双倍概率、暴击相乘。</summary>
+        public float IronKingdomMult = 1f;
+        /// <summary>岛志：每座记过的岛 +5% 攻速，同时 +5% 双倍伤害概率。最多 6 座。</summary>
+        public bool IslandLog;
+        public float IslandLogBonus;
+        /// <summary>旧档字段。海图室已移出卡池，不再参与抽卡权重。</summary>
+        public bool ChartRoom;
+        public bool BloodMail;
+        public bool BloodRampart;
+        public bool HuntDrive;
+        /// <summary>协同施工：其他工时减免封顶之后，再把工时乘 2/3。</summary>
+        public bool WorkerCrew;
+        /// <summary>千仓万箱：每个黎明直接给的金币，不进农田产量。</summary>
+        public int FarmFlatDaily;
         public float FireDamageMult = 1f;
         public float GlobalOutgoingMult = 1f;
         public float UnitDamageTakenMult = 1f;
@@ -70,9 +98,19 @@ namespace KingdomRogue.Data
         public int MarksmanEvery;
         public float MarksmanDamageMult = 2f;
         public float MarksmanRangeMult = 1f;
+        /// <summary>每级每座岛最多晋升 4 人。0 = 没拿这张卡，计数挂钩立刻返回。</summary>
+        public int ArcherElite;
+        public int HuntElite;
+        public int WorkerElite;
+        public int FarmerElite;
+        public int KnightElite;
+        public bool InvincibleDog;
+        public bool InvincibleHermit;
         public bool Paladins;
         public float PaladinDamageTakenMult = 0.5f;
         public int MilitiaAttackBonus;
+        /// <summary>农民和工人的移动速度加成。民兵训练、全民皆兵写入。0.15 表示 +15%。</summary>
+        public float CivilianMovePct;
         public float WorkerWorkTimeMult = 1f;
         public float CivilianDamageTakenMult = 1f;
 
@@ -99,6 +137,8 @@ namespace KingdomRogue.Data
         public int ExtraFarmlandsPerFarmhouse;
         /// <summary>伐木: extra coins on every tree a worker chops down.</summary>
         public int LumberCoins;
+        /// <summary>丰收集市 stacks (0–2). Shop caps are applied at runtime, not baked into the vanilla save.</summary>
+        public int ShopStockStacks;
         /// <summary>勤勉农夫: farmers keep farming at night and never flee.</summary>
         public bool TirelessFarmers;
         public float FarmYieldMult = 1f;
@@ -138,6 +178,23 @@ namespace KingdomRogue.Data
         public int WallRegenPerTick;
         public bool WallThorns;
         public bool WallUndying;
+        /// <summary>永恒城墙：城墙最大生命 × 这个数。</summary>
+        public float WallLifeMult = 1f;
+        /// <summary>王者之剑：骑士钱袋上限 × 这个数。骑士的生命是钱袋。</summary>
+        public float KnightLifeMult = 1f;
+        /// <summary>融合王卡：城墙和骑士每天第一次倒下时回到一半生命。</summary>
+        public bool DailyRevive;
+        /// <summary>箭雨+狩猎：每支箭有这么高的概率再射一支，不花钱。</summary>
+        public float ExtraArrowChance;
+        /// <summary>国库+王权：有允许的金币时再射一支，并扣 1 枚。</summary>
+        public bool PaidExtraArrow;
+        /// <summary>丰收+航海：难民营按概率刷出带工具的人。</summary>
+        public bool CampTools;
+        /// <summary>冲锋列队：小队攻速、移速。</summary>
+        public float SquadAtkPct;
+        public float SquadMovePct;
+        /// <summary>齐射列队：小队弓手攻速。</summary>
+        public float SquadShootPct;
         public float WallDamageTakenNightMult = 1f;
         public float KnightPortalDamageMult = 1f;
         public float KnightTakenMult = 1f;
@@ -172,6 +229,8 @@ namespace KingdomRogue.Data
         // J2 远洋舰队: 弓手 / 村民 / 特殊单位 slots. Peasants and special units cannot board (no Embarkee), so VoyageEffects folds them into archers.
         public int BoatExtraArchers;
         public int BoatExtraPeasants;
+        /// <summary>航海羁绊第二档或海上霸主：跟着骑士的弓手不受船上弓手坑数量限制。</summary>
+        public bool SquadArchersUncapped;
         public int BoatExtraSpecials;
         /// <summary>海上霸主: multiplies only the fleet bonus (slots = vanilla + bonus x mult).</summary>
         public float BoatFleetMult = 1f;
@@ -179,22 +238,27 @@ namespace KingdomRogue.Data
         public int ExtraBoatParts;
         public int LandingCoinsPerPassenger;
         public float LandingTradePct;
+        /// <summary>顺风: the first day after a landing, units move at double speed and the monarch at +30%.</summary>
+        public bool ShoreRush;
+        /// <summary>猎物丰登: wildlife coins +50% for the first 3 days after a landing.</summary>
+        public bool ShoreHunt;
+        /// <summary>登陆饷: 15 coins at each of the next 3 dawns after the arrival day.</summary>
+        public bool ShorePay;
         public int MigrantsPerFarmer;
-        public int LandingExtraDrafts;
         public float VeteranArcherPct;
         public float VeteranKnightPct;
         public float VeteranWorkerPct;
         public float VeteranPikemanPct;
         public bool VeteranFarmers;
         public bool HermesPurse;
-        /// <summary>登陆战: the night after landing on a new island (RunState.LandingBattleTonight).</summary>
+        /// <summary>登陆战: the first 3 days after returning to an island already visited (RunState.LandingBattleLeft).</summary>
         public bool LandingBattle;
         /// <summary>远洋商路: periodic drafts get RunState.SeaRouteBonus extra choices.</summary>
         public bool SeaRoute;
 
         // ───────────── School bonds (H1–H4, H6) — all derived from the held cards in SynergyEffects.Apply ─────────────
         /// <summary>School points (index = (int)School). Derived from the picks, never saved.</summary>
-        public int[] SchoolPoints = new int[10];
+        public int[] SchoolPoints = new int[(int)School.Random + 1];
         /// <summary>Treasury + Harvest + Hunt points together (one shared line that upgrades the purse).</summary>
         public int EconPoints;
         /// <summary>0..4: 大钱袋 / 双钱袋 / 三钱袋 / 金库 (economy points, plus +1 per 赫尔墨斯钱袋 card, max 4).</summary>
@@ -215,12 +279,14 @@ namespace KingdomRogue.Data
         /// <summary>Veterans per kind: 15, or 25 with the voyage bond (6 points).</summary>
         public int VeteranCap = 15;
         /// <summary>Bond tier per school (index = (int)School): 0, 1 (3 points), 2 (6 points). Read by BondEffects.</summary>
-        public int[] BondTiers = new int[10];
+        public int[] BondTiers = new int[(int)School.Random + 1];
+        /// <summary>奇思妙想：当天的四个修正正在生效。</summary>
+        public bool Whim;
 
         // K7 fusions (former contract boons)
         /// <summary>孤王: the first hit on an ally near the monarch each night opens a short shield.</summary>
         public bool LoneKing;
-        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4): 1, or 2 with 丰年.</summary>
+        /// <summary>Drafts given by the periodic draft (every DraftEveryNDawns dawns, default 4). 丰年已删除，保持 1。</summary>
         public int DraftsPerDawn = 1;
 
         // K8/K9 negative effects (NegativeEffects.Apply)

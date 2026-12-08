@@ -1,0 +1,2 @@
+﻿[Info   :KingdomRogue] Debug: +3 gems
+[Info   :KingdomRogue] Picked build_bless_archer (箭雨/进阶) via=keyboard unlocked=[fus_arrownight]
