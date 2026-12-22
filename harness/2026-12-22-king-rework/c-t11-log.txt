@@ -1,0 +1,11 @@
+T11 C 独立验收。存档 ch0_c6。
+
+拿圆桌骑士前：
+[knight] dump squadWalk=0.747 freeWalk=0.65 ratio=1.15 movePct=0.15 squad=Archer P20 [5B] free=Archer P15 [56]
+
+拿卡后：
+Picked king_roundtable (骑士/王卡)
+SquadMovePct=0.35000002
+[knight] dump squadWalk=0.878 freeWalk=0.65 ratio=1.35 movePct=0.35 squad=Archer P20 [5B] free=Archer P15 [56]
+
+未编队弓手仍是 0.65。编队从 0.747 变成 0.878，相对未编队从 1.15 变成 1.35，多出来的是 +20%。

@@ -20,7 +20,18 @@ namespace KingdomRogue.Data
         public static int SchoolCards(IReadOnlyDictionary<string, int> picks, School s) =>
             Owned(picks).Count(d => d.HasSchool(s));
 
-        public static int KingCards(IReadOnlyDictionary<string, int> picks) => Owned(picks).Count(d => d.IsKing);
+        /// <summary>占用王卡上限的流派数。同一流派的普通王卡和进阶王卡合计只占 1。</summary>
+        public static int KingCards(IReadOnlyDictionary<string, int> picks)
+        {
+            var schools = new HashSet<School>();
+            foreach (var d in Owned(picks))
+                if (d.IsKing && !d.FusionKing)
+                    schools.Add(d.School);
+            return schools.Count;
+        }
+
+        public static bool KingSchoolOwned(IReadOnlyDictionary<string, int> picks, School school) =>
+            Owned(picks).Any(d => d.IsKing && !d.FusionKing && d.HasSchool(school));
 
         /// <summary>A card whose required card is no longer owned (e.g. taken by the old 背叛之约) stays in the run but has no effect.</summary>
         public static bool IsDormant(UpgradeDef def, IReadOnlyDictionary<string, int> picks)
@@ -288,7 +299,7 @@ namespace KingdomRogue.Data
                     return SchoolCards(picks, def.School) > 0 && SchoolCards(picks, def.School2.Value) > 0;
                 case Tier.King:
                 case Tier.KingAdvanced:
-                    return KingCards(picks) < KingCap &&
+                    return (KingSchoolOwned(picks, def.School) || KingCards(picks) < KingCap) &&
                            Owned(picks).Count(d => d.HasSchool(def.School) && !d.IsKing) >= 2;
                 default:
                     return true;

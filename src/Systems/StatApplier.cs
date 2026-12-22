@@ -79,7 +79,132 @@ namespace KingdomRogue.Systems
             hooked += PatchSpawn(harmony, typeof(Deer), nameof(SpawnDeer));
             hooked += PatchSpawn(harmony, typeof(PayableShop), nameof(SpawnShop));
             hooked += PatchSpawn(harmony, typeof(Berserker), nameof(SpawnBerserker));
+            var enter = AccessTools.Method(typeof(Archer), "EnterGuardSlot");
+            var leave = AccessTools.Method(typeof(Archer), "ExitGuardSlot");
+            if (enter != null)
+                harmony.Patch(enter, postfix: new HarmonyMethod(typeof(StatApplier), nameof(EnterTower_Postfix)));
+            if (leave != null)
+                harmony.Patch(leave, postfix: new HarmonyMethod(typeof(StatApplier), nameof(LeaveTower_Postfix)));
             RogueLog.Info($"[stat] spawn hooks {hooked}");
+        }
+
+        private static int _offTowerId;
+        private static GuardSlot _enterSlot;
+
+        private static void EnterTower_Postfix(Archer __instance, GuardSlot slot)
+        {
+            _offTowerId = 0;
+            _enterSlot = slot;
+            ReapplyArcher(__instance);
+            _enterSlot = null;
+        }
+
+        private static void LeaveTower_Postfix(Archer __instance)
+        {
+            if (__instance == null)
+                return;
+            _offTowerId = __instance.GetInstanceID();
+            ReapplyArcher(__instance);
+            _offTowerId = 0;
+        }
+
+        /// <summary>Shift+F11。临时打开铁壁 5 点，只读反伤和塔上系数，马上改回。</summary>
+        public static void DumpTowerHaste()
+        {
+            var s = RunManager.Stats;
+            if (s == null)
+                return;
+            var bonus = s.WallThornBonus;
+            var haste = s.TowerArcherHaste;
+            s.WallThornBonus = 2;
+            s.TowerArcherHaste = true;
+            var dmg = (s.WallThorns ? 1 : 0) + s.WallThornBonus;
+            var onTower = 0;
+            var offTower = 0;
+            var onFactor = 0f;
+            var offFactor = 0f;
+            foreach (var archer in GameAccess.FindAll<Archer>())
+            {
+                if (archer == null)
+                    continue;
+                var factor = TowerCooldown(archer);
+                if (factor < 0.99f)
+                {
+                    onTower++;
+                    onFactor = factor;
+                }
+                else
+                {
+                    offTower++;
+                    offFactor = factor;
+                }
+            }
+            s.WallThornBonus = bonus;
+            s.TowerArcherHaste = haste;
+            RogueLog.Info($"[followup] thornDamage={dmg} onTower={onTower} factor={onFactor:0.00} offTower={offTower} factor={offFactor:0.00} restoredBonus={s.WallThornBonus} restoredHaste={s.TowerArcherHaste}");
+        }
+
+        /// <summary>弓手上下塔时只重算这一个人，不搜全图。攻速按基础冷却重写，所以反复上下不会叠。</summary>
+        public static void ReapplyArcher(Archer archer)
+        {
+            if (archer == null || !RunManager.HasRun)
+                return;
+            ApplyArcher(archer, RunManager.Stats);
+        }
+
+        private static float TowerCooldown(Archer archer)
+        {
+            if (archer == null || RunManager.Stats == null || !RunManager.Stats.TowerArcherHaste)
+                return 1f;
+            if (_offTowerId != 0 && archer.GetInstanceID() == _offTowerId)
+                return 1f;
+            var slot = _enterSlot != null ? _enterSlot : archer._guardSlot;
+            if (slot == null || (_enterSlot == null && !archer.inGuardSlot))
+                return 1f;
+            return slot.GetComponentInParent<Tower>() != null ? 1f / 1.3f : 1f;
+        }
+
+        private static void ApplyArcher(Archer a, RogueStats s)
+        {
+            if (a == null || s == null)
+                return;
+            var withKnight = a.HasKnight();
+            var scanner = a._wildlifeScanner;
+            var b = GetBase(a, () => new[]
+            {
+                a.shootCooldownTime, a.shootCooldownWithKnightTime, a.shootRange, a.towerShootRange, a.perfectArrowProbability,
+                a.borderHuntRange.max, scanner != null ? scanner.range : 0f,
+            });
+            var hunt = a.borderHuntRange;
+            hunt.max = Mathf.Max(hunt.min, b[5] * s.HuntRangeMult);
+            a.borderHuntRange = hunt;
+            if (scanner != null && b[6] > 0f)
+                scanner.range = b[6] * s.HuntRangeMult;
+            var elite = EliteUnits.Is(a.gameObject, EliteKind.Marksman);
+            var cd = s.ArcherCooldownMult * (elite ? 0.7f : 1f);
+            if (RunManager.IsNight)
+            {
+                cd *= s.NightArcherCooldownMult;
+                if (s.HunterTrainingPct > 0f)
+                    cd *= Mathf.Max(0.5f, 1f - s.HunterTrainingPct * HuntEffects.TrainedKills(a));
+            }
+            if (s.WallsideCooldownMult < 1f && KingdomEffects.NearWall(a.transform.position.x, 3f))
+                cd *= s.WallsideCooldownMult;
+            cd *= AttackSpeedFactor;
+            cd *= BlessingStack.TimeFactor(Statue.Deity.Archer, s);
+            cd *= TowerCooldown(a);
+            if (withKnight)
+                cd *= 1f / (1f + s.SquadAtkPct + s.SquadShootPct);
+            var move = (withKnight && s.SquadMovePct > 0f ? 1f + s.SquadMovePct : 1f) * PageFactor(s, a.transform.position.x);
+            if (Mathf.Abs(move - 1f) > 0.001f || MoveBase.ContainsKey(a.GetInstanceID()))
+                ScaleArcherMove(a, move);
+            cd = Mathf.Max(0.25f, cd);
+            var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
+            a.shootCooldownTime = b[0] * cd;
+            a.shootCooldownWithKnightTime = b[1] * cd;
+            a.shootRange = b[2] * range;
+            a.towerShootRange = b[3] * range;
+            a.perfectArrowProbability = elite || s.PerfectAim ? 1f : b[4];
         }
 
         private static int PatchSpawn(Harmony harmony, Type type, string postfix)
@@ -199,6 +324,7 @@ namespace KingdomRogue.Systems
             }
             _pending = false;
             _spawnAny = false;
+            _cooldownPhase = -1;
             Array.Clear(_spawnPhase, 0, _spawnPhase.Length);
             BlessingStack.Invalidate();
             _inRefresh = true;
@@ -225,15 +351,117 @@ namespace KingdomRogue.Systems
 
         private static bool _inRefresh;
 
-        public const float MoraleCap = 0.2f;
+        /// <summary>金币数一变只重写攻击间隔。整图 RefreshNow 会把 15 类单位扫进同一帧，钱袋每掉一枚就卡一下。</summary>
+        private static int _cooldownPhase = -1;
 
-        /// <summary>金库士气: attack-speed bonus (0..<see cref="MoraleCap"/>) from the coins and gems in the main purse, refreshed every tick.</summary>
+        private static void StepCooldownRefresh(RogueStats s)
+        {
+            if (s == null)
+            {
+                _cooldownPhase = -1;
+                return;
+            }
+            HitchProbe.SetStep("cooldown");
+            try
+            {
+                switch (_cooldownPhase)
+                {
+                    case 0:
+                        foreach (var a in GameAccess.FindAll<Archer>())
+                            ApplyArcherCooldown(a, s);
+                        break;
+                    case 1:
+                        foreach (var k in GameAccess.FindAll<Knight>())
+                            ApplyKnightCooldown(k, s);
+                        break;
+                    case 2:
+                        ApplyFighters(s, 0);
+                        break;
+                    case 3:
+                        ApplyFighters(s, 1);
+                        break;
+                    case 4:
+                        ApplyFighters(s, 2);
+                        break;
+                    case 5:
+                        ApplyFighters(s, 3);
+                        break;
+                    default:
+                        if (MapUnits.Biome == MapUnits.Norselands)
+                        {
+                            foreach (var b in GameAccess.FindAll<Berserker>())
+                            {
+                                if (b == null)
+                                    continue;
+                                if (!Base.TryGetValue(KeyOf(b), out var v) || v.Length < 3)
+                                    continue;
+                                b.attackCooldown = v[2] * AttackSpeedFactor;
+                            }
+                        }
+                        _cooldownPhase = -1;
+                        return;
+                }
+            }
+            catch (Exception ex) { RogueLog.Debug("cooldown refresh: " + ex.Message); }
+            _cooldownPhase++;
+        }
+
+        private static void ApplyArcherCooldown(Archer a, RogueStats s)
+        {
+            if (a == null || s == null)
+                return;
+            var key = KeyOf(a);
+            if (!Base.TryGetValue(key, out var b) || b.Length < 2)
+            {
+                ApplyArcher(a, s);
+                return;
+            }
+            var withKnight = a.HasKnight();
+            var elite = EliteUnits.Is(a.gameObject, EliteKind.Marksman);
+            var cd = s.ArcherCooldownMult * (elite ? 0.7f : 1f);
+            if (RunManager.IsNight)
+            {
+                cd *= s.NightArcherCooldownMult;
+                if (s.HunterTrainingPct > 0f)
+                    cd *= Mathf.Max(0.5f, 1f - s.HunterTrainingPct * HuntEffects.TrainedKills(a));
+            }
+            if (s.WallsideCooldownMult < 1f && KingdomEffects.NearWall(a.transform.position.x, 3f))
+                cd *= s.WallsideCooldownMult;
+            cd *= AttackSpeedFactor;
+            cd *= BlessingStack.TimeFactor(Statue.Deity.Archer, s);
+            cd *= TowerCooldown(a);
+            if (withKnight)
+                cd *= 1f / (1f + s.SquadAtkPct + s.SquadShootPct);
+            cd = Mathf.Max(0.25f, cd);
+            a.shootCooldownTime = b[0] * cd;
+            a.shootCooldownWithKnightTime = b[1] * cd;
+        }
+
+        private static void ApplyKnightCooldown(Knight k, RogueStats s)
+        {
+            if (k == null || s == null)
+                return;
+            var key = KeyOf(k);
+            if (!Base.TryGetValue(key, out var b) || b.Length < 1)
+            {
+                ApplyKnight(k, s, !HarvestBond.RestorePending);
+                return;
+            }
+            k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor * BlessingStack.TimeFactor(Statue.Deity.Knight, s) / Mathf.Max(0.1f, 1f + s.SquadAtkPct);
+        }
+
+        public const float MoraleCap = 0.3f;
+
+        /// <summary>金币士气: attack-speed bonus (0..<see cref="MoraleCap"/>) from the coins in the main purse, refreshed every tick.</summary>
         public static float MoraleBonus { get; private set; }
 
         private static float _loggedMorale;
 
-        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X); 金库士气, the bonds and the crown's 迟钝 cut are summed.</summary>
-        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, (1f + MoraleBonus + BondEffects.AttackSpeedBonus + TrophyAttack - DifficultyManager.AttackSpeedCut) * Seasons.AttackSpeed);
+        /// <summary>Cooldown factor for every friendly attacker: +X% attack speed = cooldown / (1 + X).</summary>
+        private static float AttackSpeedFactor => 1f / Mathf.Max(0.1f, (1f + MoraleBonus + BondEffects.AttackSpeedBonus + TrophyAttack + CardGems.AttackSpeedBonus + PortalTally.AttackSpeedBonus + ArchitectAttack - DifficultyManager.AttackSpeedCut) * Seasons.AttackSpeed);
+
+        private static float ArchitectAttack =>
+            RunManager.HasRun && RunManager.Stats != null ? RunManager.Stats.ArchitectAttackPct : 0f;
 
         /// <summary>战利品架：有卡时每天 +1%，最多 +10%。没卡则为 0。</summary>
         private static float TrophyAttack =>
@@ -249,30 +477,27 @@ namespace KingdomRogue.Systems
             var coop = players.Count >= 2;
             var c0 = players.Count > 0 ? GameAccess.Coins(players[0]) : 0;
             var c1 = players.Count > 1 ? GameAccess.Coins(players[1]) : 0;
-            var g0 = players.Count > 0 ? GameAccess.Gems(players[0]) : 0;
-            var g1 = players.Count > 1 ? GameAccess.Gems(players[1]) : 0;
             var bonus = 0f;
-            if (s.TreasuryMorale)
+            if (s.CoinMorale)
             {
-                var raw = coop
-                    ? ((c0 + c1) * 0.005f + (g0 + g1) * 0.05f) * 0.5f
-                    : c0 * 0.005f + g0 * 0.05f;
+                var raw = coop ? (c0 + c1) * 0.005f : c0 * 0.01f;
                 bonus = Mathf.Min(MoraleCap, raw);
             }
             MoraleBonus = bonus;
-            if (coop && s.TreasuryMorale)
+            if (coop && s.CoinMorale)
             {
-                var sig = $"{c0}+{c1}/{g0}+{g1}/{bonus:0.###}";
+                var sig = $"{c0}+{c1}/{bonus:0.###}";
                 if (sig != _moraleSig)
                 {
                     _moraleSig = sig;
-                    RogueLog.Info($"[morale] coop coins={c0}+{c1} gems={g0}+{g1} -> +{bonus * 100f:0}%");
+                    RogueLog.Info($"[morale] coop coins={c0}+{c1} gems=ignored spare=ignored -> +{bonus * 100f:0}% cap={MoraleCap * 100f:0}%");
                 }
             }
-            else if (Mathf.Abs(bonus - _loggedMorale) >= 0.05f || (bonus <= 0f && _loggedMorale > 0f))
+            else if (Mathf.Abs(bonus - _loggedMorale) >= 0.01f || (bonus <= 0f && _loggedMorale > 0f))
             {
                 _loggedMorale = bonus;
-                RogueLog.Info($"[morale] coins={c0} gems={g0} -> attack speed +{bonus * 100f:0}% (cooldown x{AttackSpeedFactor:0.###})");
+                var islandLogs = RunManager.HasRun && RunManager.Run.IslandLogLands != null ? RunManager.Run.IslandLogLands.Count : 0;
+                RogueLog.Info($"[morale] coins={c0} gems=ignored spare=ignored -> attack speed +{bonus * 100f:0}% cap={MoraleCap * 100f:0}% (cooldown x{AttackSpeedFactor:0.###}) cardGems={CardGems.Gained} cardGemAtk=+{CardGems.AttackSpeedBonus * 100f:0}% portals={PortalTally.Count} portalAtk=+{PortalTally.AttackSpeedBonus * 100f:0}% islandLog={islandLogs} architect={ArchitectAttack:0.##}");
             }
         }
 
@@ -285,6 +510,14 @@ namespace KingdomRogue.Systems
                 RefreshNow();
                 return;
             }
+            try
+            {
+                var before = MoraleBonus;
+                UpdateMorale(RunManager.Stats);
+                if (Mathf.Abs(MoraleBonus - before) >= 0.001f)
+                    _cooldownPhase = 0;
+            }
+            catch (Exception ex) { RogueLog.Debug("UpdateMorale tick: " + ex.Message); }
             if (_spawnAny)
             {
                 _spawnAny = false;
@@ -299,6 +532,8 @@ namespace KingdomRogue.Systems
                     catch (Exception ex) { RogueLog.Debug($"StatApplier spawn {PhaseNames[i]}: " + ex.Message); }
                 }
             }
+            if (_cooldownPhase >= 0)
+                StepCooldownRefresh(RunManager.Stats);
             PriceSlice(RunManager.Stats);
         }
 
@@ -412,41 +647,7 @@ namespace KingdomRogue.Systems
                 }
                 else if (otherSample == null)
                     otherSample = a;
-                var scanner = a._wildlifeScanner;
-                var b = GetBase(a, () => new[]
-                {
-                    a.shootCooldownTime, a.shootCooldownWithKnightTime, a.shootRange, a.towerShootRange, a.perfectArrowProbability,
-                    a.borderHuntRange.max, scanner != null ? scanner.range : 0f,
-                });
-                var hunt = a.borderHuntRange;
-                hunt.max = Mathf.Max(hunt.min, b[5] * s.HuntRangeMult);
-                a.borderHuntRange = hunt;
-                if (scanner != null && b[6] > 0f)
-                    scanner.range = b[6] * s.HuntRangeMult;
-                var elite = EliteUnits.Is(a.gameObject, EliteKind.Marksman);
-                var cd = s.ArcherCooldownMult * (elite ? 0.7f : 1f);
-                if (RunManager.IsNight)
-                {
-                    cd *= s.NightArcherCooldownMult;
-                    if (s.HunterTrainingPct > 0f)
-                        cd *= Mathf.Max(0.5f, 1f - s.HunterTrainingPct * HuntEffects.TrainedKills(a));
-                }
-                if (s.WallsideCooldownMult < 1f && KingdomEffects.NearWall(a.transform.position.x, 3f))
-                    cd *= s.WallsideCooldownMult;
-                cd *= AttackSpeedFactor;
-                cd *= BlessingStack.TimeFactor(Statue.Deity.Archer, s);
-                if (withKnight)
-                    cd *= 1f / (1f + s.SquadAtkPct + s.SquadShootPct);
-                var move = (withKnight && s.SquadMovePct > 0f ? 1f + s.SquadMovePct : 1f) * PageFactor(s, a.transform.position.x);
-                if (Mathf.Abs(move - 1f) > 0.001f || MoveBase.ContainsKey(a.GetInstanceID()))
-                    ScaleArcherMove(a, move);
-                cd = Mathf.Max(0.25f, cd);
-                var range = s.ArcherRangeMult * (elite ? 1.2f * s.MarksmanRangeMult : 1f);
-                a.shootCooldownTime = b[0] * cd;
-                a.shootCooldownWithKnightTime = b[1] * cd;
-                a.shootRange = b[2] * range;
-                a.towerShootRange = b[3] * range;
-                a.perfectArrowProbability = elite || s.PerfectAim ? 1f : b[4];
+                ApplyArcher(a, s);
             }
             if (s.SquadAtkPct <= 0f && s.SquadMovePct <= 0f && s.SquadShootPct <= 0f)
                 return;
@@ -468,9 +669,24 @@ namespace KingdomRogue.Systems
             var knights = GameAccess.FindAll<Knight>();
             EliteUnits.Balance(knights, EliteKind.Paladin, s.Paladins ? knights.Length : 0);
             var clamp = !HarvestBond.RestorePending;
+            Knight sample = null;
             foreach (var k in knights)
-                if (k != null)
-                    ApplyKnight(k, s, clamp);
+            {
+                if (k == null)
+                    continue;
+                if (sample == null)
+                    sample = k;
+                ApplyKnight(k, s, clamp);
+            }
+            if (sample != null && s.SquadMovePct > 0f)
+            {
+                var key = $"kw|{sample._walkSpeed:0.###}|{s.SquadMovePct:0.###}";
+                if (key != _knightWalk)
+                {
+                    _knightWalk = key;
+                    RogueLog.Info($"[knight] walk={sample._walkSpeed:0.###} run={sample._runSpeed:0.###} squadMove=+{s.SquadMovePct * 100f:0}%");
+                }
+            }
         }
 
         /// <summary>
@@ -484,7 +700,8 @@ namespace KingdomRogue.Systems
             k._slashCooldown = b[0] * s.KnightCooldownMult * AttackSpeedFactor * BlessingStack.TimeFactor(Statue.Deity.Knight, s) / Mathf.Max(0.1f, 1f + s.SquadAtkPct);
             k._portalDamage = Mathf.Max(1, Mathf.RoundToInt(b[1] * s.KnightPortalDamageMult)) + extra;
             k._attackDamage = (int)b[2] + extra + (Promotions.IsPromoted(k.gameObject) ? 1 : 0);
-            ScaleStoredMove(k.GetInstanceID(), k._walkSpeed, k._runSpeed, PageFactor(s, k.transform.position.x),
+            var squadMove = s.SquadMovePct > 0f ? 1f + s.SquadMovePct : 1f;
+            ScaleStoredMove(k.GetInstanceID(), k._walkSpeed, k._runSpeed, PageFactor(s, k.transform.position.x) * squadMove,
                 v => k._walkSpeed = v, v => k._runSpeed = v);
             ApplyPurse(k, clampCoins);
         }
@@ -495,6 +712,7 @@ namespace KingdomRogue.Systems
         private static readonly Dictionary<IntPtr, int> LoggedPurse = new();
         private static readonly Dictionary<int, (float walk, float run)> MoveBase = new();
         private static string _squadCompare;
+        private static string _knightWalk;
 
         private static void ScaleArcherMove(Archer a, float mult)
         {
@@ -620,7 +838,7 @@ namespace KingdomRogue.Systems
         private static void ApplyWalls()
         {
             var hp = DifficultyManager.WallHpMult * RunManager.Stats.WallLifeMult;
-            var walls = GameAccess.FindAll<Wall>();
+            var walls = GameAccess.FindWalls();
             if (Math.Abs(RunManager.Stats.WallLifeMult - 1f) > 0.01f)
                 RogueLog.Info($"[wall] life x{RunManager.Stats.WallLifeMult:0.##} applied x{hp:0.##} walls={(walls == null ? 0 : walls.Length)}");
             KingdomEffects.Remember(walls);
@@ -734,7 +952,7 @@ namespace KingdomRogue.Systems
                 w.attackDamage = (int)b[0];
                 var move = (1f + Mathf.Max(0f, s.CivilianMovePct)) * PageFactor(s, w.transform.position.x) * Seasons.Move;
                 var shore = VoyageEffects.RushOn ? 2f : 1f;
-                // 其他工时减免合计最多 -30%（工时不低于原版的 70%）。协同施工不改个人工时，只放宽工地上限。夏天工作再快 20%。
+                // 其他工时减免合计最多 -30%（工时不低于原版的 70%）。协同施工不改个人工时，只放宽工地上限。夏天工作再快 20%，秋天再慢 10%，四季乘在减免封顶之外。
                 var work = Mathf.Max(0.7f, s.WorkerWorkTimeMult) * Seasons.WorkTime;
                 var elite = Promotions.IsPromoted(w.gameObject) ? 1.3f : 1f;
                 w.workTime = b[1] * work * BlessingStack.TimeFactor(Statue.Deity.Worker, s) / elite;

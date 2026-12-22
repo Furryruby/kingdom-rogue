@@ -93,8 +93,8 @@ namespace KingdomRogue.Systems
 
             if (stats.GemEveryNDawns > 0 && run.DawnCount % stats.GemEveryNDawns == 0)
             {
-                GameAccess.GiveCoins(GameAccess.MainPlayer(), 1, CurrencyType.Gems);
-                RunManager.Push("宝石矿脉：+1 宝石", new Color(0.6f, 1f, 0.9f));
+                if (!CardGems.TryGiveGem("宝石矿脉"))
+                    RogueLog.Info($"[cardgem] 宝石矿脉 skipped, gained={CardGems.Gained}/{CardGems.Cap}");
             }
 
             if (stats.BeggarsPerDawn > 0)

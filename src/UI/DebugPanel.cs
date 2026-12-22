@@ -33,6 +33,9 @@ namespace KingdomRogue.UI
                 new Item { Label = "时间 ×20", Act = RogueDebug.ToggleFastClock },
                 new Item { Label = "时间 ×0.25", Act = RogueDebug.ToggleSlowClock },
                 new Item { Label = "写入属性日志", Act = RunManager.DebugDumpStats },
+                new Item { Label = "主钱袋=10", Act = () => DebugActions.SetMainCoins(10) },
+                new Item { Label = "主钱袋=35", Act = () => DebugActions.SetMainCoins(35) },
+                new Item { Label = "重算王国边界", Act = Systems.RogueDebug.RecalcBorders },
             },
             new[]
             {
@@ -55,6 +58,9 @@ namespace KingdomRogue.UI
                 new Item { Label = "精英过一档", Act = Promotions.DebugCrossOnce },
                 new Item { Label = "生成弓手", Act = DebugActions.SpawnArcher },
                 new Item { Label = "生成农民", Act = DebugActions.SpawnFarmer },
+                new Item { Label = "拆最近城墙", Act = DebugActions.DestroyNearestWall },
+                new Item { Label = "拆最近传送门", Act = DebugActions.DestroyNearestPortal },
+                new Item { Label = "2P +10 金币", Act = () => DebugActions.AddSecondPlayerCoins(10) },
                 new Item { Label = "脚下烽火台", Act = DebugActions.PlaceBrazier },
                 new Item { Label = "传送到 TeleportX", Act = DebugActions.Teleport },
                 new Item { Label = "摇铃看登船", Act = DebugActions.RingBoarding },

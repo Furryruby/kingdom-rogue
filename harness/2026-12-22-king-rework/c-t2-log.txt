@@ -1,0 +1,24 @@
+﻿C T2 金币士气. Save Slot 7 / ch0_c6. 第 10 档没有打开。
+卡面 c-shots/c-t2-card.png：金币士气，主钱袋每枚 +1%，双人每枚 +0.5%，不算备用钱袋和宝石，最多 +30%。没有每天黎明 2 名平民。
+F6 c-shots/c-t2-f6-crop.png 同样文字完整。
+[Info   :KingdomRogue] [morale] coins=50 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.769) cardGems=0 cardGemAtk=+0% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [work] dawn farmers 0/0 archers 4/4
+[Info   :KingdomRogue] Debug: set main coins 43 -> 10
+[Info   :KingdomRogue] [morale] coins=10 gems=ignored spare=ignored -> attack speed +10% cap=30% (cooldown x0.909) cardGems=0 cardGemAtk=+0% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [difficulty] crown=0 effective=0 (Shift+F11): practice=True active=False inForce=False scale=0 (dawn 5, reign day 5, half from day 6, full from day 11) night=False red=False
+[Info   :KingdomRogue] [difficulty] effects L0 (Shift+F11, active=False, inForce=False, dawn 5): growth x1.00; no table lines
+[Info   :KingdomRogue] [units] archers=4 knights=0 workers=4 farmers=0 pikemen=0 peasants=4 catapults=0 ballistas=0 walls=0 towers=18 deer=10
+[Info   :KingdomRogue] Debug: set main coins 10 -> 35
+[Info   :KingdomRogue] [morale] coins=35 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.769) cardGems=0 cardGemAtk=+0% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [difficulty] crown=0 effective=0 (Shift+F11): practice=True active=False inForce=False scale=0 (dawn 5, reign day 5, half from day 6, full from day 11) night=False red=False
+[Info   :KingdomRogue] [difficulty] effects L0 (Shift+F11, active=False, inForce=False, dawn 5): growth x1.00; no table lines
+[Info   :KingdomRogue] [units] archers=4 knights=0 workers=4 farmers=0 pikemen=0 peasants=4 catapults=0 ballistas=0 walls=0 towers=18 deer=10
+[Info   :KingdomRogue] [difficulty] crown=0 effective=0 (Shift+F11): practice=True active=False inForce=False scale=0 (dawn 5, reign day 5, half from day 6, full from day 11) night=False red=False
+[Info   :KingdomRogue] [difficulty] effects L0 (Shift+F11, active=False, inForce=False, dawn 5): growth x1.00; no table lines
+[Info   :KingdomRogue] [units] archers=4 knights=0 workers=4 farmers=0 pikemen=0 peasants=4 catapults=0 ballistas=0 walls=0 towers=18 deer=10
+[Info   :KingdomRogue] Nightfall (dawn 5, redMoon=False)
+[Info   :KingdomRogue] [work] dawn farmers 0/0 archers 0/4
+[Info   :KingdomRogue] Dawn 6
+[Info   :KingdomRogue] [difficulty] crown=0 effective=0 (Shift+F11): practice=True active=False inForce=False scale=0 (dawn 6, reign day 6, half from day 6, full from day 11) night=False red=False
+[Info   :KingdomRogue] [difficulty] effects L0 (Shift+F11, active=False, inForce=False, dawn 6): growth x1.00; no table lines
+[Info   :KingdomRogue] [units] archers=4 knights=0 workers=4 farmers=0 pikemen=0 peasants=4 catapults=0 ballistas=0 walls=0 towers=18 deer=10

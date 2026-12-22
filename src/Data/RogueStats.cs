@@ -8,13 +8,23 @@ namespace KingdomRogue.Data
     {
         // Economy
         public float CoinBonusChance;
-        /// <summary>金库士气: main-purse coins and gems raise attack speed (StatApplier.MoraleBonus).</summary>
+        /// <summary>金币士气：主钱袋金币提高全体攻速（StatApplier.MoraleBonus）。</summary>
+        public bool CoinMorale;
+        /// <summary>旧字段，读档时不再由金库士气写入。</summary>
         public bool TreasuryMorale;
         public float InterestPct;
         public int InterestCap;
         public float InterestCapMult = 1f;
         public int FarmYieldBonus;
         public float PriceDiscount;
+        /// <summary>建筑大师：全体攻击频率 +30%。</summary>
+        public float ArchitectAttackPct;
+        /// <summary>森林之王：狩猎羁绊数值和上限倍率，默认 1。</summary>
+        public float HuntBondMult = 1f;
+        /// <summary>永恒城墙：夜里每秒回复最大生命的比例。</summary>
+        public float WallRegenPctPerSecond;
+        /// <summary>王朝传承：按已摧毁传送门加全体攻速。</summary>
+        public bool PortalAttackSpeed;
         /// <summary>Percentage price increases (R4 苛税), kept apart from discounts because Norse Lands shields skip them (K29).</summary>
         public float PriceSurcharge;
         public int GemEveryNDawns;
@@ -177,6 +187,10 @@ namespace KingdomRogue.Data
         // Bulwark / knight / crown extras
         public int WallRegenPerTick;
         public bool WallThorns;
+        /// <summary>铁壁 5 点：城墙每次挨打反弹的伤害。和荆棘墙的 1 点相加。</summary>
+        public int WallThornBonus;
+        /// <summary>铁壁 5 点：箭塔上的弓手攻速 +30%，只在塔上。</summary>
+        public bool TowerArcherHaste;
         public bool WallUndying;
         /// <summary>永恒城墙：城墙最大生命 × 这个数。</summary>
         public float WallLifeMult = 1f;

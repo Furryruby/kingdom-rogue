@@ -31,6 +31,8 @@ namespace KingdomRogue.Systems
         private static Wall[] _walls = Array.Empty<Wall>();
         public static int WallCount => WallXs.Count;
         private static float _nextRegen;
+        private static float _nextEternalRegen;
+        private static int _eternalLogs;
         private static bool _loneKingUsed;
 
         public static int StrongWalls { get; private set; }
@@ -48,6 +50,13 @@ namespace KingdomRogue.Systems
                 _nextRegen = now + WallRegenInterval;
                 try { RegenWalls(regen); }
                 catch (Exception ex) { RogueLog.Debug("RegenWalls: " + ex.Message); }
+            }
+            var pct = RunManager.HasRun && RunManager.Stats != null ? RunManager.Stats.WallRegenPctPerSecond : 0f;
+            if (pct > 0f && RunManager.IsNight && now >= _nextEternalRegen)
+            {
+                _nextEternalRegen = now + 1f;
+                try { RegenWallsPct(pct); }
+                catch (Exception ex) { RogueLog.Debug("RegenWallsPct: " + ex.Message); }
             }
         }
 
@@ -72,7 +81,7 @@ namespace KingdomRogue.Systems
         public static void DumpWalls()
         {
             var parts = new List<string>();
-            foreach (var w in GameAccess.FindAll<Wall>())
+            foreach (var w in GameAccess.FindWalls())
             {
                 if (w == null)
                     continue;
@@ -84,6 +93,38 @@ namespace KingdomRogue.Systems
                 if (s != null)
                     scaffolds.Add($"{(s.Building != null ? s.Building.name : "?")}@{s.transform.position.x:F0}");
             RogueLog.Info($"[walls] n={parts.Count} " + string.Join("; ", parts) + $" | scaffolds={string.Join(",", scaffolds)}");
+            var pay = GameAccess.Mgr?.payables?.AllPayables;
+            var payN = pay == null ? -1 : pay.Length;
+            var named = 0;
+            var withWall = 0;
+            string sample = "";
+            if (pay != null)
+            {
+                for (var i = 0; i < pay.Length; i++)
+                {
+                    var p = pay[i];
+                    if (p == null || p.name == null || p.name.IndexOf("Wall", StringComparison.Ordinal) < 0)
+                        continue;
+                    named++;
+                    var wall = p.GetComponent<Wall>() ?? p.GetComponentInChildren<Wall>(true);
+                    if (wall != null)
+                        withWall++;
+                    if (sample.Length == 0 || p.name.IndexOf("Wall3", StringComparison.Ordinal) >= 0)
+                    {
+                        var comps = p.GetComponents<Component>();
+                        var names = new List<string>();
+                        if (comps != null)
+                            foreach (var c in comps)
+                                if (c != null)
+                                    names.Add(c.GetIl2CppType().Name);
+                        var child = p.GetComponentInChildren<Wall>(true);
+                        sample = $"{p.name}@{p.transform.position.x:0} wallComp={(wall != null)} child={(child != null)} comps={string.Join("/", names)}";
+                    }
+                }
+            }
+            var damageables = GameAccess.FindAll<Damageable>();
+            var workable = GameAccess.FindAll<WorkableBuilding>();
+            RogueLog.Info($"[walls] payables={payN} namedWall={named} withWallComp={withWall} damageables={(damageables == null ? -1 : damageables.Length)} workable={(workable == null ? -1 : workable.Length)} sample={sample}");
         }
 
         private static void RegenWalls(int amount)
@@ -102,6 +143,52 @@ namespace KingdomRogue.Systems
             }
             if (healed > 0)
                 RogueLog.Info($"Wall regen +{amount} on {healed} walls");
+        }
+
+        private static void RegenWallsPct(float pct)
+        {
+            var healed = 0;
+            var sample = "";
+            foreach (var w in _walls)
+            {
+                var d = w != null ? w._damageable : null;
+                if (d == null || d.isDead)
+                    continue;
+                var max = w.GetTotalMaxHitPoints();
+                if (d.hitPoints >= max)
+                    continue;
+                var add = Mathf.Max(1, Mathf.RoundToInt(max * pct));
+                var before = d.hitPoints;
+                d.hitPoints = Math.Min(max, before + add);
+                healed++;
+                if (sample.Length == 0)
+                    sample = $"{w.name} max={max} hp {before}->{d.hitPoints} heal={d.hitPoints - before}";
+            }
+            if (healed > 0 && _eternalLogs++ < 30)
+                RogueLog.Info($"[wall] eternal regen night pct={pct:0.##} walls={healed} {sample}");
+        }
+
+        private static void GiveFurShards(RunState run, Vector3 position, string why)
+        {
+            var shards = 0;
+            var coins = 0;
+            for (var i = 0; i < 3; i++)
+            {
+                if (CardGems.TryDropShard(position, "皮货贸易"))
+                {
+                    run.GemShards++;
+                    shards++;
+                }
+                else
+                    coins += CardGems.CoinsPerShard;
+            }
+            CardGems.ConvertShards(run, RunManager.Stats != null ? RunManager.Stats.GemShardsPerGem : 5, "皮货贸易");
+            RogueLog.Info($"[hunt] fur trade {why} shards+={shards} coinsInstead={coins} held={run.GemShards} cardGems={CardGems.Gained}");
+            if (shards > 0)
+                RunManager.Push($"皮货贸易：5 枚金币、{shards} 块宝石碎片", RunManager.SchoolColor(School.Hunt));
+            else
+                RunManager.Push($"皮货贸易：5 枚金币，碎片改为 {coins} 枚金币", RunManager.SchoolColor(School.Hunt));
+            RunManager.MarkDirty();
         }
 
         public static bool NearWall(float x, float range)
@@ -306,6 +393,28 @@ namespace KingdomRogue.Systems
         public static int FarmTaxAmount(RogueStats s, int farms) =>
             s == null ? 0 : Math.Min(10, s.DawnCoinsPerFarmland * Math.Max(0, farms));
 
+        /// <summary>按下时跑一次已拥有的皮货贸易发碎片，并记一座普通传送门。不在每帧调用。</summary>
+        public static void DebugOwnedSample()
+        {
+            var run = RunManager.Run;
+            var stats = RunManager.Stats;
+            if (run == null || stats == null)
+            {
+                RogueLog.Info("[persist] no run");
+                return;
+            }
+            if (!stats.FurTrade)
+                RogueLog.Info("[persist] fur trade not owned, shards skipped");
+            else
+            {
+                var player = GameAccess.MainPlayer();
+                GiveFurShards(run, player != null ? player.transform.position : Vector3.zero, "owned");
+            }
+            DraftTriggers.DebugNoteRegularPortal();
+            var lands = run.IslandLogLands != null ? run.IslandLogLands.Count : 0;
+            RogueLog.Info($"[persist] cardGems={CardGems.Gained} shards={run.GemShards} portals={PortalTally.Count} islandLog={lands} land={GameAccess.CurrentLand}");
+        }
+
         /// <summary>按下调试时跑黎明的农业税上限和皮货贸易，打出 [review] 日志。</summary>
         public static void DebugDawnPayouts()
         {
@@ -325,10 +434,8 @@ namespace KingdomRogue.Systems
                 GameAccess.GiveCoins(player, live);
             RogueLog.Info($"[review] farm tax farms={farms} rate={s.DawnCoinsPerFarmland} live={live} threeFarms={proof} capped={proof == 10}");
             s.FurTrade = true;
-            var shards = run.GemShards;
             GameAccess.GiveCoins(player, 5);
-            run.GemShards += 3;
-            RogueLog.Info($"[review] fur trade +5 coins shards {shards}->{run.GemShards}");
+            GiveFurShards(run, player != null ? player.transform.position : Vector3.zero, "review");
         }
 
         public static void OnDawn(RunState run, RogueStats s, bool survivedRedMoon)
@@ -357,9 +464,8 @@ namespace KingdomRogue.Systems
             if (s.FurTrade)
             {
                 Income(5, "皮货贸易", School.Hunt);
-                run.GemShards += 3;
-                RogueLog.Info($"[hunt] fur trade dawn +5 coins +3 shards ({run.GemShards})");
-                RunManager.Push("皮货贸易：5 枚金币、3 块宝石碎片", RunManager.SchoolColor(School.Hunt));
+                var x = player != null ? player.transform.position : Vector3.zero;
+                GiveFurShards(run, x, "dawn");
             }
 
             if (s.PeasantsPerDawn > 0)

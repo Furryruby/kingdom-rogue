@@ -985,7 +985,7 @@ namespace KingdomRogue.Systems
                 MoverKinds.Clear();
             // The monarch and the steed call SetSpeed on each hoof fall. Touching that argument snaps the camera back one step.
             kind = m.GetComponentInParent<Steed>() != null || m.GetComponentInParent<Player>() != null ? MoverKind.Mount
-                : m.GetComponent<Enemy>() != null ? MoverKind.Enemy
+                : m.GetComponentInParent<Enemy>() != null || m.GetComponentInParent<Deer>() != null || m.GetComponentInParent<Critter>() != null || WildlifeName(m.name) ? MoverKind.Enemy
                 : m.GetComponent<Archer>() != null || m.GetComponent<Knight>() != null || m.GetComponent<Pikeman>() != null
                   || m.GetComponent<Ninja>() != null || m.GetComponent<Berserker>() != null ? MoverKind.Fighter
                 : MoverKind.Other;
@@ -994,6 +994,20 @@ namespace KingdomRogue.Systems
         }
 
         public static bool IsFighter(Mover m) => KindOf(m) == MoverKind.Fighter;
+
+        /// <summary>北欧猫、鹿、兔没有都挂在 Critter 上。Catapult 不以 Cat_ 开头，不会被算进去。</summary>
+        private static bool WildlifeName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+            return name.StartsWith("Cat_", StringComparison.Ordinal)
+                || name.IndexOf("Elk", StringComparison.Ordinal) >= 0
+                || name.IndexOf("Deer", StringComparison.Ordinal) >= 0
+                || name.IndexOf("Rabbit", StringComparison.Ordinal) >= 0
+                || name.IndexOf("Grouse", StringComparison.Ordinal) >= 0
+                || name.IndexOf("Squirrel", StringComparison.Ordinal) >= 0
+                || name.IndexOf("Troll", StringComparison.Ordinal) >= 0;
+        }
 
         private static int _speedLogs;
 
@@ -1050,7 +1064,38 @@ namespace KingdomRogue.Systems
             ScaleCivilian(__instance, ref __1);
         }
 
-        /// <summary>顺风: everyone except the monarch moves at double speed. Workers are scaled on their own fields.</summary>
+        /// <summary>Shift+F11。不改速度，只数有多少移动组件在顺风开启时会被加倍。</summary>
+        public static void DumpShoreClassify()
+        {
+            var enemy = 0;
+            var mount = 0;
+            var worker = 0;
+            var doubled = 0;
+            var doubledNames = "";
+            foreach (var m in GameAccess.FindAll<Mover>())
+            {
+                if (m == null)
+                    continue;
+                var kind = KindOf(m);
+                if (kind == MoverKind.Enemy)
+                    enemy++;
+                else if (kind == MoverKind.Mount)
+                    mount++;
+                else if (m.GetComponent<Worker>() != null || m.GetComponentInParent<Worker>() != null)
+                    worker++;
+                else
+                {
+                    doubled++;
+                    if (doubled <= 8)
+                        doubledNames += m.name + " ";
+                }
+            }
+            RogueLog.Info($"[landing] shore classify enemy={enemy} mount={mount} worker={worker} wouldDouble={doubled} sample={doubledNames.Trim()}");
+        }
+
+        private static int _shoreEnemyLogs;
+
+        /// <summary>顺风: friendly units except the monarch move at double speed. Workers are scaled on their own fields. Monsters, deer and critters are not.</summary>
         private static void ScaleShore(Mover m, ref float speed)
         {
             if (m == null || speed == 0f || !VoyageEffects.RushOn)
@@ -1059,7 +1104,14 @@ namespace KingdomRogue.Systems
             {
                 var kind = KindOf(m);
                 if (kind == MoverKind.Mount || kind == MoverKind.Enemy)
+                {
+                    if (kind == MoverKind.Enemy && _shoreEnemyLogs < 5)
+                    {
+                        _shoreEnemyLogs++;
+                        RogueLog.Info($"[landing] shore does not speed {m.name}");
+                    }
                     return;
+                }
                 if (m.GetComponent<Worker>() != null)
                     return;
                 speed *= 2f;

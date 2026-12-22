@@ -1,0 +1,14 @@
+# 发布包冒烟：KingdomRogue v0.9.0
+
+- 日期：2026-12-22
+- 发布包：`release/KingdomRogue_v0.9.0.zip`（43.2 MB）
+- 安装：把发布包里的 `KingdomRogue.dll` 覆盖到游戏插件目录。第 10 档 / `ch0_c9` 没有打开、没有读、没有写。冒烟日志里没有 `ch0_c9`。
+- 启动日志：`Loading [KingdomRogue 0.9.0]`，`=== KingdomRogue v0.9.0 loaded ===`。证据：`LogOutput-smoke-release.log`
+- 游戏自动续上第 8 档 `ch0_c7`。这是本轮北欧验收档，不是第 10 档。
+- 先见面板选出「掠夺」后，血月王卡三选一出现「老兵传承」「商业帝国」「圆桌骑士」。老兵传承卡面写每岛一次、最多 15 名、每层体型 +5%。圆桌骑士卡面写整队移动速度 +20%。截图：`c-shots/smoke-insert.png`
+- F6 羁绊页：丰收铁剑写 0.3% × 这次挖出的金币数；狩猎猎获写森林之王时数值和上限 +50%；骑士携剑扈从写已有特殊兵编进小队。截图：`c-shots/smoke-f6-bonds.png`
+- 顶栏写「王卡流派 0/2」。Insert 没有打开调试面板。发布构建日志没有 DebugHotkeys。
+- 已知旧问题：启动时仍有 `[FAIL] InputGuard patches: Ambiguous match for Wallet:DropCurrency`。C 验收各轮启动日志里已经有同一条，不是这一版新引入的。
+- 冒烟结束后已关掉游戏，并把开发机构建重新装回插件目录。
+
+结论：发布包能启动，版本号正确，本批核心卡面和羁绊说明在发布构建里能看见。

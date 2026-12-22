@@ -43,11 +43,11 @@ namespace KingdomRogue.Systems
         {
             new() { School = School.Knight, Name1 = "携剑扈从", Desc1 = "已有的特殊兵可以编进骑士小队（北欧为狂战士）。不额外生成单位",
                     Name2 = "百战之师", Desc2 = "每队可以编入 2 名已有的特殊兵，并且留在队里。这些单位享受骑士减伤与反伤的一半" },
-            new() { School = School.Hunt, Name1 = "猎获", Desc1 = $"达到 5 点后，每猎杀 1 只兔子（含北欧松鸡、松鼠）全局攻速 +0.1%，每头鹿 +0.3%（本局累计，最多 +{BondEffects.HuntCap * 100f:0}%）",
+            new() { School = School.Hunt, Name1 = "猎获", Desc1 = "达到 5 点后，每猎杀 1 只兔子（含北欧松鸡、松鼠）全局攻速 +0.1%，每头鹿 +0.3%（本局累计，最多 +100%；有森林之王时数值和上限都 +50%）",
                     Name2 = "猎手本色", Desc2 = "猎获累计的数值同样加到全体友军的双倍伤害概率上" },
             new() { School = School.Archery, Name1 = "火箭 Ⅰ", Desc1 = "弓手每次射击 10% 概率射出火箭（原版火箭：命中后灼烧）",
                     Name2 = "火箭 Ⅱ", Desc2 = "火箭概率提高到 25%（与「火焰箭雨」概率相加）" },
-            new() { School = School.Bulwark, Name1 = "石匠号子", Desc1 = "城墙、箭塔的建造与升级工时 -30%",
+            new() { School = School.Bulwark, Name1 = "塔上戒备", Desc1 = "城墙反伤 2 点。站在箭塔上的弓手攻击速度 +30%，下塔即恢复，上下塔不叠加",
                     Name2 = "黎明修缮", Desc2 = "每个黎明所有城墙回满生命，已经打掉的城墙也修复到满血" },
             new() { School = School.Siege, Name1 = "熟练工兵", Desc1 = "当前地图有的工程兵种（投石机、弩炮、长矛兵，以及忍者、狂战士、战魂）双倍伤害概率 +20%",
                     Name2 = "烈焰弹", Desc2 = "工程兵种双倍伤害概率合计 +50%；本图有投石机时，投石机命中处的敌人被点燃（3 秒，每秒 1 点灼烧，吃火油桶、焦土加成）" },
@@ -57,8 +57,8 @@ namespace KingdomRogue.Systems
                     Name2 = "随行小队", Desc2 = "在上一档之外，再多带 4 名弓手和 1 支骑士小队。小队可以不带弓手，也可以把跟着的弓手都带上，不受船上弓手坑数量限制" },
             new() { School = School.Treasury, Name1 = "军饷", Desc1 = $"每天黎明优先从国库扣 {BondEffects.PayCoins} 枚金币（国库不足时从君主钱袋扣，都不足则当天不生效）；付清的这一天全体战斗单位攻速 +30%",
                     Name2 = "王室卫队", Desc2 = $"城堡左右两侧各常驻 1 支骑士小队（骑士 + 随从弓手）；骑士阵亡后 {BondEffects.GuardRespawnDays} 天补齐" },
-            new() { School = School.Harvest, Name1 = "铁剑", Desc1 = $"农田每次产出金币时 {HarvestBond.ArmorChance * 100f:0.#}% 概率掉落一件铁匠铺盔甲（侍从捡到晋升为骑士）",
-                    Name2 = "特殊金币", Desc2 = $"农田每次产出金币时另有 {HarvestBond.CoinChance * 100f:0}% 概率掉落一枚金色的特殊金币，只有骑士和侍从会捡（钱袋满了也会专门走过去，夜里只捡城墙内的）；" +
+            new() { School = School.Harvest, Name1 = "铁剑", Desc1 = "农田每次产出金币时，按 0.3% × 这次挖出的金币数的概率掉落一件铁匠铺盔甲（侍从捡到晋升为骑士）",
+                    Name2 = "特殊金币", Desc2 = "农田每次产出金币时，另按 0.3% × 这次挖出的金币数的概率掉落一枚金色的特殊金币，只有骑士和侍从会捡（钱袋满了也会专门走过去，夜里只捡城墙内的）；" +
                                                 $"捡到的单位钱袋上限 +{HarvestBond.CapPerCoin}（不补金币）、攻击和打传送门伤害各 +{HarvestBond.AttackPerCoin}，侍从不会因此晋升，之后晋升为骑士时加成保留，被打到降级时消失" },
             new() { School = School.Random, Name1 = "偶得", Desc1 = "通过随机获得的卡，数值效果 +10%（开关类效果不变）",
                     Name2 = "奇缘", Desc2 = "通过随机获得的卡，数值效果 +25%（开关类效果不变）" },
@@ -179,14 +179,6 @@ namespace KingdomRogue.Systems
                 s.BoatExtraKnights += 1;
                 s.SquadArchersUncapped = true;
             }
-            if (run != null && run.Stacks("king_searuler") > 0)
-            {
-                s.BoatExtraArchers += 2;
-                s.BoatExtraWorkers += 2;
-                s.BoatExtraFarmers += 2;
-                s.BoatExtraKnights += 1;
-                s.SquadArchersUncapped = true;
-            }
 
             var knight = T(School.Knight);
             s.SquadSpecials = knight;
@@ -201,7 +193,9 @@ namespace KingdomRogue.Systems
             s.FireArrowChance += archery >= 2 ? 0.25f : archery >= 1 ? 0.10f : 0f;
 
             var bulwark = T(School.Bulwark);
-            s.MasonSong = bulwark >= 1;
+            s.MasonSong = false;
+            s.WallThornBonus = bulwark >= 1 ? 2 : 0;
+            s.TowerArcherHaste = bulwark >= 1;
             s.NightFortify = bulwark >= 2;
 
             var siege = T(School.Siege);
@@ -592,6 +586,7 @@ namespace KingdomRogue.Systems
 
         private static void LevelLoaded_Postfix(bool __0)
         {
+            BuildBase.Clear();
             BoardingPriority.OnLevelLoaded();
             Promotions.OnLevelLoaded();
             CrewWork.OnLevelLoaded();
@@ -718,12 +713,15 @@ namespace KingdomRogue.Systems
         private static readonly Dictionary<IntPtr, (int baseP, int applied)> BuildBase = new();
         private static int _masonLogs;
 
+        /// <summary>石匠号子 only. Autumn no longer rewrites construction points; it slows every worker's work time.</summary>
         private static void MasonTick()
         {
-            var on = RunManager.Stats.MasonSong;
-            var season = Seasons.BuildPoints;
-            if (!on && Mathf.Abs(season - 1f) < 0.001f && BuildBase.Count == 0)
+            if (!RunManager.Stats.MasonSong)
+            {
+                if (BuildBase.Count > 0)
+                    BuildBase.Clear();
                 return;
+            }
             var adjusted = 0;
             foreach (var c in GameAccess.FindAll<ConstructionBuildingComponent>())
             {
@@ -734,20 +732,18 @@ namespace KingdomRogue.Systems
                 var key = c.Pointer;
                 var cur = c._buildPoints;
                 if (!BuildBase.TryGetValue(key, out var e) || cur != e.applied)
-                    e = (cur, cur); // new object, or the game changed the value: take it as the new base
-                var want = Math.Max(1, (int)Math.Round(e.baseP * (on ? 0.7 : 1.0) * season));
+                    e = (cur, cur);
+                var want = Math.Max(1, (int)Math.Round(e.baseP * 0.7));
                 if (cur != want)
                 {
                     c._buildPoints = want;
                     adjusted++;
                     if (_masonLogs++ < 30)
-                        RogueLog.Info($"[build] {c.name} points {cur} -> {want} (base {e.baseP}, mason={on}, season x{season:0.00})");
+                        RogueLog.Info($"[build] {c.name} points {cur} -> {want} (base {e.baseP}, mason=True)");
                 }
                 BuildBase[key] = (e.baseP, want);
             }
-            if (!on && Mathf.Abs(season - 1f) < 0.001f)
-                BuildBase.Clear();
-            else if (BuildBase.Count > 300)
+            if (BuildBase.Count > 300)
                 BuildBase.Clear();
             if (adjusted > 0)
                 RogueLog.Debug($"Mason song adjusted {adjusted} construction components");
@@ -1111,12 +1107,17 @@ namespace KingdomRogue.Systems
                     RogueLog.Info($"[synergy] squad enlist skipped ({why}): this map has no berserker to enlist, not spawning");
                 return;
             }
+            var seen = 0;
             foreach (var b in GameAccess.FindAll<Berserker>())
             {
                 if (need <= 0 || b == null)
                     break;
+                seen++;
                 if (!IsAlive(b.gameObject))
+                {
+                    RogueLog.Info($"[synergy] squad skip dead berserker {b.name} ({why})");
                     continue;
+                }
                 if (sq.Specials.Contains(b.gameObject))
                     continue;
                 var taken = false;
@@ -1124,13 +1125,22 @@ namespace KingdomRogue.Systems
                     if (other.Specials.Contains(b.gameObject))
                         taken = true;
                 if (taken)
+                {
+                    RogueLog.Info($"[synergy] squad skip taken berserker {b.name} ({why})");
                     continue;
+                }
+                var dist = Mathf.Abs(b.transform.position.x - knight.transform.position.x);
                 if (!Recruit(knight, b.gameObject))
+                {
+                    RogueLog.Info($"[synergy] squad recruit failed berserker {b.name} dist={dist:0.0} side={SafeSide(b)} knightSide={SafeSide(knight)} ({why})");
                     continue;
+                }
                 sq.Specials.Add(b.gameObject);
                 need--;
-                RogueLog.Info($"[synergy] squad enlisted berserker {b.name} for knight #{sq.Id} ({sq.Specials.Count}/{want})");
+                RogueLog.Info($"[synergy] squad enlisted berserker {b.name} for knight #{sq.Id} dist={dist:0.0} ({sq.Specials.Count}/{want}) ({why})");
             }
+            if (need > 0)
+                RogueLog.Info($"[synergy] squad still needs {need} berserker(s) after scanning {seen} ({why})");
         }
 
         private static void OnSpecialSpawned(Knight knight, Character ch, bool berserker, int want, string why)
@@ -1151,6 +1161,19 @@ namespace KingdomRogue.Systems
                 RunManager.Push(berserker ? $"携剑扈从：骑士小队多了 {want} 名狂战士" : $"携剑扈从：骑士小队多了 {want} 名弓手", RunManager.SchoolColor(School.Knight), 5f);
         }
 
+        private static string SafeSide(Component c)
+        {
+            try
+            {
+                if (c is Berserker b)
+                    return b.side.ToString();
+                if (c is Knight k)
+                    return k.side.ToString();
+            }
+            catch { }
+            return "?";
+        }
+
         private static bool Recruit(Knight knight, GameObject go)
         {
             if (knight == null || go == null)
@@ -1158,8 +1181,16 @@ namespace KingdomRogue.Systems
             var b = go.GetComponent<Berserker>();
             if (b != null)
             {
-                b.TryRecruit(knight);
-                return true;
+                var ok = false;
+                try { ok = b.TryRecruit(knight); }
+                catch (Exception ex)
+                {
+                    RogueLog.Warn("[synergy] TryRecruit failed: " + ex.Message);
+                    return false;
+                }
+                if (!ok)
+                    RogueLog.Info($"[synergy] TryRecruit returned false for {go.name}");
+                return ok;
             }
             var a = go.GetComponent<Archer>();
             if (a == null)
@@ -1167,6 +1198,62 @@ namespace KingdomRogue.Systems
             if (!a.HasKnight() || a._knight == null || a._knight.Pointer != knight.Pointer)
                 a.SetKnight(knight);
             return true;
+        }
+
+        /// <summary>
+        /// Ctrl+Shift+F4. If the scene has no berserker, place one existing prefab next to the nearest knight and leave it unassigned.
+        /// Then call that knight's real <c>DoCharge</c> so the charge postfix runs. Does not enlist or destroy on its own.
+        /// </summary>
+        public static void DebugChargeExisting()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var before = CountSceneBerserkers();
+            Knight knight = null;
+            var best = float.MaxValue;
+            var player = GameAccess.MainPlayer();
+            foreach (var k in GameAccess.FindAll<Knight>())
+            {
+                if (k == null || !k.gameObject.scene.IsValid())
+                    continue;
+                var d = player != null ? Mathf.Abs(k.transform.position.x - player.transform.position.x) : 0f;
+                if (d < best)
+                {
+                    best = d;
+                    knight = k;
+                }
+            }
+            if (before == 0 && knight != null)
+            {
+                var x = knight.transform.position.x + 3f;
+                var y = knight.transform.position.y;
+                foreach (var prefab in Resources.FindObjectsOfTypeAll<Berserker>())
+                {
+                    if (prefab == null || prefab.gameObject.scene.IsValid())
+                        continue;
+                    UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(x, y, 0f), Quaternion.identity);
+                    RogueLog.Info("[synergy] charge test placed existing " + prefab.name);
+                    break;
+                }
+            }
+            var placed = CountSceneBerserkers();
+            if (knight == null)
+            {
+                RogueLog.Info($"[synergy] charge test no knight map={MapUnits.BiomeName(MapUnits.Biome)} berserkers={placed}");
+                return;
+            }
+            var candidates = new List<string>();
+            foreach (var b in GameAccess.FindAll<Berserker>())
+            {
+                if (b == null || !b.gameObject.scene.IsValid())
+                    continue;
+                var dist = Mathf.Abs(b.transform.position.x - knight.transform.position.x);
+                candidates.Add($"{b.name}@{b.transform.position.x:0} dist={dist:0.0}");
+            }
+            RogueLog.Info($"[synergy] charge test knight={knight.name} x={knight.transform.position.x:0.0} candidates={candidates.Count} [{string.Join("; ", candidates)}] map={MapUnits.BiomeName(MapUnits.Biome)} before={before} placed={placed} squadSpecials={RunManager.Stats.SquadSpecials}");
+            try { knight.DoCharge(); }
+            catch (Exception ex) { RogueLog.Warn("[synergy] DoCharge failed: " + ex.Message); }
+            RogueLog.Info($"[synergy] charge test after DoCharge berserkers={CountSceneBerserkers()} (scene before place={before})");
         }
 
         /// <summary>北欧：先数场上的狂战士，再放进一只已有的，只走编入，不另生成。测完把这只删掉。</summary>

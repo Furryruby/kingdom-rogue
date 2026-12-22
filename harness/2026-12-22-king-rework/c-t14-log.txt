@@ -1,0 +1,14 @@
+T14 C 独立验收。新开 Save Slot 7 / ch0_c6。第 10 档没有打开。无王冠扩容、无王冠威仪，kingCap=2。
+
+Picked king_roundtable → [kingcap] schools=1 cap=2 school=Knight
+Picked king_excalibur → [kingcap] schools=1 cap=2 school=Knight
+Picked king_architect → [kingcap] schools=2 cap=2 school=Bulwark
+
+正式血月王卡：
+[draft] king offer eligible=2 shown=[king_eternal,fk_stand,harvest_granary]
+选项里没有第三流派王卡。截图 c-shots/c-t14-kingdraft.png。HUD 王卡流派 2/2。
+Picked king_eternal → [kingcap] schools=2 cap=2 school=Bulwark
+
+同一流派的普通王卡和进阶王卡合计只占 1。占满 2 个流派后，正式王卡抽卡仍给出已占流派的进阶王卡，没有给出第三流派王卡。
+
+边界：F9 无视前置时，仍能把第三流派王卡放进选项并选上。见 c-t14-f9-boundary.txt。正式抽卡路径按冻结标准通过。

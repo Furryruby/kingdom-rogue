@@ -64,11 +64,13 @@ namespace KingdomRogue.Systems
             _ => 1f,
         };
 
-        /// <summary>Worker task time. Summer finishes 20% faster. Autumn does not slow chopping.</summary>
-        public static float WorkTime => Now() == Season.Summer ? 1f / 1.2f : 1f;
-
-        /// <summary>Construction job size. Summer is already faster via work time. Autumn jobs take 10% longer.</summary>
-        public static float BuildPoints => Now() == Season.Autumn ? 1f / 0.9f : 1f;
+        /// <summary>Worker task time for every worker. Summer finishes 20% faster. Autumn takes 10% longer. This is the whole autumn slowdown; construction job size stays vanilla.</summary>
+        public static float WorkTime => Now() switch
+        {
+            Season.Summer => 1f / 1.2f,
+            Season.Autumn => 1f / 0.9f,
+            _ => 1f,
+        };
 
         /// <summary>Whole coins plus a roll for the fraction, so +25% on 1 coin is sometimes 2 and −15% is sometimes 0.</summary>
         public static int ScaleCoins(int n, float mult)
@@ -106,7 +108,7 @@ namespace KingdomRogue.Systems
                 return;
             _shown = want;
             var day = dir.TotalDaysInReign;
-            RogueLog.Info($"[season] {Name(want)} day={day} inSeason={day % Length} farm x{FarmIncome:0.00} hunt x{HuntIncome:0.00} move x{Move:0.00} attack x{AttackSpeed:0.00} work x{WorkTime:0.00} build x{BuildPoints:0.00}");
+            RogueLog.Info($"[season] {Name(want)} day={day} inSeason={day % Length} farm x{FarmIncome:0.00} hunt x{HuntIncome:0.00} move x{Move:0.00} attack x{AttackSpeed:0.00} work x{WorkTime:0.00}");
         }
 
         /// <summary>Step the reign day through summer, autumn and winter, log each, then put the day back.</summary>

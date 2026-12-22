@@ -1,0 +1,28 @@
+T10 C 独立验收。新开 Save Slot 8 / ch0_c7，地图 Norse Lands，和平。第 10 档没有打开。
+
+前置：
+- 开局后 F9 拿到 knight_squire、knight_charge、knight_volley。骑士=6，Ⅰ档已解锁。后来又叠到骑士=10，再拿到 knight_volley 后骑士=12，Ⅱ档解锁。
+- 城堡强制升到可出商店。领地扩开后出现 ShopBerserker_norselands@-27 和 @40。
+- 在 @-27 付钱买狂战士。随后场上有 2 只未编队狂战士：Berserker_norselands P1 [19]、P2 [1A]。
+- 盾牌店买到 1 名骑士单位。日志里出征单位名是 Squire_norselands P1 [18]，[units] knights=1。
+
+出征流程：
+- 右侧边境 Border@52 白天、骑士在旁边时仍是 nopay。该侧可攻传送门 Dock@164 还在墙外。
+- 左侧扩到 Border@-244 后，骑士和两只狂战士都站在旗边。边境仍是 nopay。剩余可攻门是 Dock@-264，左侧已经没有下一道墙可扩。
+- 因此正规边境付钱没有打出出征。记下这次结果后，用 Ctrl+Shift+F4 调用真实 Knight.DoCharge。场上已有狂战士，所以没有再放置。
+
+第一次 DoCharge，骑士=10，squadSpecials=1：
+[synergy] charge test knight=Squire_norselands P1 [18] x=-248.2 candidates=2 [Berserker_norselands P2 [1A]@-246 dist=2.0; Berserker_norselands P1 [19]@-240 dist=8.4] map=Norse Lands before=2 placed=2 squadSpecials=1
+[synergy] charge test after DoCharge berserkers=2 (scene before place=2)
+这次出征前，live 补编已经写入：
+[synergy] squad enlisted berserker Berserker_norselands P2 [1A] for knight #1 dist=3.7 (1/1) (live)
+出征前后狂战士都是 2 只，没有额外生成。
+
+第二次 DoCharge，骑士=12，squadSpecials=2：
+[synergy] charge test knight=Squire_norselands P1 [18] x=-260.0 candidates=2 [Berserker_norselands P2 [1A]@-258 dist=2.0; Berserker_norselands P1 [19]@-235 dist=25.2] map=Norse Lands before=2 placed=2 squadSpecials=2
+[synergy] squad enlisted berserker Berserker_norselands P1 [19] for knight #1 dist=25.2 (2/2) (charge)
+[synergy] charge test after DoCharge berserkers=2 (scene before place=2)
+
+出征把场上已有、尚未编队的狂战士编进小队。距离 25.2 仍编入。出征前后都是 2 只，没有额外生成。
+截图 c-shots/c-t10-shop3.png、c-shots/c-t10-flagknight.png、c-shots/c-t10-enlisted.png。
+完整日志 LogOutput-c-t10.log。

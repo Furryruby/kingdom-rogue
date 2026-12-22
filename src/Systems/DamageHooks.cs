@@ -1213,8 +1213,9 @@ namespace KingdomRogue.Systems
                 if (wall != null)
                 {
                     var s = RunManager.Stats;
-                    if (s.WallThorns)
-                        Thorns(__1, victim);
+                    var thorns = (s.WallThorns ? 1 : 0) + s.WallThornBonus;
+                    if (thorns > 0)
+                        Thorns(__1, victim, thorns);
                     if (s.DailyRevive && KingdomEffects.TryUndying(wall, __instance, __0))
                         return false;
                 }
@@ -1456,14 +1457,14 @@ namespace KingdomRogue.Systems
             return false;
         }
 
-        private static void Thorns(GameObject damager, GameObject wall)
+        private static void Thorns(GameObject damager, GameObject wall, int amount)
         {
             var d = damager != null ? damager.GetComponent<Damageable>() : null;
-            if (d == null || d.isDead)
+            if (d == null || d.isDead || amount <= 0)
                 return;
-            d.ReceiveDamage(1, wall, DamageSource.Trap);
+            d.ReceiveDamage(amount, wall, DamageSource.Trap);
             if (Plugin.LogDamage.Value)
-                RogueLog.Info($"[dmg] thorns 1 -> {damager.name} hp={d.hitPoints}");
+                RogueLog.Info($"[dmg] thorns {amount} -> {damager.name} hp={d.hitPoints}");
         }
 
         private static float _lastKingDist = -1f;

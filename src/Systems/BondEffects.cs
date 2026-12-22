@@ -16,6 +16,8 @@ namespace KingdomRogue.Systems
     {
         public const float HuntCap = 1f;
         private const float RabbitSpeed = 0.001f, DeerSpeed = 0.003f;
+        private static float HuntMult => RunManager.HasRun && RunManager.Stats != null ? Mathf.Max(1f, RunManager.Stats.HuntBondMult) : 1f;
+        public static float HuntCapNow => HuntCap * HuntMult;
         private const float BloodSpeed = 0.5f, BloodCrit = 0.5f, BloodWallPct = 0.01f;
         public const float RoyalRange = 8f, RoyalHealRange = 4f;
         private const float RoyalCrit = 0.25f, RoyalHealChance = 0.25f;
@@ -83,7 +85,7 @@ namespace KingdomRogue.Systems
         // ───────────── shared values ─────────────
 
         private static float HuntValue(RunState run) =>
-            Mathf.Min(HuntCap, run.BondHuntRabbits * RabbitSpeed + run.BondHuntDeer * DeerSpeed);
+            Mathf.Min(HuntCapNow, (run.BondHuntRabbits * RabbitSpeed + run.BondHuntDeer * DeerSpeed) * HuntMult);
 
         public static bool BloodNight => RunManager.IsRedMoon || _retaliation;
 
@@ -230,8 +232,8 @@ namespace KingdomRogue.Systems
                 return;
             RunManager.MarkDirty();
             var v = HuntValue(run) * 100f;
-            RogueLog.Info($"[bond] hunt kills rabbit={run.BondHuntRabbits} deer={run.BondHuntDeer} -> atkspd +{v:0.#}%" +
-                          (tier >= 2 ? $" crit +{v:0.#}%" : "") + (v >= HuntCap * 100f ? " (cap)" : ""));
+            RogueLog.Info($"[bond] hunt kills rabbit={run.BondHuntRabbits} deer={run.BondHuntDeer} mult={HuntMult:0.##} cap={HuntCapNow * 100f:0}% -> atkspd +{v:0.#}%" +
+                          (tier >= 2 ? $" crit +{v:0.#}%" : "") + (v >= HuntCapNow * 100f ? " (cap)" : ""));
         }
 
         // ───────────── 血月 ─────────────

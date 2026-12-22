@@ -344,18 +344,37 @@ namespace KingdomRogue.Run
                 return;
             var hit = 0;
             var lost = 0;
+            var repair = 0;
             foreach (var w in GameAccess.FindAll<Wall>())
             {
                 var d = w != null ? w._damageable : null;
-                if (d == null || d.isDead || d.hitPoints <= 1)
+                if (d == null || d.isDead)
                     continue;
-                var loss = Mathf.CeilToInt(w.GetTotalMaxHitPoints() * 0.1f * n);
-                var after = Math.Max(1, d.hitPoints - loss);
-                lost += d.hitPoints - after;
-                d.hitPoints = after;
-                hit++;
+                var max = w.GetTotalMaxHitPoints();
+                if (max <= 0)
+                    continue;
+                if (d.hitPoints > 1)
+                {
+                    var loss = Mathf.CeilToInt(max * 0.1f * n);
+                    var after = Math.Max(1, d.hitPoints - loss);
+                    lost += d.hitPoints - after;
+                    d.hitPoints = after;
+                    hit++;
+                }
+                if (d.hitPoints >= max)
+                    continue;
+                // Leaving fullyRepaired set keeps the repair job closed, so workers never come back to the wall.
+                w.fullyRepaired = false;
+                try { w.UpdateGraphics(); }
+                catch (Exception ex) { RogueLog.Debug("N7 wall graphics: " + ex.Message); }
+                repair++;
             }
-            RogueLog.Info($"[negative] N7 wall decay: {hit} walls lost {lost} hp ({10 * n}% of max each, min 1 left)");
+            if (repair > 0)
+            {
+                try { GameAccess.Kingdom?.castle?.ReQueueAllBuildings(); }
+                catch (Exception ex) { RogueLog.Debug("N7 requeue: " + ex.Message); }
+            }
+            RogueLog.Info($"[negative] N7 wall decay: {hit} walls lost {lost} hp ({10 * n}% of max each, min 1 left), repair jobs {repair}");
         }
 
         // ───────────── R9 night bruisers / R10 extra waves (state for DifficultyHooks) ─────────────

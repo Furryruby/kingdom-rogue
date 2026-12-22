@@ -16,7 +16,7 @@ namespace KingdomRogue
     public class Plugin : BasePlugin
     {
         public const string Guid = "com.mod.kingdomrogue";
-        public const string Version = "0.8.0";
+        public const string Version = "0.9.0";
 
         /// <summary>
         /// 调试总闸。发布构建（-p:RogueRelease=true → ROGUE_RELEASE）为 false：Insert 不再切换调试模式，
@@ -165,7 +165,7 @@ namespace KingdomRogue
             OfferCards = BindDebug("Debug", "OfferCards", "", "按 F9 时重新读取本项，并把这些卡牌 id（逗号分隔）直接放进选项，无视前置规则");
             GrantNegatives = BindDebug("Debug", "GrantNegatives", "", "按 Ctrl+Alt+F8 时重新读取。逗号分隔的负面 id（如 N9,N10,N11），每个加 1 层，已到上限的跳过");
             SetCardStacks = BindDebug("Debug", "SetCardStacks", "", "按 Ctrl+Alt+F6 时重新读取。形如 voy_fleet:1,harvest_lumber:2，把这些卡设到指定层数并重算");
-            HarvestBondChance = BindDebug("Debug", "HarvestBondChance", "", "空=正式概率（盔甲 0.5%，特殊金币 1%）。填 1 则两种丰收羁绊掉落都按 100%");
+            HarvestBondChance = BindDebug("Debug", "HarvestBondChance", "", "空=正式概率（0.3% × 这次挖出的金币数）。填 1 则两种丰收羁绊掉落都按 100%");
             TeleportX = BindDebug("Debug", "TeleportX", 0f, "按 Ctrl+F8 时重新读取本项，并把君主传送到该 x 坐标（Shift+F11 的价格日志里有各建筑的 x）");
             PurseCapBag = Config.Bind("Purse", "MainCapacityBag", 40, "普通钱袋的物理容量（金币数，超过会从袋口掉出）。没有字段可读，这是估计值；实测值见日志 [purse] overflow，游戏内第一次溢出后会自动校准");
             PurseCapHermes = Config.Bind("Purse", "MainCapacityHermes", 60, "赫尔墨斯钱袋的物理容量估计值（同上）");

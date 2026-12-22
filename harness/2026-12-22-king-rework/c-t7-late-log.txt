@@ -1,0 +1,27 @@
+T7 后选老兵传承。C 独立重跑。Save Slot 7 / ch0_c6。第 10 档没有打开。完整日志 LogOutput-c-t7-late.log。
+
+选卡前，本局没有 voy_veterans。从岛 0 出航登上岛 1：
+Sail away with Worker=1
+Land changed 0 -> 1 (new=True, visited=[0,1])
+arrival done granted=0
+这时没有 `[veteran] land 1 first trigger`。
+
+随后在岛 1 拿下老兵传承：
+Picked voy_veterans (航海/王卡)
+
+再回已经到过、但当时还没有这张卡的岛 0：
+Land changed 1 -> 0 (new=False, visited=[0,1])
+[veteran] land 0 first trigger, cap=15
+plan grant=0 cap=15 eligible=0
+这次回航没有随船单位，所以加层人数是 0。岛 0 仍记为已触发。
+
+再去岛 1：
+Land changed 0 -> 1 (new=False, visited=[0,1])
+[veteran] land 1 first trigger, cap=15
+plan grant=0 cap=15 eligible=0
+
+再回岛 0：
+Land changed 1 -> 0 (new=False, visited=[0,1])
+[veteran] land 0 already triggered, no new stacks
+
+结论：后选卡再回旧岛，该旧岛仍触发一次。同一座岛再回去不再触发。

@@ -254,5 +254,52 @@ namespace KingdomRogue.Core
                 return Array.Empty<T>();
             }
         }
+
+        private static bool _wallFallbackLogged;
+
+        /// <summary>
+        /// Live walls. FindObjectsByType&lt;Wall&gt; sometimes returns empty after a reload even though Wall3 payables are standing,
+        /// so an empty result falls back to the payable list, then to scene objects.
+        /// </summary>
+        public static Wall[] FindWalls()
+        {
+            var found = FindAll<Wall>();
+            if (found != null && found.Length > 0)
+                return found;
+            var list = new List<Wall>();
+            var seen = new HashSet<int>();
+            void Add(Wall w)
+            {
+                if (w == null || !w.gameObject.scene.IsValid())
+                    return;
+                if (!seen.Add(w.GetInstanceID()))
+                    return;
+                list.Add(w);
+            }
+            var all = Mgr?.payables?.AllPayables;
+            if (all != null)
+            {
+                for (var i = 0; i < all.Length; i++)
+                {
+                    var p = all[i];
+                    if (p == null)
+                        continue;
+                    Add(p.GetComponent<Wall>());
+                    Add(p.GetComponentInParent<Wall>());
+                    Add(p.GetComponentInChildren<Wall>(true));
+                }
+            }
+            if (list.Count == 0)
+            {
+                foreach (var w in Resources.FindObjectsOfTypeAll<Wall>())
+                    Add(w);
+            }
+            if (!_wallFallbackLogged)
+            {
+                _wallFallbackLogged = true;
+                RogueLog.Info($"[walls] FindAll empty, fallback count={list.Count}");
+            }
+            return list.ToArray();
+        }
     }
 }

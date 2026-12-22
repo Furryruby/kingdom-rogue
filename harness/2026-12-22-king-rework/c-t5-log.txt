@@ -1,0 +1,65 @@
+﻿C T5 卡牌宝石. Save Slot 7 / ch0_c6.
+三张卡：king_totem, fus_furtrade, eco_gems。
+满 10 颗后皮货贸易和狩猎图腾碎片改为 5 金币；宝石矿脉 skip gem。
+调试 +3 宝石后 gems1P 增加，cardGems 仍是 10，cardGemAtk 仍是 +50%。
+[Info   :KingdomRogue] [morale] coins=50 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.769) cardGems=0 cardGemAtk=+0% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=10 gems=ignored spare=ignored -> attack speed +10% cap=30% (cooldown x0.909) cardGems=0 cardGemAtk=+0% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=35 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.769) cardGems=0 cardGemAtk=+0% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [cardgem] +1 gem from 狩猎图腾: gained=1/10 atkspd +5%
+[Info   :KingdomRogue] [cardgem] +1 gem from 狩猎图腾: gained=2/10 atkspd +10%
+[Info   :KingdomRogue] [cardgem] +1 gem from 皮货贸易: gained=3/10 atkspd +15%
+[Info   :KingdomRogue] [cardgem] +1 gem from 狩猎图腾: gained=4/10 atkspd +20%
+[Info   :KingdomRogue] [cardgem] +1 gem from 皮货贸易: gained=5/10 atkspd +25%
+[Info   :KingdomRogue] [cardgem] +1 gem from 狩猎图腾: gained=6/10 atkspd +30%
+[Info   :KingdomRogue] [cardgem] +1 gem from 皮货贸易: gained=7/10 atkspd +35%
+[Info   :KingdomRogue] [cardgem] +1 gem from 宝石矿脉: gained=8/10 atkspd +40%
+[Info   :KingdomRogue] [cardgem] +1 gem from 狩猎图腾: gained=9/10 atkspd +45%
+[Info   :KingdomRogue] [cardgem] +1 gem from 狩猎图腾: gained=10/10 atkspd +50%
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (狩猎图腾): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (狩猎图腾): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (皮货贸易): gained=10/10
+[Info   :KingdomRogue] [cardgem] skip gem from 宝石矿脉: gained=10/10
+[Info   :KingdomRogue] [cardgem] 宝石矿脉 skipped, gained=10/10
+[Info   :KingdomRogue] Debug: +3 gems
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (狩猎图腾): gained=10/10
+[Info   :KingdomRogue] [morale] coins=10 gems=ignored spare=ignored -> attack speed +10% cap=30% (cooldown x0.539) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=30 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.487) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=28 gems=ignored spare=ignored -> attack speed +28% cap=30% (cooldown x0.492) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=27 gems=ignored spare=ignored -> attack speed +27% cap=30% (cooldown x0.494) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (狩猎图腾): gained=10/10
+[Info   :KingdomRogue] [morale] coins=25 gems=ignored spare=ignored -> attack speed +25% cap=30% (cooldown x0.498) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=45 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.486) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (狩猎图腾): gained=10/10
+[Info   :KingdomRogue] [morale] coins=29 gems=ignored spare=ignored -> attack speed +29% cap=30% (cooldown x0.488) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=26 gems=ignored spare=ignored -> attack speed +26% cap=30% (cooldown x0.495) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=24 gems=ignored spare=ignored -> attack speed +24% cap=30% (cooldown x0.5) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=44 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.485) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=29 gems=ignored spare=ignored -> attack speed +29% cap=30% (cooldown x0.488) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=27 gems=ignored spare=ignored -> attack speed +27% cap=30% (cooldown x0.492) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=46 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.485) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=29 gems=ignored spare=ignored -> attack speed +29% cap=30% (cooldown x0.488) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=27 gems=ignored spare=ignored -> attack speed +27% cap=30% (cooldown x0.492) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=47 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.485) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=29 gems=ignored spare=ignored -> attack speed +29% cap=30% (cooldown x0.488) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=27 gems=ignored spare=ignored -> attack speed +27% cap=30% (cooldown x0.492) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=25 gems=ignored spare=ignored -> attack speed +25% cap=30% (cooldown x0.497) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=24 gems=ignored spare=ignored -> attack speed +24% cap=30% (cooldown x0.5) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=44 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.485) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=29 gems=ignored spare=ignored -> attack speed +29% cap=30% (cooldown x0.488) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=27 gems=ignored spare=ignored -> attack speed +27% cap=30% (cooldown x0.492) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=47 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.485) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [cardgem] shard replaced by 5 coins (狩猎图腾): gained=10/10
+[Info   :KingdomRogue] [morale] coins=29 gems=ignored spare=ignored -> attack speed +29% cap=30% (cooldown x0.487) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=49 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.485) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=29 gems=ignored spare=ignored -> attack speed +29% cap=30% (cooldown x0.487) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=27 gems=ignored spare=ignored -> attack speed +27% cap=30% (cooldown x0.492) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+[Info   :KingdomRogue] [morale] coins=47 gems=ignored spare=ignored -> attack speed +30% cap=30% (cooldown x0.485) cardGems=10 cardGemAtk=+50% portals=0 portalAtk=+0% islandLog=0 architect=0
+花宝石：到 Statue Archer@114 前后 gems1P 12 -> 9。随后 [morale] 仍是 cardGems=10 cardGemAtk=+50%。

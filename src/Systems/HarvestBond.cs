@@ -10,8 +10,8 @@ using UnityEngine;
 namespace KingdomRogue.Systems
 {
     /// <summary>
-    /// K33 丰收 bond. 3 点 铁剑: a farm harvest may drop a vanilla forge armor (<c>ToolArmor</c>, a squire picking it up becomes a knight).
-    /// 6 点 特殊金币: a harvest may drop a tinted copy of the armor that only knights and squires pick up; it gives the unit +6 purse
+    /// K33 丰收 bond. 5 点 铁剑: a farm harvest may drop a vanilla forge armor (<c>ToolArmor</c>, a squire picking it up becomes a knight).
+    /// 11 点 特殊金币: a harvest may drop a tinted copy of the armor that only knights and squires pick up; it gives the unit +6 purse
     /// capacity and +2 attack / portal damage (applied by <see cref="StatApplier.ApplyKnight"/>) until it is demoted.
     /// Vanilla only sends squires after armor, from 7 tiles and while the kingdom is safe (调研 2.2 / 3.3), so the special coins are
     /// dispatched here: one unit per coin, the nearest free knight or squire, walking through the vanilla GrabArmor state.
@@ -19,7 +19,9 @@ namespace KingdomRogue.Systems
     internal static class HarvestBond
     {
         public const int CapPerCoin = 6, AttackPerCoin = 2;
-        public static float ArmorChance => BondChance(0.01f);
+        public static float ArmorChance => BondChance(0.003f);
+
+        public static float ChanceFor(int coins) => Mathf.Min(1f, BondChance(0.003f * Mathf.Max(0, coins)));
 
         public static void DebugArmorRolls()
         {
@@ -29,7 +31,7 @@ namespace KingdomRogue.Systems
                     hits++;
             RogueLog.Info($"[review] armor chance={ArmorChance:P2} hits={hits}/1000");
         }
-        public static float CoinChance => BondChance(0.01f);
+        public static float CoinChance => BondChance(0.003f);
 
         private static float BondChance(float formal)
         {
@@ -104,6 +106,7 @@ namespace KingdomRogue.Systems
             Items.Clear();
             Held.Clear();
             IronSword.Clear();
+            TickCoins.Clear();
             RestorePending = true;
             _restoreAt = 0f;
         }
@@ -119,7 +122,8 @@ namespace KingdomRogue.Systems
             // DropCoins is an IEnumerator; on some IL2CPP builds the postfix never runs. ReceiveFarming is Void and
             // fires every farming tick — detect point rollover (harvest) there, and keep DropCoins as a backup.
             P(harmony, typeof(Farmland), nameof(Farmland.DropCoins), postfix: nameof(DropCoins_Postfix));
-            P(harmony, typeof(Farmland), nameof(Farmland.ReceiveFarming), prefix: nameof(ReceiveFarming_Prefix), postfix: nameof(ReceiveFarming_Postfix));
+            // Last: N8 may lower coinYield for this farming tick, then restore it. Read the yield that actually drops.
+            P(harmony, typeof(Farmland), nameof(Farmland.ReceiveFarming), prefix: nameof(ReceiveFarming_Prefix), postfix: nameof(ReceiveFarming_Postfix), last: true);
             P(harmony, typeof(Knight), nameof(Knight.OnTriggerEnter2D), prefix: nameof(Trigger_Prefix));
             P(harmony, typeof(Knight), nameof(Knight.CanPickupDroppable), postfix: nameof(CanPickup_Postfix));
             P(harmony, typeof(Knight), nameof(Knight.OnEnable), postfix: nameof(Reapply_Postfix));
@@ -130,7 +134,7 @@ namespace KingdomRogue.Systems
             P(harmony, typeof(Managers), "OnLevelLoaded", postfix: nameof(LevelLoaded_Postfix));
         }
 
-        private static void P(Harmony harmony, Type type, string name, string prefix = null, string postfix = null)
+        private static void P(Harmony harmony, Type type, string name, string prefix = null, string postfix = null, bool last = false)
         {
             try
             {
@@ -140,8 +144,20 @@ namespace KingdomRogue.Systems
                     RogueLog.Warn($"[bond] harvest: {type.Name}.{name} not found");
                     return;
                 }
-                harmony.Patch(m, prefix: prefix != null ? new HarmonyMethod(typeof(HarvestBond), prefix) : null,
-                    postfix: postfix != null ? new HarmonyMethod(typeof(HarvestBond), postfix) : null);
+                HarmonyMethod pre = null, post = null;
+                if (prefix != null)
+                {
+                    pre = new HarmonyMethod(typeof(HarvestBond), prefix);
+                    if (last)
+                        pre.priority = Priority.Last;
+                }
+                if (postfix != null)
+                {
+                    post = new HarmonyMethod(typeof(HarvestBond), postfix);
+                    if (last)
+                        post.priority = Priority.Last;
+                }
+                harmony.Patch(m, prefix: pre, postfix: post);
             }
             catch (Exception ex) { RogueLog.Warn($"[bond] harvest: patch {type.Name}.{name} failed: {ex.Message}"); }
         }
@@ -152,14 +168,19 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("Harvest DropCoins_Postfix: " + ex.Message); }
         }
 
+        /// <summary>Coin yield of the current farming tick, after N8. Keyed by farmland pointer.</summary>
+        private static readonly Dictionary<IntPtr, int> TickCoins = new();
+
         /// <summary>Farm points before this tick; -1 = skip.</summary>
         private static void ReceiveFarming_Prefix(Farmland __instance, out int __state)
         {
             __state = -1;
             try
             {
-                if (__instance != null)
-                    __state = __instance.currentFarmPoints;
+                if (__instance == null)
+                    return;
+                __state = __instance.currentFarmPoints;
+                TickCoins[__instance.Pointer] = Mathf.Max(0, __instance.coinYield);
             }
             catch { __state = -1; }
         }
@@ -173,12 +194,13 @@ namespace KingdomRogue.Systems
                 // Harvest resets points (e.g. 4→0). Pure progress increases them; skipped ticks leave them unchanged.
                 if (__instance.currentFarmPoints >= __state)
                     return;
-                TryFarmDrop(__instance, "farm");
+                var coins = TickCoins.TryGetValue(__instance.Pointer, out var saved) ? saved : -1;
+                TryFarmDrop(__instance, "farm", coins);
             }
             catch (Exception ex) { RogueLog.Debug("Harvest ReceiveFarming_Postfix: " + ex.Message); }
         }
 
-        private static void TryFarmDrop(Farmland farm, string why)
+        private static void TryFarmDrop(Farmland farm, string why, int coinsOverride = -1)
         {
             if (farm == null || farm.yieldCurrencyType != CurrencyType.Coins)
                 return;
@@ -192,10 +214,16 @@ namespace KingdomRogue.Systems
             _lastFarmDropAt = now;
 
             var x = farm.transform.position.x;
+            var coins = 0;
+            try { coins = coinsOverride >= 0 ? coinsOverride : Mathf.Max(0, farm.coinYield); }
+            catch { coins = 0; }
+            var armorChance = ChanceFor(coins);
+            var coinChance = ChanceFor(coins);
             var dropBoost = Promotions.FarmBonusNear(x) ? 2f : 1f;
-            if (UnityEngine.Random.value < ArmorChance * dropBoost)
+            RogueLog.Info($"[bond] harvest chance coins={coins} armor={armorChance * dropBoost:P2} special={coinChance * dropBoost:P2} tier={tier} boost={dropBoost:0}");
+            if (UnityEngine.Random.value < armorChance * dropBoost)
                 SpawnArmor(x, why);
-            if (tier >= 2 && UnityEngine.Random.value < CoinChance * dropBoost)
+            if (tier >= 2 && UnityEngine.Random.value < coinChance * dropBoost)
                 SpawnCoin(x, why);
         }
 
@@ -307,6 +335,7 @@ namespace KingdomRogue.Systems
         {
             Items.Clear();
             Held.Clear();
+            TickCoins.Clear();
             RestorePending = true;
             _restoreAt = Time.time + RestoreDelay;
         }

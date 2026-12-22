@@ -1,0 +1,22 @@
+T12 C 独立验收。存档 ch0_c6。
+
+拿建筑大师前：
+Castle0@10 3->3；Tower1@-28 6->6；Farmhouse1@32 8->8；Wreck@48 10->10
+cooldown 约 x0.353，architect=0
+
+拿卡后：
+Picked king_architect
+PriceDiscount=0.5 ArchitectAttackPct=0.3
+Castle0@10 3->2；Tower1@-28 6->3；Farmhouse1@32 8->4；Wreck@48 10->5
+价格按降低 50%。
+
+再叠两层工匠行会：
+Picked eco_guild ×2
+PriceDiscount=0.6
+Castle0@10 3->1；Tower1@-28 6->2；Farmhouse1@32 8->3；Wreck@48 10->4
+合计折扣停在 60%。
+
+攻击间隔：
+拿卡前 30% 金币士气上限 cooldown x0.353 architect=0
+拿卡后 coins=35 cooldown x0.311 architect=0.3
+卡面见 c-shots/c-t12-card.png：价格再降低 50%，全体攻击频率 +30%。

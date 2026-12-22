@@ -1,0 +1,6 @@
+T14 边界：F9 无视前置，把第三流派王卡放进选项。
+当时已有圆桌骑士、王者之剑、建筑大师，[kingcap] schools=2 cap=2。
+F9 给出 king_population,king_eternal,king_forest。
+按 1 后：Picked king_population，[kingcap] schools=3 cap=2 school=Harvest。
+HUD 随后显示王卡流派 3/2。
+F9 本身写明无视前置。正式上限要再用血月王卡抽卡看 eligible 和能否选到第三流派。

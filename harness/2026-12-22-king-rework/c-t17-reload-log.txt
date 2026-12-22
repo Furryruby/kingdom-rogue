@@ -1,0 +1,18 @@
+T17 同岛读档。存档 ch0_c6。第 10 档没有打开。
+
+读档前 run json：
+DawnCount=48 CardGemsGained=10
+DestroyedPortals 共 7 座
+VeteranLands=[1,0,2] IslandLogLands=[1,0,2]
+
+读档：
+Run loaded for ch0_c6: picks=47 dawns=48 pending=0
+[stats] dawn=48 land=2
+[morale] ... cardGems=10 cardGemAtk=+50% portals=7 portalAtk=+35% islandLog=3
+veterans=Archer=15,Knight=15,Worker=15,Farmer=12
+读档后没有 [veteran] first trigger，也没有 [islandlog] recorded。计数按本局恢复，没有重发。
+
+读档后的夜里：
+Nightfall (dawn 49)
+[wall] eternal regen night pct=0.05 walls=6 Wall2(Clone) max=75 hp 1->5 heal=4
+随后每秒 +4，即最大生命 75 的 5%。读档后夜里回血仍生效。

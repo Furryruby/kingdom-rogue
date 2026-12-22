@@ -19,6 +19,8 @@ namespace KingdomRogue.Systems
         private static int _wait;
         private static int _tries;
         private static int _granted;
+        private static int _markedLand = int.MinValue;
+        private static List<(GameObject go, int slot)> _broad;
         private static readonly List<GameObject> Arrived = new();
 
         private SpriteRenderer _source;
@@ -63,10 +65,12 @@ namespace KingdomRogue.Systems
             return false;
         }
 
+        public const int MaxStacks = 5;
+
         public static int Cap()
         {
             var n = RunManager.HasRun ? RunManager.Run.Stacks("voy_veterans") : 0;
-            return n <= 0 ? 0 : n == 1 ? 7 : n == 2 ? 10 : 15;
+            return n <= 0 ? 0 : 15;
         }
 
         public static void RememberPassengers()
@@ -80,6 +84,7 @@ namespace KingdomRogue.Systems
             _tries = 0;
             _wait = 0;
             _granted = 0;
+            _broad = null;
             Arrived.Clear();
             var land = GameAccess.CurrentLand;
             var snapped = new HashSet<ElitePerson>();
@@ -120,7 +125,52 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"[veteran] remembered {run.PendingSailors.Count} passengers, waiting for the next land");
         }
 
-        /// <summary>登岛后把出航记录套到新生成的乘客身上。新岛才加层。</summary>
+        /// <summary>调试模拟登岛：把场上现有单位记成随船人员。只在按下模拟键时搜一次。</summary>
+        public static void RememberLiveUnits()
+        {
+            if (!RunManager.HasRun)
+                return;
+            var run = RunManager.Run;
+            run.PendingSailors ??= new List<PendingSailor>();
+            run.PendingSailors.Clear();
+            run.AwaitingSailorLand = true;
+            _tries = 0;
+            _wait = 0;
+            _granted = 0;
+            _broad = null;
+            Arrived.Clear();
+            var land = GameAccess.CurrentLand;
+            void Add(GameObject go)
+            {
+                if (go == null)
+                    return;
+                var look = go.GetComponent<VeteranLook>();
+                run.PendingSailors.Add(new PendingSailor
+                {
+                    Kind = KindOf(go),
+                    Slot = run.PendingSailors.Count,
+                    Stacks = look != null ? look._stacks : 0,
+                    VeteranId = look != null ? look._id : 0,
+                    InSquad = InSquad(go),
+                    School = Promotions.PromotedSchool(go),
+                    X = go.transform.position.x,
+                    Land = land,
+                });
+            }
+            foreach (var u in GameAccess.FindAll<Archer>())
+                Add(u != null ? u.gameObject : null);
+            foreach (var u in GameAccess.FindAll<Knight>())
+                Add(u != null ? u.gameObject : null);
+            foreach (var u in GameAccess.FindAll<Worker>())
+                Add(u != null ? u.gameObject : null);
+            foreach (var u in GameAccess.FindAll<Farmer>())
+                Add(u != null ? u.gameObject : null);
+            foreach (var u in GameAccess.FindAll<Pikeman>())
+                Add(u != null ? u.gameObject : null);
+            RogueLog.Info($"[veteran] debug remembered {run.PendingSailors.Count} live units");
+        }
+
+        /// <summary>登岛后把出航记录套到新生成的乘客身上。旧岛也加层，每人最多 <see cref="MaxStacks"/> 层。</summary>
         public static void OnLanded(bool newLand)
         {
             if (!RunManager.HasRun)
@@ -129,16 +179,47 @@ namespace KingdomRogue.Systems
             run.AwaitingSailorLand = false;
             var list = run.PendingSailors;
             if (list == null || list.Count == 0)
+            {
+                var emptyCap = Cap();
+                var emptyLand = GameAccess.CurrentLand;
+                run.VeteranLands ??= new HashSet<int>();
+                // 没拿老兵传承时 Cap=0，不记岛，后选卡再登这座旧岛仍可触发。
+                // 已经拿了这张卡时，没有随船单位也要把这座岛记成已触发。
+                if (emptyCap > 0 && run.VeteranLands.Contains(emptyLand))
+                    RogueLog.Info($"[veteran] land {emptyLand} already triggered, no new stacks");
+                else if (emptyCap > 0)
+                {
+                    run.VeteranLands.Add(emptyLand);
+                    RunManager.MarkDirty();
+                    RogueLog.Info($"[veteran] land {emptyLand} first trigger, cap={emptyCap}");
+                    RogueLog.Info($"[veteran] plan grant=0 cap={emptyCap} eligible=0");
+                }
                 return;
+            }
             foreach (var sailor in list)
                 if (sailor != null)
                     sailor.Grant = false;
-            var cap = newLand ? Cap() : 0;
-            if (cap > 0)
+            _ = newLand;
+            var cap = Cap();
+            var land = GameAccess.CurrentLand;
+            run.VeteranLands ??= new HashSet<int>();
+            var already = cap > 0 && run.VeteranLands.Contains(land);
+            if (cap > 0 && !already)
+            {
+                run.VeteranLands.Add(land);
+                _markedLand = land;
+            }
+            else
+                _markedLand = int.MinValue;
+            if (already)
+                RogueLog.Info($"[veteran] land {land} already triggered, no new stacks");
+            else if (cap > 0)
+                RogueLog.Info($"[veteran] land {land} first trigger, cap={cap}");
+            if (cap > 0 && !already)
             {
                 var eligible = new List<PendingSailor>();
                 foreach (var sailor in list)
-                    if (sailor != null && !sailor.InSquad)
+                    if (sailor != null && !sailor.InSquad && sailor.Stacks < MaxStacks)
                         eligible.Add(sailor);
                 eligible.Sort((a, b) =>
                 {
@@ -184,8 +265,16 @@ namespace KingdomRogue.Systems
             else if (++_tries >= 40)
             {
                 RogueLog.Info("[veteran] arrival gave up sailors=" + list.Count);
+                if (_granted == 0 && _markedLand != int.MinValue)
+                {
+                    run.VeteranLands?.Remove(_markedLand);
+                    RogueLog.Info($"[veteran] land {_markedLand} unmarked because no passenger received a stack");
+                    RunManager.MarkDirty();
+                }
+                _markedLand = int.MinValue;
                 list.Clear();
                 Arrived.Clear();
+                _broad = null;
                 _tries = 0;
             }
         }
@@ -203,7 +292,7 @@ namespace KingdomRogue.Systems
             if (go == null || stacks <= 0 || !RunManager.HasRun)
                 return;
             var look = go.GetComponent<VeteranLook>() ?? go.AddComponent<VeteranLook>();
-            look._stacks = stacks;
+            look._stacks = Mathf.Min(MaxStacks, stacks);
             if (look._id == 0)
             {
                 if (id > 0)
@@ -257,31 +346,90 @@ namespace KingdomRogue.Systems
             RogueLog.Info($"[veteran] noted {found.Count} passengers on the boat");
         }
 
-        private static List<(GameObject go, int slot)> Candidates()
+        private static List<(GameObject go, int slot)> Candidates(bool broad)
         {
             var list = new List<(GameObject go, int slot)>();
-            var noted = false;
-            foreach (var go in Arrived)
-                if (go != null)
-                    noted = true;
-            if (noted)
+            var seen = new HashSet<GameObject>();
+            void Add(GameObject go, int slot)
             {
-                foreach (var go in Arrived)
-                {
-                    if (go == null)
-                        continue;
-                    var embarkee = go.GetComponent<Embarkee>();
-                    list.Add((go, embarkee != null ? embarkee.SlotID : -1));
-                }
-                return list;
+                if (go == null || !seen.Add(go))
+                    return;
+                list.Add((go, slot));
+            }
+            foreach (var go in Arrived)
+            {
+                if (go == null)
+                    continue;
+                var embarkee = go.GetComponent<Embarkee>();
+                Add(go, embarkee != null ? embarkee.SlotID : -1);
             }
             foreach (var embarkee in GameAccess.FindAll<Embarkee>())
             {
                 if (embarkee == null || !embarkee.IsEmbarked || embarkee.gameObject == null)
                     continue;
-                list.Add((embarkee.gameObject, embarkee.SlotID));
+                Add(embarkee.gameObject, embarkee.SlotID);
             }
+            if (!broad)
+                return list;
+            if (_broad == null)
+                _broad = NearBoat();
+            foreach (var item in _broad)
+                Add(item.go, item.slot);
             return list;
+        }
+
+        /// <summary>登岛生成的人往往已经不是 IsEmbarked。松匹配时按离船远近补一次，只搜这一次。</summary>
+        private static List<(GameObject go, int slot)> NearBoat()
+        {
+            var list = new List<(GameObject go, int slot, float dist)>();
+            var boatX = float.NaN;
+            var boat = GameAccess.FindAll<Boat>();
+            if (boat != null)
+                foreach (var b in boat)
+                    if (b != null)
+                    {
+                        boatX = b.transform.position.x;
+                        break;
+                    }
+            // 登岛后船可能还没出现。没有船时用出航点或君主位置，避免按 x=0 去找人。
+            if (float.IsNaN(boatX))
+            {
+                foreach (var sail in GameAccess.FindAll<BoatSailPosition>())
+                {
+                    if (sail == null)
+                        continue;
+                    boatX = sail.transform.position.x;
+                    break;
+                }
+            }
+            if (float.IsNaN(boatX))
+            {
+                var player = GameAccess.MainPlayer();
+                boatX = player != null ? player.transform.position.x : 0f;
+            }
+            void AddNear<T>() where T : Component
+            {
+                foreach (var u in GameAccess.FindAll<T>())
+                {
+                    if (u == null)
+                        continue;
+                    var dist = Mathf.Abs(u.transform.position.x - boatX);
+                    if (dist > 18f)
+                        continue;
+                    list.Add((u.gameObject, -1, dist));
+                }
+            }
+            AddNear<Archer>();
+            AddNear<Knight>();
+            AddNear<Worker>();
+            AddNear<Farmer>();
+            AddNear<Pikeman>();
+            list.Sort((a, b) => a.dist.CompareTo(b.dist));
+            var plain = new List<(GameObject go, int slot)>();
+            foreach (var item in list)
+                plain.Add((item.go, item.slot));
+            RogueLog.Info($"[veteran] broad candidates={plain.Count} near boat x={boatX:0}");
+            return plain;
         }
 
         private static bool TryApply(bool loose)
@@ -291,7 +439,7 @@ namespace KingdomRogue.Systems
             if (sailors == null || sailors.Count == 0)
                 return true;
             var pool = new Dictionary<string, List<GameObject>>();
-            foreach (var (go, slot) in Candidates())
+            foreach (var (go, slot) in Candidates(loose))
             {
                 var key = loose ? KindOf(go) : KindOf(go) + "#" + slot;
                 if (!pool.TryGetValue(key, out var found))
@@ -303,13 +451,19 @@ namespace KingdomRogue.Systems
             }
             var plan = new List<(PendingSailor sailor, GameObject go)>();
             var taken = new HashSet<GameObject>();
+            var missed = 0;
             foreach (var sailor in sailors)
             {
                 if (sailor == null)
                     continue;
                 var key = loose ? sailor.Kind : sailor.Kind + "#" + sailor.Slot;
                 if (!pool.TryGetValue(key, out var found))
-                    return false;
+                {
+                    if (!loose)
+                        return false;
+                    missed++;
+                    continue;
+                }
                 GameObject pick = null;
                 foreach (var go in found)
                 {
@@ -319,18 +473,25 @@ namespace KingdomRogue.Systems
                     break;
                 }
                 if (pick == null)
-                    return false;
+                {
+                    if (!loose)
+                        return false;
+                    missed++;
+                    continue;
+                }
                 taken.Add(pick);
                 plan.Add((sailor, pick));
             }
             if (plan.Count == 0)
                 return false;
+            if (missed > 0)
+                RogueLog.Info($"[veteran] partial match applied={plan.Count} missed={missed}");
             var usedElite = new HashSet<ElitePerson>();
             foreach (var (sailor, go) in plan)
             {
                 if (!string.IsNullOrEmpty(sailor.School))
                     Promotions.CarryElite(go, sailor.School, sailor.Land, sailor.X, usedElite);
-                var stacks = sailor.Stacks + (sailor.Grant ? 1 : 0);
+                var stacks = Mathf.Min(MaxStacks, sailor.Stacks + (sailor.Grant ? 1 : 0));
                 if (stacks > 0)
                     SetStacks(go, stacks, sailor.VeteranId);
                 if (sailor.Grant)
@@ -345,8 +506,10 @@ namespace KingdomRogue.Systems
             var granted = _granted;
             _granted = 0;
             _tries = 0;
+            _markedLand = int.MinValue;
             run.PendingSailors?.Clear();
             Arrived.Clear();
+            _broad = null;
             run.AwaitingSailorLand = false;
             RogueLog.Info($"[veteran] arrival done granted={granted}");
             if (granted > 0)
@@ -529,6 +692,53 @@ namespace KingdomRogue.Systems
             }
             _selfTestStarted = true;
             SelfTest();
+        }
+
+        /// <summary>Shift+F11。给一名弓手写 9 层，确认被收成 5，然后按原样放回去。</summary>
+        public static void ProbeCapOne()
+        {
+            if (!RunManager.HasRun)
+                return;
+            Archer archer = null;
+            foreach (var candidate in GameAccess.FindAll<Archer>())
+            {
+                if (candidate != null)
+                {
+                    archer = candidate;
+                    break;
+                }
+            }
+            if (archer == null)
+            {
+                RogueLog.Info("[veteran] cap probe no archer");
+                return;
+            }
+            var go = archer.gameObject;
+            var snap = SnapOf(go);
+            var run = RunManager.Run;
+            var buffs = CopyBuffs(run.VeteranBuffs);
+            var nextId = run.VeteranNextId;
+            try
+            {
+                SetStacks(go, 9, snap.Id);
+                RogueLog.Info($"[veteran] cap probe set 9 -> {StacksOf(go)}");
+            }
+            finally
+            {
+                try
+                {
+                    StripLook(go);
+                    run.VeteranBuffs = buffs;
+                    run.VeteranNextId = nextId;
+                    Promotions.DebugRestorePromotion(go, snap.Promoted, snap.School);
+                    if (snap.Stacks > 0)
+                        SetStacks(go, snap.Stacks, snap.Id);
+                }
+                catch (Exception ex)
+                {
+                    RogueLog.Warn("[veteran] cap probe cleanup " + ex.Message);
+                }
+            }
         }
 
         /// <summary>模仿换岛：先拆掉精英和老兵外观，再按出航记录套回。精英走金色变金红，普通人变红。</summary>

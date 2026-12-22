@@ -32,6 +32,9 @@ namespace KingdomRogue.UI
         public RogueDriver(IntPtr ptr) : base(ptr) { }
 
         private bool _playtestPauseLogged;
+        private float _guiFit = 1f;
+        private float _guiFitCheckedAt = -10f;
+        private bool _guiFitLogged;
 
         /// <summary>这轮自动测试期间把时间停住，避免夜里的存档继续走。</summary>
         private void HoldPlaytestPause()
@@ -201,7 +204,9 @@ namespace KingdomRogue.UI
                 var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
                 var altF10 = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-                if (altF10)
+                if (ctrl && altF10)
+                    DebugActions.DestroyNearestWall();
+                else if (altF10)
                 {
                     // Alt+F10: give the nearest knight its bond squad specials right now (berserker on Norse, marksman archer elsewhere).
                     SynergyEffects.DebugSquad();
@@ -217,8 +222,14 @@ namespace KingdomRogue.UI
             }
             if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F11)
                 && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
-                && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))
+                && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift)
+                && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
                 DebugActions.Enemies(redMoon: true);
+            if (Plugin.DebugHotkeys.Value && Input.GetKeyDown(KeyCode.F11)
+                && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+                && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))
+                && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))
+                DebugActions.DestroyNearestPortal();
 
             var f6Ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             var f6Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
@@ -418,12 +429,20 @@ namespace KingdomRogue.UI
                     else
                         DebugActions.AddCoins(50);
                 }
+                if (ctrl && alt && !shift && Input.GetKeyDown(KeyCode.F9))
+                    DebugActions.AddSecondPlayerCoins(10);
                 if (!ctrl && !shift && Input.GetKeyDown(KeyCode.F2))
                     VoyageEffects.DebugSail();
+                if (ctrl && shift && !alt && Input.GetKeyDown(KeyCode.F2))
+                    KingdomEffects.DebugOwnedSample();
                 if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F2))
                     Promotions.DebugCrossOnce();
                 if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F4))
                     StatApplier.DebugHarvestCap();
+                if (ctrl && shift && !alt && Input.GetKeyDown(KeyCode.F4))
+                    SynergyEffects.DebugChargeExisting();
+                if (ctrl && alt && !shift && Input.GetKeyDown(KeyCode.F4))
+                    RogueDebug.RecalcBorders();
                 if (Input.GetKeyDown(KeyCode.F3))
                 {
                     if (alt && shift && !ctrl)
@@ -455,7 +474,7 @@ namespace KingdomRogue.UI
                     HuntEffects.SpawnDeer(RunManager.Stats, true);
                 if (alt && shift && !ctrl && Input.GetKeyDown(KeyCode.F9))
                     HuntEffects.DebugFurCap();
-                if (ctrl && !shift && Input.GetKeyDown(KeyCode.F9))
+                if (ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F9))
                     DebugActions.ResetRun();
             }
         }
@@ -724,9 +743,45 @@ namespace KingdomRogue.UI
 
         private static readonly System.Collections.Generic.HashSet<string> ReportedGuiErrors = new();
 
+        /// <summary>
+        /// IMGUI uses <see cref="Screen.width"/>, which on a 150% desktop is 1.5× the window.
+        /// The camera renders into the real window, so the extra GUI coordinates are clipped.
+        /// Scale the whole mod UI down to the camera's pixel size when that happens.
+        /// </summary>
+        private void ApplyGuiFit()
+        {
+            if (Time.realtimeSinceStartup - _guiFitCheckedAt > 1f)
+            {
+                _guiFitCheckedAt = Time.realtimeSinceStartup;
+                var fit = 1f;
+                var cam = Camera.main;
+                var camW = cam != null ? cam.pixelWidth : 0;
+                var camH = cam != null ? cam.pixelHeight : 0;
+                if (camH > 200 && Screen.height > camH + 8)
+                    fit = camH / (float)Screen.height;
+                else if (camW > 200 && Screen.width > camW + 8)
+                    fit = camW / (float)Screen.width;
+                else if (Screen.dpi >= 120f)
+                {
+                    // Measured on this machine: Screen is 2560x1600 while the window is 1706x1066, and Screen.dpi is 144.
+                    // 2560 * 96/144 = 1706. The camera is untagged, so the desktop DPI is the size we can trust.
+                    fit = 96f / Screen.dpi;
+                }
+                if (!_guiFitLogged || Mathf.Abs(fit - _guiFit) > 0.02f)
+                {
+                    _guiFitLogged = true;
+                    RogueLog.Info($"[ui] fit={fit:0.###} screen={Screen.width}x{Screen.height} camera={camW}x{camH} dpi={Screen.dpi:0}");
+                }
+                _guiFit = fit;
+            }
+            if (_guiFit < 0.99f)
+                GUI.matrix = Matrix4x4.Scale(new Vector3(_guiFit, _guiFit, 1f));
+        }
+
         private void OnGUI()
         {
             HitchProbe.Start();
+            ApplyGuiFit();
             OnGuiMain();
             HitchProbe.Mark(HitchProbe.Gui);
             try
@@ -883,7 +938,7 @@ namespace KingdomRogue.UI
             var sb = new StringBuilder();
             var owned = run.Picks.Keys.Select(UpgradeCatalog.Get).Where(d => d != null).ToList();
             sb.Append($"<color=#FFD54F>王国 Rogue</color>  黎明 {run.DawnCount}  强化 {run.PickOrder.Count}" +
-                      $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡 {owned.Count(d => d.IsKing)}/{CardRules.KingCap}");
+                      $"  融合 {owned.Count(d => d.Tier == Tier.Fusion)}  王卡流派 {CardRules.KingCards(run.Picks)}/{CardRules.KingCap}");
             // J5: the purse level + spare purse used to sit at the far end of this long line (easy to miss / pushed off a small screen): show it right after the title.
             var purseHud = SynergyEffects.PurseHud();
             if (!string.IsNullOrEmpty(purseHud))
@@ -1086,10 +1141,10 @@ namespace KingdomRogue.UI
             var run = RunManager.Run;
             var offer = run.CurrentOffer;
             var n = offer.Count;
-            float cardH = Px(230), gap = Px(14);
-            var cardW = Mathf.Min(Px(310), (Screen.width - Px(80) - (n - 1) * gap) / Mathf.Max(1, n));
+            float cardH = Px(280), gap = Px(14);
+            var cardW = Mathf.Min(Px(360), (Screen.width - Px(80) - (n - 1) * gap) / Mathf.Max(1, n));
             var cardsW = n * cardW + (n - 1) * gap;
-            var totalW = Mathf.Max(cardsW, Px(960));
+            var totalW = Mathf.Min(Mathf.Max(cardsW, Px(960)), Screen.width - Px(32));
             var x0 = (Screen.width - totalW) / 2f;
             var cardsX0 = (Screen.width - cardsW) / 2f;
             var y0 = HudBottom() + Px(56);
@@ -1178,17 +1233,22 @@ namespace KingdomRogue.UI
             GUI.Label(new Rect(inner.x, inner.y + Px(30), inner.width, Px(22)),
                 $"{UpgradeCatalog.SchoolLabel(def)} · {UpgradeCatalog.TierName(def.Tier)} · <color={rarityColor}>{UpgradeCatalog.RarityName(def.Rarity)}</color> · {level}{tag}", _small);
 
-            GUI.Label(new Rect(inner.x, inner.y + Px(56), inner.width, Px(90)), def.Desc(next), _body);
+            // The longest king faces (狩猎图腾、圆桌骑士、岛志) need the room under the title, not a fixed 90px box.
+            var descY = Px(56);
+            var footH = Px(52);
+            var descH = Mathf.Max(Px(72), inner.height - descY - footH);
+            GUI.Label(new Rect(inner.x, inner.y + descY, inner.width, descH), def.Desc(next), _body);
+            var foot = new Rect(inner.x, inner.y + descY + descH, inner.width, footH);
             var kingHint = CardRules.SecondKingHint(run.Picks, def);
             if (!string.IsNullOrEmpty(kingHint))
-                GUI.Label(new Rect(inner.x, inner.y + Px(146), inner.width, Px(48)), $"<color=#FFE082>{kingHint}</color>", _small);
+                GUI.Label(foot, $"<color=#FFE082>{kingHint}</color>", _small);
             else
             {
                 var unlocks = CardRules.UnlockedBy(def, run.Picks);
                 if (unlocks.Count > 0)
                 {
                     var names = string.Join("、", unlocks.Take(3).Select(u => u.Name)) + (unlocks.Count > 3 ? $" 等 {unlocks.Count} 张" : "");
-                    GUI.Label(new Rect(inner.x, inner.y + Px(146), inner.width, Px(70)), $"<color=#FF9E40>◆ 解锁：{names}</color>", _small);
+                    GUI.Label(foot, $"<color=#FF9E40>◆ 解锁：{names}</color>", _small);
                 }
             }
 

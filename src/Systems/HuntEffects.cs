@@ -438,19 +438,19 @@ namespace KingdomRogue.Systems
 
             if (stats.GemShardChance > 0f && UnityEngine.Random.value < stats.GemShardChance)
             {
-                run.GemShards++;
-                RogueLog.Info($"Gem shard from {victim.name}: {run.GemShards}/{stats.GemShardsPerGem}");
-                if (run.GemShards >= stats.GemShardsPerGem)
+                if (!CardGems.TryDropShard(victim.transform.position, "狩猎图腾"))
                 {
-                    run.GemShards -= stats.GemShardsPerGem;
-                    GameAccess.GiveCoins(GameAccess.MainPlayer(), 1, CurrencyType.Gems);
-                    RunManager.Push("宝石碎片凑齐，+1 宝石", new Color(0.6f, 1f, 0.9f));
+                    RunManager.MarkDirty();
                 }
                 else
                 {
-                    RunManager.Push($"宝石碎片 {run.GemShards}/{stats.GemShardsPerGem}", RunManager.SchoolColor(School.Hunt));
+                    run.GemShards++;
+                    RogueLog.Info($"Gem shard from {victim.name}: {run.GemShards}/{stats.GemShardsPerGem}");
+                    CardGems.ConvertShards(run, stats.GemShardsPerGem, "狩猎图腾");
+                    if (run.GemShards > 0 && run.GemShards < stats.GemShardsPerGem)
+                        RunManager.Push($"宝石碎片 {run.GemShards}/{stats.GemShardsPerGem}", RunManager.SchoolColor(School.Hunt));
+                    RunManager.MarkDirty();
                 }
-                RunManager.MarkDirty();
             }
         }
 

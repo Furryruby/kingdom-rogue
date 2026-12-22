@@ -16,7 +16,7 @@ namespace KingdomRogue.UI
     {
         public const string EliteCards = "unit_marksman:1,hunt_promote:1,work_promote:1,farm_promote:1,knight_promote:1";
         public const string StandCards = "king_roundtable:1,king_architect:1,fk_stand:1,fk_camp:0,fk_double:0,fk_paid:0";
-        public const string CampCards = "king_population:1,king_searuler:1,fk_camp:1,fk_stand:0,fk_double:0,fk_paid:0";
+        public const string CampCards = "king_population:1,voy_veterans:1,fk_camp:1,fk_stand:0,fk_double:0,fk_paid:0";
         public const string ClearFusionCards = "fk_stand:0,fk_camp:0,fk_double:0,fk_paid:0";
 
         public static void GiveElites()
@@ -29,7 +29,7 @@ namespace KingdomRogue.UI
 
         public static void GiveSeaRuler()
         {
-            RunManager.DebugSetCardStacks("king_searuler:1");
+            RunManager.DebugSetCardStacks("voy_veterans:1");
             if (RunManager.HasRun)
                 VoyageEffects.ApplyScene(RunManager.Stats);
         }
@@ -427,6 +427,48 @@ namespace KingdomRogue.UI
             RunManager.Push("调试：+" + n + " 金币", Color.cyan);
         }
 
+        /// <summary>验收用：把 1P 主钱袋设成指定枚数。丢币会被立刻捡回，用来造金币士气的 10 枚前置。</summary>
+        public static void SetMainCoins(int n)
+        {
+            var p = GameAccess.MainPlayer();
+            if (p == null)
+                return;
+            n = Math.Max(0, n);
+            var before = GameAccess.Coins(p);
+            if (before > n)
+                GameAccess.TakeCoins(p, before - n);
+            else if (before < n)
+                GameAccess.GiveCoins(p, n - before);
+            var after = GameAccess.Coins(p);
+            RogueLog.Info($"Debug: set main coins {before} -> {after}");
+            RunManager.Push($"调试：主钱袋 {after} 金币", Color.cyan);
+        }
+
+        /// <summary>Ctrl+Alt+Shift+F8。只给 2P 主钱袋加金币，用来测双人金币士气。调试 +50 只给 1P。</summary>
+        public static void AddSecondPlayerCoins(int n)
+        {
+            Player second = null;
+            foreach (var p in GameAccess.ActivePlayers())
+            {
+                if (p != null && p != GameAccess.MainPlayer())
+                {
+                    second = p;
+                    break;
+                }
+            }
+            if (second == null)
+            {
+                RogueLog.Info("Debug: no second player for coins");
+                RunManager.Push("调试：没有 2P", Color.cyan);
+                return;
+            }
+            var before = GameAccess.Coins(second);
+            GameAccess.GiveCoins(second, n);
+            var after = GameAccess.Coins(second);
+            RogueLog.Info($"Debug: +{n} coins to 2P {before} -> {after}");
+            RunManager.Push($"调试：2P +{n} 金币", Color.cyan);
+        }
+
         public static void AddGems(int n)
         {
             GameAccess.GiveCoins(GameAccess.MainPlayer(), n, CurrencyType.Gems);
@@ -484,7 +526,7 @@ namespace KingdomRogue.UI
         public static void WallsToOneHp()
         {
             var n = 0;
-            foreach (var w in GameAccess.FindAll<Wall>())
+            foreach (var w in GameAccess.FindWalls())
             {
                 var d = w != null ? w._damageable : null;
                 if (d == null || d.isDead)
@@ -494,6 +536,97 @@ namespace KingdomRogue.UI
             }
             RogueLog.Info($"Debug: {n} walls set to 1 hp");
             RunManager.Push($"调试：{n} 座城墙血量设为 1", Color.cyan);
+        }
+
+        /// <summary>One search of walls, only because Ctrl+Alt+F10 or the debug button was pressed. Peaceful nights spawn no enemies, so this is how a wall is destroyed for the eternal-wall check.</summary>
+        public static void DestroyNearestWall()
+        {
+            var player = GameAccess.MainPlayer();
+            if (player == null)
+                return;
+            var px = player.transform.position.x;
+            Wall best = null;
+            var bestDist = float.MaxValue;
+            foreach (var w in GameAccess.FindWalls())
+            {
+                var d = w != null ? w._damageable : null;
+                if (d == null || d.isDead)
+                    continue;
+                var dist = Mathf.Abs(w.transform.position.x - px);
+                if (dist < bestDist)
+                {
+                    best = w;
+                    bestDist = dist;
+                }
+            }
+            if (best == null || best._damageable == null)
+            {
+                RogueLog.Info("Debug: no living wall to destroy");
+                RunManager.Push("调试：附近没有可拆的城墙", Color.cyan);
+                return;
+            }
+            var name = best.name;
+            var x = best.transform.position.x;
+            var hp = best._damageable.hitPoints;
+            try { best._damageable.ReceiveDamage(hp + 50, player.gameObject, DamageSource.Troll); }
+            catch (System.Exception ex) { RogueLog.Warn("DestroyNearestWall: " + ex.Message); }
+            var dead = best._damageable != null && best._damageable.isDead;
+            RogueLog.Info($"Debug: destroy wall {name}@{x:F0} hpWas={hp} dead={dead} intact={(best != null && best.isIntact)}");
+            RunManager.Push(dead ? $"调试：拆掉城墙 {name}" : $"调试：城墙 {name} 没有拆掉", Color.cyan);
+        }
+
+        /// <summary>Ctrl+Alt+F11。对最近一座还活着的传送门走正式受伤死亡，让传送门计数走 DamageHooks。</summary>
+        public static void DestroyNearestPortal()
+        {
+            var player = GameAccess.MainPlayer();
+            if (player == null)
+                return;
+            var px = player.transform.position.x;
+            Portal best = null;
+            var bestDist = float.MaxValue;
+            foreach (var portal in GameAccess.FindAll<Portal>(true))
+            {
+                if (portal == null)
+                    continue;
+                var d = portal.GetComponent<Damageable>() ?? portal.GetComponentInChildren<Damageable>();
+                if (d == null || d.isDead)
+                    continue;
+                if (portal.state == Portal.State.Destroyed)
+                    continue;
+                var dist = Mathf.Abs(portal.transform.position.x - px);
+                RogueLog.Info($"[portal] live {portal.name} type={portal.type} x={portal.transform.position.x:F0} hp={d.hitPoints}");
+                if (dist < bestDist)
+                {
+                    best = portal;
+                    bestDist = dist;
+                }
+            }
+            if (best == null)
+            {
+                RogueLog.Info("Debug: no living portal to destroy");
+                RunManager.Push("调试：附近没有可拆的传送门", Color.cyan);
+                return;
+            }
+            var dmg = best.GetComponent<Damageable>() ?? best.GetComponentInChildren<Damageable>();
+            var name = best.name;
+            var x = best.transform.position.x;
+            var hp = dmg != null ? dmg.hitPoints : -1;
+            try
+            {
+                if (dmg != null)
+                    dmg.ReceiveDamage(hp + 50, player.gameObject, DamageSource.Knight);
+            }
+            catch (System.Exception ex) { RogueLog.Warn("DestroyNearestPortal: " + ex.Message); }
+            var dead = dmg != null && dmg.isDead;
+            if (!dead)
+            {
+                try { best.SetDestroyed(); }
+                catch (System.Exception ex) { RogueLog.Warn("DestroyNearestPortal SetDestroyed: " + ex.Message); }
+                DraftTriggers.OnPortalKilled(best.gameObject, ignoreGrace: true);
+                dead = true;
+            }
+            RogueLog.Info($"Debug: destroy portal {name}@{x:F0} type={best.type} hpWas={hp} dead={dead} count={PortalTally.Count}");
+            RunManager.Push($"调试：拆掉传送门 {name}", Color.cyan);
         }
 
         /// <summary>One search of upgrade spots within 6 tiles, only because a button or Ctrl+Shift+F11 was pressed.</summary>

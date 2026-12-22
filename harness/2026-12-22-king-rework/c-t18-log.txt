@@ -1,0 +1,20 @@
+T18 C 独立验收。存档 ch0_c6 / Save Slot 7。第 10 档没有打开。
+单位：弓手 8、骑士 8、工人 9、农民 11、枪兵 8、平民 14。HitchLog=true。
+
+调试面板开着时，大约每 8 秒有一帧 OnGUI 33–36ms。关掉调试面板后重测。
+
+关掉面板后的稳定段：
+[hitch] summary 10s: frames=3082 fps=308 avg=3.4ms worst=14ms spikes=0 modAvg=0.37ms/frame
+[hitch] summary 10s: frames=3163 fps=316 avg=2.8ms worst=35ms spikes=0 modAvg=0.38ms/frame
+[hitch] summary 10s: frames=3145 fps=314 avg=3.0ms worst=20ms spikes=0 modAvg=0.38ms/frame
+
+仍有少数 35–40ms 帧，明细是 mod=0.4–0.5ms、OnGUI=0.2ms，不是 StatApplier 或全图搜墙。
+Shift+F11 当次会出现 RunManager 一百多毫秒，不算稳定段。
+
+夜里回血：
+Debug: 6 walls set to 1 hp
+[wall] eternal regen night pct=0.05 walls=6 Wall5(Clone) max=600 hp 1 起每秒 +30
+最后 [wall] eternal regen night pct=0.05 walls=2 Wall5(Clone) max=600 hp 571->600 heal=29
+回血日志按已登记的墙计数，没有每帧全图搜墙。
+
+冻结标准：平时同一帧新增不超过 10ms，不随人数涨到 40ms。本段 modAvg 约 0.37–0.52ms。

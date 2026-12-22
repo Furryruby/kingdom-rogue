@@ -41,11 +41,20 @@ namespace KingdomRogue.Systems
             if (go == null)
                 return;
             if (IsCliffStructure(go))
+            {
+                PortalTally.Note(go, "cliff", ignoreGrace);
                 Award(go, "摧毁了尽头的特殊传送门", "damage", ignoreGrace);
+            }
             else if (IsLighthousePortal(go))
+            {
+                PortalTally.Note(go, "lighthouse", ignoreGrace);
                 Award(go, "摧毁了掉灯塔的传送门", "lighthouse", ignoreGrace);
+            }
             else
+            {
+                PortalTally.Note(go, "regular", ignoreGrace);
                 RogueLog.Info($"Portal destroyed: {go.name} (ordinary portal, no draft)");
+            }
         }
 
         /// <summary>海滩上还没灯塔的那座门。摧毁后灯塔才会落下，以前被当成普通门，不给抽卡。</summary>
@@ -71,6 +80,42 @@ namespace KingdomRogue.Systems
                 return true;
             var root = go.transform.root != null ? go.transform.root.gameObject.name : "";
             return root.IndexOf("NoLighthouse", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>按下时把一座普通传送门记进本局计数。尽头门和灯塔门会另给抽卡，这里跳过。</summary>
+        public static void DebugNoteRegularPortal()
+        {
+            Portal chosen = null;
+            var fallback = false;
+            foreach (var portal in GameAccess.FindAll<Portal>(true))
+            {
+                if (portal == null)
+                    continue;
+                var go = portal.gameObject;
+                if (IsCliffStructure(go) || IsLighthousePortal(go))
+                {
+                    if (chosen == null)
+                    {
+                        chosen = portal;
+                        fallback = true;
+                    }
+                    continue;
+                }
+                chosen = portal;
+                fallback = false;
+                break;
+            }
+            if (chosen == null)
+            {
+                RogueLog.Info("[portal] debug found no portal");
+                return;
+            }
+            var drafts = RunManager.HasRun ? RunManager.Run.PendingDrafts : 0;
+            OnPortalKilled(chosen.gameObject, ignoreGrace: true);
+            if (RunManager.HasRun && fallback)
+                RunManager.Run.PendingDrafts = drafts;
+            var kind = fallback ? "fallback" : "regular";
+            RogueLog.Info($"[portal] debug noted {kind} {chosen.name} type={chosen.type} count={PortalTally.Count}");
         }
 
         /// <summary>列出这座岛上的传送门，标出哪些算掉灯塔、哪些算尽头。</summary>
@@ -136,9 +181,17 @@ namespace KingdomRogue.Systems
                     return;
                 var go = __instance.gameObject;
                 if (IsCliffStructure(go))
+                {
+                    PortalTally.Note(go, "cliff");
                     Award(go, "炸毁了山洞（尽头传送门）", $"SetDestroyed force={__0}");
+                }
                 else if (IsLighthousePortal(go))
+                {
+                    PortalTally.Note(go, "lighthouse");
                     Award(go, "摧毁了掉灯塔的传送门", $"SetDestroyed force={__0}");
+                }
+                else if (__0)
+                    PortalTally.Note(go, "regular");
             }
             catch (Exception ex) { RogueLog.Debug("SetDestroyed_Postfix: " + ex.Message); }
         }
@@ -149,6 +202,7 @@ namespace KingdomRogue.Systems
             {
                 if (__instance == null || !RunManager.HasRun)
                     return;
+                PortalTally.Note(__instance.gameObject, "cliff");
                 Award(__instance.gameObject, "炸毁了山洞（尽头传送门）", "DestroyCave");
             }
             catch (Exception ex) { RogueLog.Debug("DestroyCave_Postfix: " + ex.Message); }
@@ -198,15 +252,12 @@ namespace KingdomRogue.Systems
                 var audio = GameAccess.Mgr?.audioManager;
                 var current = audio != null ? audio._currentEmitter : null;
                 var queued = audio != null ? audio._queuedTrack : null;
-                RogueLog.Info($"[music] before cave={TrackName(cave)} playing={TrackName(playing)} current={TrackName(current)} queued={TrackName(queued)}");
-                FadeIfPlaying(playing, "playing");
-                FadeIfPlaying(cave, "cave");
-                try { audio?.FadeCurrentTrack(); }
-                catch (Exception ex) { RogueLog.Warn("[music] fade current: " + ex.Message); }
+                RogueLog.Info($"[music] before cave={TrackName(cave)} playing={TrackName(playing)} current={TrackName(current)} queued={TrackName(queued)} audibleCave={Audible(cave)} audiblePlaying={Audible(playing)}");
                 var calm = queued != null && queued != cave && queued != playing ? queued : DayTrack(cave, playing);
+                StopExcept(calm, cave, playing);
                 if (calm != null && audio != null)
                 {
-                    try { audio.PlayTrack(calm, 1.5f); }
+                    try { audio.PlayTrack(calm, 0.4f); }
                     catch (Exception ex) { RogueLog.Warn("[music] play calm: " + ex.Message); }
                 }
                 var after = audio != null ? audio._currentEmitter : null;
@@ -223,12 +274,6 @@ namespace KingdomRogue.Systems
             if (emitter == null)
                 return "none";
             return emitter.gameObject.name;
-        }
-
-        private static bool IsPlaying(AudioEmitter emitter)
-        {
-            try { return emitter != null && emitter.IsPlaying; }
-            catch { return false; }
         }
 
         /// <summary>对已经炸掉的悬崖再走一次换曲，不再炸第二次。</summary>
@@ -254,19 +299,46 @@ namespace KingdomRogue.Systems
             CalmAfterCave(best.gameObject);
         }
 
-        private static void FadeIfPlaying(AudioEmitter emitter, string label)
+        private static bool Audible(AudioEmitter emitter)
         {
-            try
+            if (emitter == null)
+                return false;
+            try { return emitter.IsPlaying; }
+            catch { return false; }
+        }
+
+        private static bool TenseName(AudioEmitter emitter)
+        {
+            var name = emitter != null ? emitter.gameObject.name : "";
+            return name.IndexOf("Cave", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("Battle", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("Boss", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("blood", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("Interior", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// 炸掉巢穴后，紧张曲子经常不在 AudioManager 的当前轨上，IsPlaying 也是假的。
+        /// 巢穴自己的发射器无论 IsPlaying 都淡出；其余只停正在响的。
+        /// </summary>
+        private static void StopExcept(AudioEmitter keep, AudioEmitter cave, AudioEmitter playing)
+        {
+            var stopped = 0;
+            foreach (var emitter in GameAccess.FindAll<AudioEmitter>(true))
             {
-                if (!IsPlaying(emitter))
-                {
-                    RogueLog.Info("[music] skip fade " + label);
-                    return;
-                }
-                emitter.FadeOut(1.5f);
-                RogueLog.Info("[music] faded " + label);
+                if (emitter == null || emitter == keep)
+                    continue;
+                var known = emitter == cave || emitter == playing;
+                if (!known && !(Audible(emitter) && TenseName(emitter)))
+                    continue;
+                try { emitter.FadeOut(0.2f); }
+                catch (Exception ex) { RogueLog.Debug("[music] stop " + emitter.name + ": " + ex.Message); }
+                stopped++;
+                RogueLog.Info("[music] stopped " + TrackName(emitter) + (known ? " (cave)" : " (audible)"));
             }
-            catch (Exception ex) { RogueLog.Warn("[music] fade " + label + ": " + ex.Message); }
+            try { GameAccess.Mgr?.audioManager?.FadeCurrentTrack(); }
+            catch (Exception ex) { RogueLog.Warn("[music] fade current: " + ex.Message); }
+            RogueLog.Info($"[music] stopped {stopped} other tracks");
         }
 
         private static AudioEmitter DayTrack(AudioEmitter cave, AudioEmitter playing)

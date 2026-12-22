@@ -1,0 +1,9 @@
+T17 回主菜单再开新局。Save Slot 7 / ch0_c6。第 10 档没有打开。
+
+暂停 → 战役 → Save Slot 7 → 重新开始 → 确认。
+Run abandoned (save slot restarted): ch0_c6 id=3a4916bc dawns=51 picks=47
+选原版地图、和平、默认君主。
+Run loaded for ch0_c6: picks=0 dawns=0 pending=1
+[morale] coins=0 gems=ignored spare=ignored -> attack speed +0% cap=30% (cooldown x1) cardGems=0 cardGemAtk=+0% portals=0 portalAtk=+0% islandLog=0 architect=0
+
+计数和加成都从空开始。

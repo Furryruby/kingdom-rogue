@@ -39,7 +39,7 @@ namespace KingdomRogue.Run
     internal static class LegacyShop
     {
         public const string Gold = "leg_gold", Draft = "leg_draft", Reroll = "leg_reroll", Heirloom = "leg_heirloom", KingCap = "leg_kingcap",
-            Pity = "leg_pity", Foresight = "leg_contract", SchoolPref = "leg_school", Roster = "leg_roster", Pack = "leg_pack";
+            Pity = "leg_pity", Foresight = "leg_contract", SchoolPref = "leg_school", Archers = "leg_archers", Workers = "leg_workers";
 
         /// <summary>Consecutive picked drafts without an Epic card before 史诗保底 forces one.</summary>
         public const int PityThreshold = 5;
@@ -62,11 +62,11 @@ namespace KingdomRogue.Run
             new() { Id = Foresight, Name = "先见", Prices = new[] { 20 },
                 Desc = _ => "每次抽取负面效果（定期负面 / 血月诅咒）时，从 2 个里选 1 个" },
             new() { Id = SchoolPref, Name = "流派偏好", Prices = new[] { 20 },
-                Desc = _ => $"选 1 条融合王卡路线，这条路线上的流派卡权重 ×{SchoolWeight:0.#}，这些流派的王卡再 ×5（每个王朝可换）" },
-            new() { Id = Roster, Name = "老兵名册", Prices = new[] { 20, 40 },
-                Desc = n => $"开局每种老兵 +2/级（当前 +{2 * n}，每种最多 15 名）" },
-            new() { Id = Pack, Name = "随身行囊", Prices = new[] { 25 },
-                Desc = _ => "开局背包里有 1 座烽火台" },
+                Desc = _ => $"选 1 条融合王卡路线。路线上的流派卡权重 ×{SchoolWeight:0.#}，这些流派的王卡再 ×5。每个王朝可换" },
+            new() { Id = Archers, Name = "开局弓手", Prices = new[] { 10, 20, 30, 40 },
+                Desc = n => $"开局额外 {n} 名弓箭手" },
+            new() { Id = Workers, Name = "开局工匠", Prices = new[] { 10, 20, 30, 40 },
+                Desc = n => $"开局额外 {n} 名工匠" },
         };
 
         public static LegacyItem Get(string id) => Items.FirstOrDefault(i => i.Id == id);
@@ -243,18 +243,19 @@ namespace KingdomRogue.Run
                 run.PendingHeirloom++;
                 lines.Add("传家宝选择");
             }
-            var roster = 2 * Level(Roster);
-            if (roster > 0)
+            var archers = Level(Archers);
+            if (archers > 0)
             {
-                run.Veterans ??= new Dictionary<string, int>();
-                foreach (var kind in VoyageEffects.VeteranKinds)
-                    run.Veterans[kind] = Math.Min(VoyageEffects.VeteranCap, (run.Veterans.TryGetValue(kind, out var n) ? n : 0) + roster);
-                lines.Add($"每种老兵 +{roster}");
+                UnitSpawner.SpawnNearPlayer("Archer", archers);
+                lines.Add($"弓箭手 +{archers}");
+                RogueLog.Info($"[legacy] start archers +{archers}");
             }
-            if (Level(Pack) > 0)
+            var workers = Level(Workers);
+            if (workers > 0)
             {
-                StructureManager.AddToBackpack(StructureKind.Brazier, 1);
-                lines.Add("背包烽火台 ×1");
+                UnitSpawner.SpawnNearPlayer("Worker", workers);
+                lines.Add($"工匠 +{workers}");
+                RogueLog.Info($"[legacy] start workers +{workers}");
             }
 
             run.LegacyOpen = false;

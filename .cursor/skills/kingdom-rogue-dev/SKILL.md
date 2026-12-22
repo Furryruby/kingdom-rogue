@@ -68,6 +68,14 @@ description: 管理《王国：两位君主》肉鸽 mod（KingdomRogue）的开
 
 - 需要「现在场上有哪些人」时，优先用生成时登记的名单，或游戏已经维护的列表（例如 `AllPayables`）。只在名单对不上时，才在上面允许的时机里重扫一次。
 
+## 不要改城墙和箭塔的工程点数
+
+2026-12-09 实机：秋天把 `ConstructionBuildingComponent._buildPoints` 乘 1.11，用来让建造变慢。城墙和箭塔一起不弹出升级金币，夜里部队从这面墙往回撤。
+
+原版 `Wall.isIntact` 要同时满足两件：当前血量不低于「初始血量 × `minimumIntactHitPoints`」，并且 `WorkableBuilding.UnderConstruction` 为假。后者就是施工组件的 `NeedsMoreWork`（进度还没到 `_buildPoints`）。王国边界（`Kingdom.CalculateBorderOnSide`）和夜里站位（`DistributePikemenForSide`）只认完整的墙。工程点数被改高、或被游戏改回去后再写一次，这面墙就一直算没建完：它自己和外侧的箭塔都不出升级金币，夜里人撤到里面那堵完整墙。箭塔没有单独的血量问题，是同一条施工判定。
+
+建造快慢写在每个工匠的 `workTime` 上（`Seasons.WorkTime`，夏天 1/1.2，秋天 1/0.9），不要写 `_buildPoints`。石匠号子如果还要缩短工程，只在持有该效果时改一次，游戏把点数改回去就停手，不要每秒再乘。
+
 ## 项目速查
 
 - 源码：`src/`

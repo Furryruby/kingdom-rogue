@@ -103,6 +103,12 @@ namespace KingdomRogue.Run
         public int KillCoinDay { get; set; } = -1;
         public int KillCoinsToday { get; set; }
         public int GemShards { get; set; }
+        /// <summary>狩猎图腾、皮货贸易、宝石矿脉已经给出的宝石数，最多 10。</summary>
+        public int CardGemsGained { get; set; }
+        /// <summary>本局摧毁过的传送门。键是岛号、名字和横坐标。</summary>
+        public HashSet<string> DestroyedPortals { get; set; } = new();
+        /// <summary>老兵传承已经触发过的岛。</summary>
+        public HashSet<int> VeteranLands { get; set; } = new();
         /// <summary>战利品架累计的全体攻速，单位是百分点，0 到 10。每天黎明有这张卡时 +1，到 10 停止。</summary>
         public int TrophySpeed { get; set; }
         public int RedMoonsSurvived { get; set; }

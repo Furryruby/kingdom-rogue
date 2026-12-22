@@ -412,7 +412,7 @@ namespace KingdomRogue.Systems
             run.ShorePayLeft = s.ShorePay ? 3 : 0;
             _landingBattleFrame = Time.frameCount;
             if (s.ShoreRush)
-                RunManager.Push("顺风：今天所有单位移速 +100%，君主移速 +30%", RunManager.SchoolColor(School.Voyage), 8f);
+                RunManager.Push("顺风：今天部队、工人、农民、隐者移速 +100%，君主 +30%。怪物不加速", RunManager.SchoolColor(School.Voyage), 8f);
             if (s.ShoreHunt)
                 RunManager.Push("猎物丰登：前 3 天猎杀野生动物的金币 +50%", RunManager.SchoolColor(School.Voyage), 8f);
             if (s.ShorePay)
@@ -462,7 +462,10 @@ namespace KingdomRogue.Systems
             run.IslandLogLands ??= new HashSet<int>();
             var land = GameAccess.CurrentLand;
             if (!run.IslandLogLands.Add(land))
+            {
+                RogueLog.Info($"[islandlog] land {land} already recorded, count {run.IslandLogLands.Count}");
                 return;
+            }
             var n = run.IslandLogLands.Count;
             RogueLog.Info($"[islandlog] land {land} recorded, count {n}");
             if (n > 6)
@@ -789,6 +792,7 @@ namespace KingdomRogue.Systems
                 counts.Remove(k);
             run.LastVoyage = counts;
             RogueLog.Info("Debug: simulate landing with " + Describe(counts));
+            VeteranLook.RememberLiveUnits();
             OnLanding(run, RunManager.Stats, true);
             SynergyEffects.OnLanding(run, RunManager.Stats, true);
             RunManager.RebuildStats();

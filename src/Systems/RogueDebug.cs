@@ -76,6 +76,60 @@ namespace KingdomRogue.Systems
             catch (Exception ex) { RogueLog.Debug("TickClock: " + ex.Message); }
         }
 
+        /// <summary>Press-only. Logs the kingdom border and whether the two farmhouses sit inside intact walls.</summary>
+        public static void DumpBorders()
+        {
+            var k = GameAccess.Kingdom;
+            if (k == null)
+            {
+                RogueLog.Info("[border] kingdom=null");
+                return;
+            }
+            float left = 0f, right = 0f, intactL = 0f, intactR = 0f;
+            var farm12 = false;
+            var farm34 = false;
+            var mid = false;
+            try { left = k.GetBorderSide(Side.Left); } catch (Exception ex) { RogueLog.Debug("border L: " + ex.Message); }
+            try { right = k.GetBorderSide(Side.Right); } catch (Exception ex) { RogueLog.Debug("border R: " + ex.Message); }
+            try { intactL = k.GetBorderSideIntact(Side.Left); } catch (Exception ex) { RogueLog.Debug("intact L: " + ex.Message); }
+            try { intactR = k.GetBorderSideIntact(Side.Right); } catch (Exception ex) { RogueLog.Debug("intact R: " + ex.Message); }
+            try { mid = k.IsWithinIntactWalls(0f); } catch { }
+            try { farm12 = k.IsWithinIntactWalls(12f); } catch { }
+            try { farm34 = k.IsWithinIntactWalls(-34f); } catch { }
+            RogueLog.Info($"[border] L={left:0.0} R={right:0.0} intactL={intactL:0.0} intactR={intactR:0.0} inside0={mid} farm12={farm12} farm-34={farm34}");
+        }
+
+        /// <summary>
+        /// Press-only. Force-upgraded walls can stand intact without becoming the kingdom outer wall.
+        /// Re-insert live walls and run the game's own border recalculation, then dump the result.
+        /// </summary>
+        public static void RecalcBorders()
+        {
+            var k = GameAccess.Kingdom;
+            if (k == null)
+            {
+                RogueLog.Info("[border] recalc skipped: kingdom=null");
+                return;
+            }
+            DumpBorders();
+            var inserted = 0;
+            foreach (var w in GameAccess.FindWalls())
+            {
+                if (w == null || !w.gameObject.activeInHierarchy)
+                    continue;
+                try { k.AddWall(w); } catch (Exception ex) { RogueLog.Debug("AddWall: " + ex.Message); }
+                try { k.InsertOrderedWall(w); inserted++; }
+                catch (Exception ex) { RogueLog.Warn($"InsertOrderedWall {w.name}: {ex.Message}"); }
+            }
+            try { k.CalculateIntactWallOnSide(Side.Left); } catch (Exception ex) { RogueLog.Warn("CalculateIntactWall L: " + ex.Message); }
+            try { k.CalculateIntactWallOnSide(Side.Right); } catch (Exception ex) { RogueLog.Warn("CalculateIntactWall R: " + ex.Message); }
+            try { k.CalculateBordersNow(); }
+            catch (Exception ex) { RogueLog.Warn("CalculateBordersNow: " + ex.Message); }
+            RogueLog.Info($"[border] recalc inserted={inserted}");
+            DumpBorders();
+            RunManager.Push("调试：已重算王国边界", Color.cyan);
+        }
+
         /// <summary>Payables within 14 units of the monarch: type, x, price, whether the monarch could pay.</summary>
         public static void DumpNear()
         {
@@ -120,8 +174,63 @@ namespace KingdomRogue.Systems
         public static void DumpUnits()
         {
             int N<T>() where T : UnityEngine.Object => GameAccess.FindAll<T>().Count(u => u != null);
-            RogueLog.Info($"[units] archers={N<Archer>()} knights={N<Knight>()} workers={N<Worker>()} farmers={N<Farmer>()} pikemen={N<Pikeman>()} peasants={N<Peasant>()} " +
+            var archers = GameAccess.FindAll<Archer>();
+            Archer squad = null;
+            Archer free = null;
+            var archerCount = 0;
+            foreach (var a in archers)
+            {
+                if (a == null)
+                    continue;
+                archerCount++;
+                var has = false;
+                try { has = a.HasKnight() && a._knight != null; }
+                catch { }
+                if (has)
+                {
+                    if (squad == null)
+                        squad = a;
+                }
+                else if (free == null)
+                    free = a;
+            }
+            RogueLog.Info($"[units] archers={archerCount} knights={N<Knight>()} workers={N<Worker>()} farmers={N<Farmer>()} pikemen={N<Pikeman>()} peasants={N<Peasant>()} " +
                           $"catapults={N<Catapult>()} ballistas={N<Ballista>()} walls={N<Wall>()} towers={N<Tower>()} deer={N<Deer>()}");
+            var squadWalk = squad != null ? squad.walkSpeed : -1f;
+            var freeWalk = free != null ? free.walkSpeed : -1f;
+            var ratio = freeWalk > 0.01f && squadWalk > 0f ? squadWalk / freeWalk : -1f;
+            var movePct = RunManager.Stats != null ? RunManager.Stats.SquadMovePct : 0f;
+            RogueLog.Info($"[knight] dump squadWalk={squadWalk:0.###} freeWalk={freeWalk:0.###} ratio={ratio:0.###} movePct={movePct:0.##} squad={(squad != null ? squad.name : "none")} free={(free != null ? free.name : "none")}");
+            // Press-only (Shift+F11). One berserker search so a Norse charge test can see who is already on the map.
+            var berserkers = new List<string>();
+            foreach (var b in GameAccess.FindAll<Berserker>())
+            {
+                if (b == null || !b.gameObject.scene.IsValid())
+                    continue;
+                var dead = false;
+                try { dead = b.damageable != null && b.damageable.isDead; }
+                catch { }
+                berserkers.Add($"{b.name}@{b.transform.position.x:0}{(dead ? " dead" : "")}");
+            }
+            var spots = new List<string>();
+            var all = GameAccess.Mgr?.payables?.AllPayables;
+            if (all != null)
+            {
+                for (var i = 0; i < all.Length; i++)
+                {
+                    var p = all[i];
+                    if (p == null)
+                        continue;
+                    var name = p.name ?? "";
+                    if (name.IndexOf("Border", StringComparison.OrdinalIgnoreCase) < 0
+                        && name.IndexOf("Portal", StringComparison.OrdinalIgnoreCase) < 0
+                        && name.IndexOf("Berserk", StringComparison.OrdinalIgnoreCase) < 0
+                        && name.IndexOf("Shield", StringComparison.OrdinalIgnoreCase) < 0)
+                        continue;
+                    spots.Add($"{name}@{p.transform.position.x:0}");
+                }
+            }
+            RogueLog.Info($"[squadscan] berserkers={berserkers.Count} {string.Join("; ", berserkers)} | spots={string.Join("; ", spots)}");
         }
     }
 }

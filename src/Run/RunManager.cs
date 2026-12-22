@@ -428,7 +428,7 @@ namespace KingdomRogue.Run
             }
             RogueLog.Info("contract migration: " + (notes.Count == 0 ? "nothing to migrate" : string.Join("; ", notes)) + (coins > 0 ? $" (+{coins} coins)" : ""));
             if (notes.Count > 0)
-                Push("恶魔契约已取消：已签的契约换成对应的融合卡" + (coins > 0 ? $"，不保留的契约折算 {coins} 金币" : "") + "，诅咒卡已移除", SchoolColor(School.Blood), 10f);
+                Push("已签契约换成融合卡" + (coins > 0 ? $"，折算 {coins} 金币" : "") , SchoolColor(School.Blood), 10f);
             RunStore.SaveRun(run);
         }
 
@@ -1151,6 +1151,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { RogueLog.Warn("DumpPrices: " + ex.Message); }
             try { Systems.KingdomEffects.DumpWalls(); }
             catch (Exception ex) { RogueLog.Warn("DumpWalls: " + ex.Message); }
+            try { Systems.RogueDebug.DumpBorders(); }
+            catch (Exception ex) { RogueLog.Warn("DumpBorders: " + ex.Message); }
             try { Systems.VoyageEffects.Dump(); }
             catch (Exception ex) { RogueLog.Warn("VoyageDump: " + ex.Message); }
             try { Systems.SynergyEffects.Dump(); }
@@ -1170,6 +1172,14 @@ namespace KingdomRogue.Run
                 return;
             RogueLog.Info($"[legacy] points total={meta.Legacy} spent={meta.LegacySpent} available={LegacyShop.Available} runsFinished={meta.RunsFinished} crownLevel={CrownLevel.Current}");
             RogueLog.Info("[legacy] owned: " + (meta.LegacyUpgrades.Count == 0 ? "(none)" : string.Join(" ", LegacyShop.Items.Where(i => LegacyShop.Level(i.Id) > 0).Select(i => $"{i.Id}={LegacyShop.Level(i.Id)}/{i.MaxLevel}"))));
+            RogueLog.Info("[legacy] shop: " + string.Join(" | ", LegacyShop.Items.Select(i => $"{i.Name}×{i.MaxLevel}")));
+            RogueLog.Info($"[followup] veteranMax={VeteranLook.MaxStacks} thornBonus={Stats?.WallThornBonus} towerHaste={Stats?.TowerArcherHaste} mason={Stats?.MasonSong} autumnWork={1f / 0.9f:0.00}");
+            try { VeteranLook.ProbeCapOne(); }
+            catch (Exception ex) { RogueLog.Warn("veteran cap probe: " + ex.Message); }
+            try { DifficultyHooks.DumpShoreClassify(); }
+            catch (Exception ex) { RogueLog.Warn("shore classify: " + ex.Message); }
+            try { StatApplier.DumpTowerHaste(); }
+            catch (Exception ex) { RogueLog.Warn("tower haste probe: " + ex.Message); }
             if (Run != null)
                 RogueLog.Info($"[legacy] run: open={Run.LegacyOpen} applied={Run.LegacyApplied} pendingHeirloom={Run.PendingHeirloom} pityMisses={Run.PityMisses} " +
                               $"preferredSchool='{Run.PreferredSchool}' kingCap={CardRules.KingCap} foresight={LegacyShop.ForesightOwned} rerollCharges={Run.RerollCharges} rerollsThisIsland={Run.PaidRerolls} veterans={string.Join(",", Run.Veterans.Select(kv => kv.Key + "=" + kv.Value))}");
@@ -1721,7 +1731,8 @@ namespace KingdomRogue.Run
             }
             RebuildStats();
             Push(king != null ? $"篡位：获得王卡「{king.Name}」" : "篡位：王卡已满，没有获得王卡", SchoolColor(School.Blood), 8f);
-            RogueLog.Info($"Usurp: gained {king?.Id ?? "none"} (kings {CardRules.KingCards(Run.Picks)}/{CardRules.KingCap})");
+            RogueLog.Info($"Usurp: gained {king?.Id ?? "none"} (king schools {CardRules.KingCards(Run.Picks)}/{CardRules.KingCap})");
+            RogueLog.Info($"[kingcap] schools={CardRules.KingCards(Run.Picks)} cap={CardRules.KingCap}");
         }
 
         /// <summary>J7: an end-of-map cliff portal / cave was destroyed (see Systems/DraftTriggers): +1 draft. Ordinary portals give nothing.</summary>
@@ -1834,6 +1845,8 @@ namespace KingdomRogue.Run
                 Push($"◆ 解锁 {unlocked.Count} 张新卡：{string.Join("、", unlocked.Take(4).Select(u => u.Name))}{(unlocked.Count > 4 ? "…" : "")}",
                     new Color(1f, 0.6f, 0.2f), 8f);
             RogueLog.Info($"Picked {def.Id} ({UpgradeCatalog.SchoolLabel(def)}/{UpgradeCatalog.TierName(def.Tier)}) via={via} unlocked=[{string.Join(",", unlocked.Select(u => u.Id))}]");
+            if (def.IsKing)
+                RogueLog.Info($"[kingcap] schools={CardRules.KingCards(Run.Picks)} cap={CardRules.KingCap} school={def.School}");
 
             RunStore.SaveRun(Run);
         }

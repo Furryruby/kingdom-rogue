@@ -1,0 +1,11 @@
+T17 乘船换岛。存档 ch0_c6。第 10 档没有打开。
+
+从岛 2 出航，航行图选另一座岛后确认。
+Land changed 2 -> 1 (new=False, visited=[0,1,2])
+[stats] dawn=50 land=1
+[morale] ... cardGems=10 cardGemAtk=+50% portals=7 portalAtk=+35% islandLog=3
+[islandlog] land 1 already recorded, count 3
+[veteran] land 1 already triggered, no new stacks
+veterans=Archer=15,Knight=15,Worker=15,Farmer=12
+
+换岛后金币攻速、卡牌宝石、传送门计数、岛志座数都按本局恢复，已记过的岛没有再加一次。
