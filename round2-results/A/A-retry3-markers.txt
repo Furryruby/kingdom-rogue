@@ -1,0 +1,80 @@
+[Info   :KingdomRogue] [stats] LumberCoins=1 ShopStockStacks=1 EconPoints=4
+[Info   :KingdomRogue] [negative] N9 ÃÅÍ¥ÈôÊÐ -> 1/5 (day 2)
+[Info   :KingdomRogue] [negative] N11 ÃÅÎÀºñÆ¤ -> 1/5 (day 2)
+[Info   :KingdomRogue] [negative] N10 cooldown 8->6.8
+[Info   :KingdomRogue] [negative] N10 cooldown 8->6.8
+[Info   :KingdomRogue] [negative] N10 cooldown 8->6.8
+[Info   :KingdomRogue] [negative] N10 cooldown 8->6.8
+[Info   :KingdomRogue] [negative] N10 cooldown 8->6.8
+[Info   :KingdomRogue] [stats] LumberCoins=1 ShopStockStacks=1 PerfectAim=True NightKillCoinChance=0.3 EconPoints=4
+[Info   :KingdomRogue] Debug: +50 coins
+[Info   :KingdomRogue] Debug: +50 coins
+[Info   :KingdomRogue] Debug: +50 coins
+[Info   :KingdomRogue] [stats] LumberCoins=1 ShopStockStacks=1 PerfectAim=True NightKillCoinChance=0.3 EconPoints=4
+[Info   :KingdomRogue] [stats] LumberCoins=1 ShopStockStacks=1 PerfectAim=True NightKillCoinChance=0.3 EconPoints=4
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [dmg] kill coin from Troll P10 to=purse player=0 (chance 30%)
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [dmg] kill coin from Troll P4 to=purse player=0 (chance 30%)
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [dmg] kill coin from Troll P11 to=purse player=0 (chance 30%)
+[Info   :KingdomRogue] [dmg] kill coin from Troll P11 to=purse player=0 (chance 30%)
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [dmg] kill coin from Troll P14 to=purse player=0 (chance 30%)
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] [aim] arrow target=Portal hit=1
+[Info   :KingdomRogue] Debug: +50 coins
+[Info   :KingdomRogue] [stats] LumberCoins=1 ShopStockStacks=2 PerfectAim=True NightKillCoinChance=0.3 EconPoints=6
+[Info   :KingdomRogue] Run abandoned (manual reset): ch0_c2 id=6847b2c0 dawns=7 picks=7 negatives=3 equivDays=10
+[Info   :KingdomRogue] [negative] N10 cooldown 8->8
+[Info   :KingdomRogue] [negative] N10 cooldown 8->8
+[Info   :KingdomRogue] [negative] N10 cooldown 8->8
+[Info   :KingdomRogue] [negative] N10 cooldown 8->8
+[Info   :KingdomRogue] [stats] SiegeDamageMult=1.5 LumberCoins=1 NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] SiegeDamageMult=1.5 ExtraFarmlandsPerFarmhouse=1 LumberCoins=2 NightKillCoinChance=0.3 EconPoints=6
+[Info   :KingdomRogue] [stats] SiegeDamageMult=1.5 ExtraFarmlandsPerFarmhouse=1 LumberCoins=2 NightKillCoinChance=0.3 EconPoints=6

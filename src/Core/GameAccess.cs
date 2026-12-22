@@ -186,6 +186,32 @@ namespace KingdomRogue.Core
             catch { return 0; }
         }
 
+        public static int Gems(Player player)
+        {
+            try { return player?.wallet?.Gems ?? 0; }
+            catch { return 0; }
+        }
+
+        /// <summary>0 = 1P, 1 = 2P. -1 when the player is null.</summary>
+        public static int PlayerIndex(Player player)
+        {
+            if (player == null)
+                return -1;
+            var kingdom = Kingdom;
+            if (kingdom == null)
+                return 0;
+            for (var i = 0; i < 2; i++)
+            {
+                try
+                {
+                    if (kingdom.GetPlayer(i) == player)
+                        return i;
+                }
+                catch { break; }
+            }
+            return 0;
+        }
+
         /// <summary>Spawns a physical coin in the world; falls back to the nearest wallet.</summary>
         /// <param name="selfDropped">The coins come out of a monarch's purse (J10): the pickup bonus is not rolled when they are collected again.</param>
         public static void DropCoin(Vector3 position, int amount = 1, bool selfDropped = false)
@@ -218,17 +244,62 @@ namespace KingdomRogue.Core
         {
             try
             {
-                var arr = UnityEngine.Object.FindObjectsByType<T>(includeInactive ? FindObjectsInactive.Include : FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-                var result = new T[arr.Length];
-                for (var i = 0; i < arr.Length; i++)
-                    result[i] = arr[i];
-                return result;
+                // Return the engine array as-is. Copying it every scan allocated a second array and the GC
+                // pause showed up as one dropped frame, then the camera jumping ahead to catch up.
+                return UnityEngine.Object.FindObjectsByType<T>(includeInactive ? FindObjectsInactive.Include : FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             }
             catch (Exception ex)
             {
                 RogueLog.Debug($"FindAll<{typeof(T).Name}> failed: {ex.Message}");
                 return Array.Empty<T>();
             }
+        }
+
+        private static bool _wallFallbackLogged;
+
+        /// <summary>
+        /// Live walls. FindObjectsByType&lt;Wall&gt; sometimes returns empty after a reload even though Wall3 payables are standing,
+        /// so an empty result falls back to the payable list, then to scene objects.
+        /// </summary>
+        public static Wall[] FindWalls()
+        {
+            var found = FindAll<Wall>();
+            if (found != null && found.Length > 0)
+                return found;
+            var list = new List<Wall>();
+            var seen = new HashSet<int>();
+            void Add(Wall w)
+            {
+                if (w == null || !w.gameObject.scene.IsValid())
+                    return;
+                if (!seen.Add(w.GetInstanceID()))
+                    return;
+                list.Add(w);
+            }
+            var all = Mgr?.payables?.AllPayables;
+            if (all != null)
+            {
+                for (var i = 0; i < all.Length; i++)
+                {
+                    var p = all[i];
+                    if (p == null)
+                        continue;
+                    Add(p.GetComponent<Wall>());
+                    Add(p.GetComponentInParent<Wall>());
+                    Add(p.GetComponentInChildren<Wall>(true));
+                }
+            }
+            if (list.Count == 0)
+            {
+                foreach (var w in Resources.FindObjectsOfTypeAll<Wall>())
+                    Add(w);
+            }
+            if (!_wallFallbackLogged)
+            {
+                _wallFallbackLogged = true;
+                RogueLog.Info($"[walls] FindAll empty, fallback count={list.Count}");
+            }
+            return list.ToArray();
         }
     }
 }

@@ -1,0 +1,22 @@
+T8 C 独立验收。存档 ch0_c6。第 10 档未打开。
+
+读档前 IslandLogBonus=0.15，IslandLogLands=[1,0,2]。
+
+读档后：
+Run loaded ... islandLog=3
+IslandLog=True IslandLogBonus=0.15
+land=1 visited=[0,1,2]
+
+读档后再登已记过的岛：
+Land changed 1 -> 0 (new=False, visited=[0,1,2])
+[islandlog] land 0 already recorded, count 3
+[veteran] land 0 already triggered, no new stacks
+[veteran] arrival done granted=0
+IslandLogBonus=0.15
+
+再回岛 1：
+Land changed 0 -> 1 (new=False, visited=[0,1,2])
+[islandlog] land 1 already recorded, count 3
+[veteran] land 1 already triggered, no new stacks
+[veteran] arrival done granted=0
+IslandLogBonus=0.15

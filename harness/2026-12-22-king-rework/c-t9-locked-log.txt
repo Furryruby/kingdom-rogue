@@ -1,0 +1,17 @@
+T9 C 独立验收，未解锁档。Save Slot 8 / ch0_c7，Norse Lands。第 10 档没有打开。
+Debug.HarvestBondChance 为空。正式概率。
+
+农田：农舍 @14，farmers=4，farmlands=1。
+
+未解锁：
+- 丰收=0 时 harvest tier=0。黎明 13 到 14 之间出现 5 次 `[negative] N8 poor harvest: farm 5 -> 4`，钱袋 42→46。这期间 `[bond] harvest chance` 为 0 条。
+- 随后 F9 两次 `eco_harvest`。第一次之后 丰收=4(Ⅰ·Ⅱ·)。4 点期间又有 3 次 N8 收获，`[bond] harvest chance` 仍是 0 条。
+
+解锁对照：
+- 再拿一张 `eco_harvest` 后 丰收=6(Ⅰ✔Ⅱ·)，harvest tier=1。
+- 随后出现 `[bond] harvest chance coins=7 armor=2.10% special=2.10% tier=1 boost=1`。
+- 0.3% × 7 = 2.10%。
+
+结论：5 点以下不掷丰收羁绊。到 6 点才开始按 0.3% × 金币数计算。
+截图 c-shots/c-t9-locked-farm.png、c-shots/c-t9-locked-dawn14.png。
+完整日志 LogOutput-c-t9-locked.log。

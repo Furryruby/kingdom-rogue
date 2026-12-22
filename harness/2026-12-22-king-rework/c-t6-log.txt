@@ -1,0 +1,20 @@
+T6 C 独立验收。存档 ch0_c6。第 10 档未打开。
+
+OfferCards = king_searuler,voy_veterans
+OfferCards: unknown ids king_searuler
+调试：OfferCards 里没有可用的卡
+（voy_veterans 本局已持有，所以 F9 没有再给出这张卡。更早一次正式王卡抽卡已经给出老兵传承，卡面见 c-shots/c-t6-veterans.png。）
+
+船已下水：
+Debug: launched boat at wharf x=50
+Boat slots Farmer 0->2 (base farmers/workers/pikemen/knights/archers 0/3/0/3/-1, fleet extra farmers/workers/knights/archers 2/1/0/0 (archers 0 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+Boat slots Worker 3->4, Pikeman 3->0 (base farmers/workers/pikemen/knights/archers 0/3/0/3/4, fleet extra farmers/workers/knights/archers 2/1/0/0 (archers 0 + peasants 0 + specials 0 [folded into archers]), fleet mult 1.0)
+[embark] Boat(Clone)@42 ... slots[Farmer=0/2 Knight=0/3 Worker=0/4 Archer=0/4 ...]
+
+航海非王卡：voy_stipend、voy_landing。
+[draftsim] guarded cards: ... king_islandlog(needs voy_veterans: owned, appeared 0)
+血月王卡：
+[draft] king offer eligible=2 shown=[king_islandlog,fk_camp,eco_dice]
+[moon] debug king draft opened king_islandlog,fk_camp,eco_dice
+卡面见 c-shots/c-t6-kingdraft.png。岛志写着需要老兵传承。选项里没有海上霸主。
+Picked king_islandlog (航海/进阶王卡)

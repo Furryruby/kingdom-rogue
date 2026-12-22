@@ -1,0 +1,13 @@
+[Info   :KingdomRogue] [debug] panel 应用配置卡组
+[Info   :KingdomRogue] [debug] panel 更换坐骑
+[Info   :KingdomRogue] [debug] panel 加 3 宝石
+[Info   :KingdomRogue] [debug] panel 加 3 宝石
+[Info   :KingdomRogue] [debug] panel 模拟抽卡 200 次
+[Info   :KingdomRogue] [draftsim] 200 offers, picks=15: hunt_training=19 war_arrow=19 voy_supply=18 unit_militia=17 wall_mend=17 knight_squire=17 hunt_instinct=16 siege_oil=15 eco_harvest=15 war_rapid=14 eco_windfall=13 hunt_fur=13 voy_shipwright=13 hunt_migration=13 war_wall=12 war_siege=12 voy_searoute=11 unit_merc=11 blood_bounty=11 build_bless_knight=10 eco_refuge=10 war_range=10 knight_shieldwall=10 knight_volley=10 war_steed=10 build_bless_archer=9 siege_works=9 eco_dice=9 blood_omen=8 harvest_market=8 harvest_lumber=8 struct_brazier=7 blood_frenzy=7 eco_guild=7 war_armor=7 eco_tax=7 fus_craftsmen=7 blood_rampart=6 fus_militia=6 build_stone=6 voy_veterans=5 eco_gems=5 fus_sappers=5 knight_promote=5 blood_pact=5 blood_laststand=5 fus_fortress=5 blood_mail=5 fus_huntereye=5 fus_arrownight=5 fus_royalcity=5 fus_artillery=5 voy_landing=5 knight_charge=5 fus_thorns=5 fus_firerain=4 voy_fleet=4 fus_scorch=4 fus_crusade=4 fus_loneking=4 blood_sacrifice=4 fus_migration=4 fus_drive=4 fus_navyarcher=4 fus_tamer=4 unit_marksman=4 struct_banner=4 blood_gift=3 fus_horsearcher=3 struct_barracks=3 fus_estate=3 fus_bounty=3 fus_sniper=2 fus_martyr=2 fus_expedition=2 fus_siegeknight=2 fus_usurp=2 fus_bloodhunt=2 fus_parapet=2 war_knight=1
+[Info   :KingdomRogue] [draftsim] current map: biome=原版(橡树桦树) units=[Catapult,Ballista,Pikeman,Bomb]
+[Info   :KingdomRogue] [draftsim] guarded cards: eco_compound(needs eco_interest: missing, appeared 0); hunt_stag(needs hunt_herd: missing, appeared 0); build_iron(needs build_stone: missing, appeared 0); fus_crownsac(needs war_ward: missing, appeared 0); king_islandlog(needs king_searuler: missing, appeared 0); king_goldtouch(needs king_empire: missing, appeared 0); king_granary(needs king_population: missing, appeared 0); king_totem(needs king_forest: missing, appeared 0); king_volley(needs king_iron: missing, appeared 0); king_eternal(needs king_architect: owned, appeared 0); king_excalibur(needs king_roundtable: owned, appeared 0); king_doomcannon(needs king_arsenal: missing, appeared 0); king_dynasty(needs king_destiny: missing, appeared 0)
+[Info   :KingdomRogue] [debug] panel 正式抽卡
+[Info   :KingdomRogue] [debug] panel 城墙设为 1 血
+[Info   :KingdomRogue] Debug: 0 walls set to 1 hp
+[Info   :KingdomRogue] [debug] panel 刷一波敌人
+[Info   :KingdomRogue] [debug] panel 刷一波敌人

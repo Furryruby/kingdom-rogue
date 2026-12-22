@@ -1,0 +1,67 @@
+﻿C T4 森林之王. Save Slot 7 / ch0_c6. 狩猎 5 点后、拿森林之王前：兔 +0.1%，鹿 +0.3%，上限 100%。
+拿森林之王后：mult=1.5 cap=150%。兔从 +8.7% 到 +8.9% 再到后续，按 0.15% 累加（日志一位小数）。鹿 deer=1 -> 2 时 +8.9% -> +9.3%，约 +0.45%。
+狩猎 11 点后同一套数值也加到 crit。
+[Info   :KingdomRogue] [bond] hunt kills rabbit=1 deer=0 mult=1 cap=100% -> atkspd +0.1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=2 deer=0 mult=1 cap=100% -> atkspd +0.2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=3 deer=0 mult=1 cap=100% -> atkspd +0.3%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=4 deer=0 mult=1 cap=100% -> atkspd +0.4%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=5 deer=0 mult=1 cap=100% -> atkspd +0.5%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=6 deer=0 mult=1 cap=100% -> atkspd +0.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=7 deer=0 mult=1 cap=100% -> atkspd +0.7%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=8 deer=0 mult=1 cap=100% -> atkspd +0.8%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=9 deer=0 mult=1 cap=100% -> atkspd +0.9%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=10 deer=0 mult=1 cap=100% -> atkspd +1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=11 deer=0 mult=1 cap=100% -> atkspd +1.1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=12 deer=0 mult=1 cap=100% -> atkspd +1.2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=13 deer=0 mult=1 cap=100% -> atkspd +1.3%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=14 deer=0 mult=1 cap=100% -> atkspd +1.4%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=15 deer=0 mult=1 cap=100% -> atkspd +1.5%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=16 deer=0 mult=1 cap=100% -> atkspd +1.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=17 deer=0 mult=1 cap=100% -> atkspd +1.7%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=18 deer=0 mult=1 cap=100% -> atkspd +1.8%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=19 deer=0 mult=1 cap=100% -> atkspd +1.9%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=20 deer=0 mult=1 cap=100% -> atkspd +2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=21 deer=0 mult=1 cap=100% -> atkspd +2.1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=22 deer=0 mult=1 cap=100% -> atkspd +2.2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=23 deer=0 mult=1 cap=100% -> atkspd +2.3%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=24 deer=0 mult=1 cap=100% -> atkspd +2.4%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=25 deer=0 mult=1 cap=100% -> atkspd +2.5%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=26 deer=0 mult=1 cap=100% -> atkspd +2.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=27 deer=0 mult=1 cap=100% -> atkspd +2.7%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=28 deer=0 mult=1 cap=100% -> atkspd +2.8%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=28 deer=1 mult=1 cap=100% -> atkspd +3.1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=29 deer=1 mult=1 cap=100% -> atkspd +3.2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=30 deer=1 mult=1 cap=100% -> atkspd +3.3%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=31 deer=1 mult=1 cap=100% -> atkspd +3.4%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=32 deer=1 mult=1 cap=100% -> atkspd +3.5%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=33 deer=1 mult=1 cap=100% -> atkspd +3.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=34 deer=1 mult=1.5 cap=150% -> atkspd +5.6% crit +5.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=35 deer=1 mult=1.5 cap=150% -> atkspd +5.7% crit +5.7%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=36 deer=1 mult=1.5 cap=150% -> atkspd +5.9% crit +5.9%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=37 deer=1 mult=1.5 cap=150% -> atkspd +6% crit +6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=38 deer=1 mult=1.5 cap=150% -> atkspd +6.2% crit +6.2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=39 deer=1 mult=1.5 cap=150% -> atkspd +6.3% crit +6.3%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=40 deer=1 mult=1.5 cap=150% -> atkspd +6.5% crit +6.5%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=41 deer=1 mult=1.5 cap=150% -> atkspd +6.6% crit +6.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=42 deer=1 mult=1.5 cap=150% -> atkspd +6.8% crit +6.8%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=43 deer=1 mult=1.5 cap=150% -> atkspd +6.9% crit +6.9%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=44 deer=1 mult=1.5 cap=150% -> atkspd +7.1% crit +7.1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=45 deer=1 mult=1.5 cap=150% -> atkspd +7.2% crit +7.2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=46 deer=1 mult=1.5 cap=150% -> atkspd +7.4% crit +7.4%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=47 deer=1 mult=1.5 cap=150% -> atkspd +7.5% crit +7.5%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=48 deer=1 mult=1.5 cap=150% -> atkspd +7.7% crit +7.7%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=49 deer=1 mult=1.5 cap=150% -> atkspd +7.8% crit +7.8%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=50 deer=1 mult=1.5 cap=150% -> atkspd +8% crit +8%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=51 deer=1 mult=1.5 cap=150% -> atkspd +8.1% crit +8.1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=52 deer=1 mult=1.5 cap=150% -> atkspd +8.3% crit +8.3%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=53 deer=1 mult=1.5 cap=150% -> atkspd +8.4% crit +8.4%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=54 deer=1 mult=1.5 cap=150% -> atkspd +8.6% crit +8.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=55 deer=1 mult=1.5 cap=150% -> atkspd +8.7% crit +8.7%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=56 deer=1 mult=1.5 cap=150% -> atkspd +8.9% crit +8.9%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=56 deer=2 mult=1.5 cap=150% -> atkspd +9.3% crit +9.3%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=57 deer=2 mult=1.5 cap=150% -> atkspd +9.5% crit +9.5%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=58 deer=2 mult=1.5 cap=150% -> atkspd +9.6% crit +9.6%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=58 deer=3 mult=1.5 cap=150% -> atkspd +10.1% crit +10.1%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=59 deer=3 mult=1.5 cap=150% -> atkspd +10.2% crit +10.2%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=60 deer=3 mult=1.5 cap=150% -> atkspd +10.4% crit +10.4%
+[Info   :KingdomRogue] [bond] hunt kills rabbit=61 deer=3 mult=1.5 cap=150% -> atkspd +10.5% crit +10.5%

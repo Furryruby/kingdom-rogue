@@ -1,0 +1,14 @@
+T9 C 独立验收。存档 ch0_c6 / Save Slot 7。第 10 档没有打开。
+Debug.HarvestBondChance 为空。正式概率。
+
+岛 2 黎明 45。丰收=14，harvest tier=2。农田床：边界 L=-58.9 R=18.9，farm12=True farm-34=True。
+农舍 @12 开出农田后收获：
+
+[bond] harvest chance coins=9 armor=2.70% special=2.70% tier=2 boost=1
+[bond] harvest chance coins=8 armor=2.40% special=2.40% tier=2 boost=1
+[bond] harvest chance coins=7 armor=2.10% special=2.10% tier=2 boost=1
+
+0.3% × 9 = 2.70%，0.3% × 8 = 2.40%，0.3% × 7 = 2.10%。三次金币数不同，概率跟着变。
+截图 c-shots/c-t9-farm12-cleared.png、c-shots/c-t9-now-dawn45.png。
+
+原文写 3 点和 6 点。本局已是 11 点以上的第 2 档。用户已确认标准改成 5/11，玩法不变。

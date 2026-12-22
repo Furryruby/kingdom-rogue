@@ -1,0 +1,13 @@
+T3 C 独立验收。Save Slot 7 / ch0_c6，本地分屏双人。第 10 档没有打开。
+已拿金币士气。截图 c-shots/c-t3-coop2.png、c-shots/c-t3-spare.png。
+
+[morale] coop coins=0+0 gems=ignored spare=ignored -> +0% cap=30%
+[morale] coop coins=20+0 gems=ignored spare=ignored -> +10% cap=30%
+Debug: +10 coins to 2P 0 -> 10
+[morale] coop coins=20+10 gems=ignored spare=ignored -> +15% cap=30%
+Debug: +10 coins to 2P 10 -> 20
+[morale] coop coins=31+20 gems=ignored spare=ignored -> +26% cap=30%
+[morale] coop coins=26+20 gems=ignored spare=ignored -> +23% cap=30%
+
+合计每枚 +0.5%：20→10%，30→15%，51→26%，46→23%。到 59 枚及以上停在 +30%。
+备用钱袋后来是 50 和 10，日志仍写 spare=ignored，加成只跟两人主钱袋合计走。

@@ -1,6 +1,8 @@
 ﻿param([Parameter(Mandatory)][string]$Key, [Parameter(Mandatory)][AllowEmptyString()][string]$Value)
 # Usage: Cfg.ps1 OfferCards "eco_hermes,voy_fleet"   (改 cfg 里的一项，不带 BOM，游戏运行中也能改)
-$cfg = "D:\SteamLibrary\steamapps\common\Kingdom Two Crowns\BepInEx\config\com.mod.kingdomrogue.cfg"
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $here "ResolveGameDir.ps1")
+$cfg = Join-Path (Resolve-KingdomGameDir) "BepInEx\config\com.mod.kingdomrogue.cfg"
 $lines = [IO.File]::ReadAllLines($cfg)
 $hit = $false
 for ($i = 0; $i -lt $lines.Length; $i++) {

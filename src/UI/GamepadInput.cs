@@ -183,8 +183,14 @@ namespace KingdomRogue.UI
             if (!Active && !_releasing && (pressed & (PadBtn.South | PadBtn.East | PadBtn.DDown)) != 0)
                 TracePay(now);
 
+            var offerOpen = RunManager.HasRun && RunManager.Run != null
+                && (RunManager.Run.CurrentOffer.Count > 0 || NegativeEffects.ChoicePending);
+            if (offerOpen)
+                PadDevice.Probe(Plugin.GamepadAllowP2 != null && Plugin.GamepadAllowP2.Value);
+
             // ── game menu (start / pause menu): hold the mode button to flip the mod switch (the pad twin of F4) ──
-            if (GameAccess.InMenu || MenuShown())
+            // 选卡开着时，切换单人/双人或键盘/手柄会把菜单标志顶起来。这时不能丢掉选卡的手柄。
+            if ((GameAccess.InMenu || MenuShown()) && !offerOpen)
             {
                 PadDevice.SetRightStickReserved(false);
                 if (Active || _releasing)
@@ -245,7 +251,11 @@ namespace KingdomRogue.UI
 
             var want = auto || _manual;
             if (want && !Active)
+            {
                 Activate(now, panel, panel ? "panel" : auto ? "details" : "manual");
+                if (offerOpen)
+                    RogueLog.Info("[pad] draft input restored");
+            }
             else if (!want && Active)
                 Deactivate();
             else if (Active)
@@ -362,8 +372,54 @@ namespace KingdomRogue.UI
             return string.Join(" ", parts);
         }
 
+        internal static bool DebugForceMenu;
+
+        /// <summary>选卡开着时假装菜单被人数/设备切换顶出来，确认手柄仍会回到选卡。</summary>
+        public static void DebugOfferSwitch()
+        {
+            if (!RunManager.HasRun || RunManager.Run == null)
+            {
+                RogueLog.Info("[pad] draft switch skipped, no run");
+                return;
+            }
+            var run = RunManager.Run;
+            run.CurrentOffer ??= new System.Collections.Generic.List<string>();
+            var saved = new System.Collections.Generic.List<string>(run.CurrentOffer);
+            var added = run.CurrentOffer.Count == 0;
+            if (added)
+            {
+                run.CurrentOffer.Add("eco_tax");
+                run.CurrentOffer.Add("hunt_fur");
+            }
+            DebugForceMenu = true;
+            try
+            {
+                var connected = PadDevice.Probe(Plugin.GamepadAllowP2 != null && Plugin.GamepadAllowP2.Value);
+                RogueLog.Info($"[pad] draft switch test connected={connected} offer={run.CurrentOffer.Count} menu=true");
+                if (!connected)
+                {
+                    RogueLog.Info("[pad] draft no joystick, switch test skipped");
+                    return;
+                }
+                Tick();
+                RogueLog.Info($"[pad] draft after switch active={Active}");
+            }
+            finally
+            {
+                DebugForceMenu = false;
+                if (added)
+                {
+                    run.CurrentOffer.Clear();
+                    foreach (var id in saved)
+                        run.CurrentOffer.Add(id);
+                }
+            }
+        }
+
         private static bool MenuShown()
         {
+            if (DebugForceMenu)
+                return true;
             try { return Menu.IsMenuShown; }
             catch { return false; }
         }

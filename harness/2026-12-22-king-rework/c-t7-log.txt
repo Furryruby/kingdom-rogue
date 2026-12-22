@@ -1,0 +1,29 @@
+T7/T8 C 独立验收。存档 ch0_c6。第 10 档未打开。
+
+第一次登上岛 1：
+Sail away with Farmer=2 Knight=4 Worker=4 Archer=13
+Land changed 0 -> 1 (new=True, visited=[0,1])
+[islandlog] land 1 recorded, count 1
+[veteran] land 1 first trigger, cap=15
+[veteran] plan grant=15 cap=15 eligible=23
+[veteran] arrival done granted=15
+
+再登岛 0：
+Land changed 1 -> 0 (new=False, visited=[0,1])
+[islandlog] land 0 recorded, count 2
+[veteran] land 0 first trigger, cap=15
+[veteran] arrival done granted=12
+
+再去岛 2：
+Land changed 0 -> 2 (new=True, visited=[0,1,2])
+[islandlog] land 2 recorded, count 3
+[veteran] land 2 first trigger, cap=15
+[veteran] arrival done granted=12
+
+再回岛 1：
+Land changed 2 -> 1 (new=False, visited=[0,1,2])
+[islandlog] land 1 already recorded, count 3
+[veteran] land 1 already triggered, no new stacks
+[veteran] arrival done granted=0
+
+读档前：land=1 IslandLog=True IslandLogBonus=0.15

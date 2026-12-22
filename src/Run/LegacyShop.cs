@@ -39,7 +39,7 @@ namespace KingdomRogue.Run
     internal static class LegacyShop
     {
         public const string Gold = "leg_gold", Draft = "leg_draft", Reroll = "leg_reroll", Heirloom = "leg_heirloom", KingCap = "leg_kingcap",
-            Pity = "leg_pity", Foresight = "leg_contract", SchoolPref = "leg_school", Roster = "leg_roster", Pack = "leg_pack";
+            Pity = "leg_pity", Foresight = "leg_contract", SchoolPref = "leg_school", Archers = "leg_archers", Workers = "leg_workers";
 
         /// <summary>Consecutive picked drafts without an Epic card before 史诗保底 forces one.</summary>
         public const int PityThreshold = 5;
@@ -48,7 +48,7 @@ namespace KingdomRogue.Run
         public static readonly IReadOnlyList<LegacyItem> Items = new List<LegacyItem>
         {
             new() { Id = Gold, Name = "王室金库", Prices = new[] { 5, 10, 15, 20, 25 },
-                Desc = n => $"开局 +5 金币/级（当前 +{5 * n}）" },
+                Desc = n => $"开局合计 +{5 * n} 金币（双人平分，余数给 1P）" },
             new() { Id = Draft, Name = "预言之卡", Prices = new[] { 15, 40 },
                 Desc = n => $"开局多 1 次抽卡/级（当前 +{n}）" },
             new() { Id = Reroll, Name = "命运丝线", Prices = new[] { 5, 10, 15, 20 },
@@ -62,11 +62,11 @@ namespace KingdomRogue.Run
             new() { Id = Foresight, Name = "先见", Prices = new[] { 20 },
                 Desc = _ => "每次抽取负面效果（定期负面 / 血月诅咒）时，从 2 个里选 1 个" },
             new() { Id = SchoolPref, Name = "流派偏好", Prices = new[] { 20 },
-                Desc = _ => $"选 1 个流派，该流派卡权重 ×{SchoolWeight:0.#}（每个王朝开始时可换）" },
-            new() { Id = Roster, Name = "老兵名册", Prices = new[] { 20, 40 },
-                Desc = n => $"开局每种老兵 +2/级（当前 +{2 * n}，每种最多 15 名）" },
-            new() { Id = Pack, Name = "随身行囊", Prices = new[] { 25 },
-                Desc = _ => "开局背包里有 1 座烽火台" },
+                Desc = _ => $"选 1 条融合王卡路线。路线上的流派卡权重 ×{SchoolWeight:0.#}，这些流派的王卡再 ×5。每个王朝可换" },
+            new() { Id = Archers, Name = "开局弓手", Prices = new[] { 10, 20, 30, 40 },
+                Desc = n => $"开局额外 {n} 名弓箭手" },
+            new() { Id = Workers, Name = "开局工匠", Prices = new[] { 10, 20, 30, 40 },
+                Desc = n => $"开局额外 {n} 名工匠" },
         };
 
         public static LegacyItem Get(string id) => Items.FirstOrDefault(i => i.Id == id);
@@ -97,8 +97,8 @@ namespace KingdomRogue.Run
             var lv = Level(item.Id) + 1;
             Meta.LegacyUpgrades[item.Id] = lv;
             Meta.LegacySpent += price;
-            if (item.Id == SchoolPref && string.IsNullOrEmpty(Meta.LegacySchool))
-                Meta.LegacySchool = School.Treasury.ToString();
+            if (item.Id == SchoolPref && CardRules.FusionPrefOf(Meta.LegacySchool) == null)
+                Meta.LegacySchool = CardRules.FusionPrefs[0].Id;
             RunStore.SaveMeta(Meta);
             RogueLog.Info($"Legacy buy {item.Id} -> Lv{lv} (-{price}); available {Available}");
             return true;
@@ -153,8 +153,10 @@ namespace KingdomRogue.Run
             if (spent != meta.LegacySpent)
                 RogueLog.Info($"Legacy spent corrected {meta.LegacySpent} -> {spent}");
             meta.LegacySpent = spent;
-            if (!Enum.TryParse<School>(meta.LegacySchool, out _))
-                meta.LegacySchool = "";
+            var line = CardRules.FusionPrefOf(meta.LegacySchool);
+            meta.LegacySchool = line?.Id ?? "";
+            if (meta.LegacyUpgrades.ContainsKey(SchoolPref) && line == null)
+                meta.LegacySchool = CardRules.FusionPrefs[0].Id;
         }
 
         // ───────────── passive effects (read live from meta; purchases can only change in the panel) ─────────────
@@ -164,29 +166,29 @@ namespace KingdomRogue.Run
         public static bool ForesightOwned => Level(Foresight) > 0;
         public static bool PityOwned => Level(Pity) > 0;
 
-        public static School? ChosenSchool
-        {
-            get
-            {
-                if (Level(SchoolPref) <= 0 || Meta == null)
-                    return null;
-                return Enum.TryParse<School>(Meta.LegacySchool, out var s) ? s : School.Treasury;
-            }
-        }
+        public static CardRules.FusionPref ChosenLine =>
+            Level(SchoolPref) <= 0 || Meta == null ? null : CardRules.FusionPrefOf(Meta.LegacySchool);
 
-        public static void SetSchool(School s)
+        public static void SetLine(string id)
         {
             if (!RunManager.LegacyPanelOpen || Level(SchoolPref) <= 0)
                 return;
-            Meta.LegacySchool = s.ToString();
+            var line = CardRules.FusionPrefOf(id);
+            if (line == null)
+                return;
+            Meta.LegacySchool = line.Id;
             RunStore.SaveMeta(Meta);
         }
 
         public static void CycleSchool(int dir)
         {
-            var cur = ChosenSchool ?? School.Treasury;
-            var all = (School[])Enum.GetValues(typeof(School));
-            SetSchool(all[(Array.IndexOf(all, cur) + dir + all.Length) % all.Length]);
+            var lines = CardRules.FusionPrefs;
+            var cur = ChosenLine;
+            var i = 0;
+            for (var n = 0; n < lines.Length; n++)
+                if (cur != null && lines[n].Id == cur.Id)
+                    i = n;
+            SetLine(lines[(i + dir + lines.Length) % lines.Length].Id);
         }
 
         // ───────────── run-end points ─────────────
@@ -212,17 +214,17 @@ namespace KingdomRogue.Run
         public static void ConfirmStart(RunState run)
         {
             var lines = new List<string>();
-            var pref = ChosenSchool;
-            run.PreferredSchool = pref?.ToString() ?? "";
-            if (pref.HasValue)
-                lines.Add($"偏好流派：{UpgradeCatalog.SchoolName(pref.Value)}");
+            var pref = ChosenLine;
+            run.PreferredSchool = pref?.Id ?? "";
+            if (pref != null)
+                lines.Add("偏好流派：" + CardRules.FusionPrefText(pref));
 
             var gold = 5 * Level(Gold);
             if (gold > 0)
             {
-                foreach (var p in GameAccess.ActivePlayers())
-                    GameAccess.GiveCoins(p, gold);
-                lines.Add($"+{gold} 金币");
+                var split = Systems.CoopPayout.Give(gold);
+                lines.Add($"+{gold} 金币（{split.a}/{split.b}）");
+                RogueLog.Info($"[legacy] gold total={gold} -> {split.a}/{split.b}");
             }
             var drafts = Level(Draft);
             if (drafts > 0)
@@ -241,18 +243,19 @@ namespace KingdomRogue.Run
                 run.PendingHeirloom++;
                 lines.Add("传家宝选择");
             }
-            var roster = 2 * Level(Roster);
-            if (roster > 0)
+            var archers = Level(Archers);
+            if (archers > 0)
             {
-                run.Veterans ??= new Dictionary<string, int>();
-                foreach (var kind in VoyageEffects.VeteranKinds)
-                    run.Veterans[kind] = Math.Min(VoyageEffects.VeteranCap, (run.Veterans.TryGetValue(kind, out var n) ? n : 0) + roster);
-                lines.Add($"每种老兵 +{roster}");
+                UnitSpawner.SpawnNearPlayer("Archer", archers);
+                lines.Add($"弓箭手 +{archers}");
+                RogueLog.Info($"[legacy] start archers +{archers}");
             }
-            if (Level(Pack) > 0)
+            var workers = Level(Workers);
+            if (workers > 0)
             {
-                StructureManager.AddToBackpack(StructureKind.Brazier, 1);
-                lines.Add("背包烽火台 ×1");
+                UnitSpawner.SpawnNearPlayer("Worker", workers);
+                lines.Add($"工匠 +{workers}");
+                RogueLog.Info($"[legacy] start workers +{workers}");
             }
 
             run.LegacyOpen = false;
@@ -273,7 +276,7 @@ namespace KingdomRogue.Run
                 var lv = Level(item.Id);
                 if (lv <= 0)
                     continue;
-                var extra = item.Id == SchoolPref && ChosenSchool.HasValue ? $"（{UpgradeCatalog.SchoolName(ChosenSchool.Value)}）" : "";
+                var extra = item.Id == SchoolPref && ChosenLine != null ? "（" + CardRules.FusionPrefText(ChosenLine) + "）" : "";
                 list.Add($"{item.Name} Lv{lv}/{item.MaxLevel}{extra}");
             }
             return list;

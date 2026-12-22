@@ -84,6 +84,8 @@ namespace KingdomRogue.Systems
                 RogueLog.Warn(message + " (further failures for this tag are not logged)");
         }
 
+        public static int PendingCount => Pending.Count;
+
         /// <summary>Drops queued promotions (the run they were for has ended); the spawned peasants stay peasants.</summary>
         public static void CancelPending()
         {

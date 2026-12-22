@@ -60,6 +60,19 @@ namespace KingdomRogue.Run
         /// <summary>The crown rules are in force: a live run and at least ActivateAfterDay dawns survived (day ActivateAfterDay + 1 onwards).</summary>
         public static bool CrownInForce => Active && Run != null && Run.DawnCount >= ActivateAfterDay;
 
+        /// <summary>Days ActivateAfterDay+1 through ActivateAfterDay+5 apply half of every crown line. The next dawn is full.</summary>
+        public static float EffectScale
+        {
+            get
+            {
+                if (!CrownInForce)
+                    return 0f;
+                return Run.DawnCount < ActivateAfterDay + 5 ? 0.5f : 1f;
+            }
+        }
+
+        public static bool HalfCrown => CrownInForce && EffectScale < 1f;
+
         /// <summary>Level the rules are applied at right now: the chosen level once in force, 0 (vanilla 非常困难) before.</summary>
         public static int EffectiveLevel => CrownInForce ? Level : 0;
 
@@ -91,14 +104,45 @@ namespace KingdomRogue.Run
 
         public static float Value(CrownKind k, int tier) => DifficultyConfig.Tier(DifficultyConfig.Entry(k), tier);
 
-        private static float Now(CrownKind k, float max) => Mathf.Clamp(Value(k, TierNow(k)), 0f, max);
+        private static float Raw(CrownKind k, float max) => Mathf.Clamp(Value(k, TierNow(k)), 0f, max);
+
+        private static float Now(CrownKind k, float max) => Raw(k, max) * EffectScale;
+
+        /// <summary>Whole part of a scaled integer, plus the fraction as a stable per-dawn coin flip (salt keeps prices from flickering).</summary>
+        private static int StableInt(float full, int salt)
+        {
+            if (full <= 0f || EffectScale <= 0f)
+                return 0;
+            var v = full * EffectScale;
+            var whole = Mathf.FloorToInt(v + 1e-4f);
+            var frac = v - whole;
+            if (frac <= 0.001f)
+                return whole;
+            var dawn = Run?.DawnCount ?? 0;
+            var h = unchecked(salt * 1103515245 + dawn * 12345);
+            return ((h & 0x7fffffff) % 10000) / 10000f < frac ? whole + 1 : whole;
+        }
+
+        /// <summary>Same as <see cref="StableInt"/>, but the fraction is rolled per call (one monster, one cave enemy).</summary>
+        public static int RollScaledInt(float full)
+        {
+            if (full <= 0f || EffectScale <= 0f)
+                return 0;
+            var v = full * EffectScale;
+            var whole = Mathf.FloorToInt(v + 1e-4f);
+            var frac = v - whole;
+            if (frac > 0.001f && UnityEngine.Random.value < frac)
+                whole++;
+            return whole;
+        }
 
         public static float FarmGoldCut => Now(CrownKind.FarmGold, 0.95f);
         public static float CoinVanishChance => Now(CrownKind.CoinVanish, 1f);
         public static float AttackSpeedCut => Now(CrownKind.AttackSpeed, 0.9f);
-        public static int PriceAdd => Mathf.RoundToInt(Now(CrownKind.Price, 99f));
-        /// <summary>Hit points added to every spawned small minion (<see cref="DifficultyHooks.IsSmallMinion"/>; 5 级 +1, 10 级 +2).</summary>
-        public static int HealthBonus => Mathf.RoundToInt(Now(CrownKind.EnemyHp, 99f));
+        public static int PriceAdd => StableInt(Raw(CrownKind.Price, 99f), 17);
+        /// <summary>Hit points added to a spawned monster except bosses. Level 5 is +1; the old level-10 +2 is gone. Half effect rolls the fraction per monster.</summary>
+        public static int RollHealthBonus() => RollScaledInt(Raw(CrownKind.EnemyHp, 99f));
+        public static int HealthBonus => StableInt(Raw(CrownKind.EnemyHp, 99f), 31);
         public static float FarmSpeedCut => Now(CrownKind.FarmSpeed, 0.9f);
         /// <summary>Walking speed factor of the friendly fighters (7 级 ×0.9, 15 级 ×0.8).</summary>
         public static float UnitSpeedMult => 1f - Now(CrownKind.UnitSpeed, 0.9f);
@@ -182,7 +226,19 @@ namespace KingdomRogue.Run
             return Math.Max(1, kept);
         }
 
-        // ───────────── 巢穴: cave spawns upgraded while a cave is being bombed ─────────────
+        // ───────────── 巢穴: extra bodies and a chance of +1 hp while a cave wave is spawning ─────────────
+
+        public static float CaveCountBonus
+        {
+            get
+            {
+                var tier = TierNow(CrownKind.Cave);
+                var full = tier >= 2 ? 0.40f : tier >= 1 ? 0.20f : 0f;
+                return full * EffectScale;
+            }
+        }
+
+        public static float CaveHpChance => CaveCountBonus;
 
         public static float CaveStrongChance => Now(CrownKind.Cave, 1f);
         public static float CaveTopChance => TierNow(CrownKind.Cave) >= 2 ? Mathf.Clamp01(DifficultyConfig.CaveTopChance.Value) : 0f;
@@ -233,9 +289,8 @@ namespace KingdomRogue.Run
 
         public static bool HasBlessing(string id) => Active && Run != null && Run.BlessingId == id;
 
-        /// <summary>熟悉地形: +20% friendly damage (a 20% double-damage chance, K6) until the first blood moon starts.</summary>
-        public static float TerrainBonus =>
-            HasBlessing(DifficultyRules.BTerrain) && Run.RedMoonsSurvived == 0 && !Run.RedMoonTonight ? 1.2f : 1f;
+        /// <summary>熟悉地形已取消。保留方法，伤害钩子乘 1。</summary>
+        public static float TerrainBonus => 1f;
 
         // ───────────── DifficultyData / EnemyManager application ─────────────
 
@@ -451,8 +506,20 @@ namespace KingdomRogue.Run
         /// <summary>Rolls the blessing offer and the penalty pool once (persisted, so reloading does not reroll).</summary>
         public static void PrepareCrownPanel(RunState run)
         {
-            if (run.BlessingOffer.Count == 0)
-                run.BlessingOffer = DifficultyRules.Blessings.OrderBy(_ => Rng.Next()).Take(3).Select(b => b.Id).ToList();
+            run.BlessingOffer.RemoveAll(id => DifficultyRules.Blessing(id) == null);
+            if (run.BlessingOffer.Count < 3)
+            {
+                var have = new HashSet<string>(run.BlessingOffer);
+                foreach (var b in DifficultyRules.Blessings.OrderBy(_ => Rng.Next()))
+                {
+                    if (have.Contains(b.Id))
+                        continue;
+                    run.BlessingOffer.Add(b.Id);
+                    have.Add(b.Id);
+                    if (run.BlessingOffer.Count >= 3)
+                        break;
+                }
+            }
             if (run.PenaltyPool.Count == 0)
                 run.PenaltyPool = ShuffledKinds();
         }
@@ -530,9 +597,9 @@ namespace KingdomRogue.Run
             switch (id)
             {
                 case DifficultyRules.BGold:
-                    foreach (var p in GameAccess.ActivePlayers())
-                        GameAccess.GiveCoins(p, 15);
-                    lines.Add("祝福·充盈国库 +15 金币");
+                    var gold = Systems.CoopPayout.Give(15);
+                    lines.Add("祝福·充盈国库 合计 +15 金币");
+                    RogueLog.Info($"[bless] gold total=15 -> {gold.a}/{gold.b}");
                     break;
                 case DifficultyRules.BGuard:
                     UnitSpawner.SpawnNearPlayer("Archer", 3);
@@ -657,13 +724,16 @@ namespace KingdomRogue.Run
                 CrownKind.CoinVanish => $"拾取金币时 {Pct(v)} 概率消失（只对新产生的世界金币；自己丢下/钱袋溢出的不算）",
                 CrownKind.AttackSpeed => $"我方攻击速度 −{Pct(v)}（与金库士气相加）",
                 CrownKind.Price => $"所有价格 +{Mathf.RoundToInt(v)}（先加在原价上再算折扣，最低 1；北欧之地弓手和工人用的盾牌固定原价）",
-                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}（仅普通小怪和弓手；偷王冠怪、强力怪、Boss、碾压者、传送门不加）",
+                CrownKind.EnemyHp => $"所有怪物血量 +{Mathf.RoundToInt(v)}（Boss 不加）",
                 CrownKind.FarmSpeed => $"农田产出速度 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"战斗单位移动速度 −{Pct(v)}（君主、坐骑、工人、农民、流民、平民不受影响）",
                 CrownKind.WallHp => $"城墙血量与骑士/侍从钱袋上限 −{Pct(v)}（四舍五入，城墙最低 1、钱袋最低 {StatApplier.MinKnightPurse}）",
+                CrownKind.GuardCount => $"传送门守卫波次数量 +{Pct(v)}（至少 +1，只含普通与海滩传送门的防守和接近波）",
+                CrownKind.GuardCd => $"传送门守卫冷却 −{Pct(v)}（1 层为原来的 85%）",
+                CrownKind.GuardHp => $"传送门守卫 {Pct(v)} 概率生成时生命 +1",
                 _ => tier >= 2
-                    ? $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）、{Pct(DifficultyConfig.CaveTopChance.Value)} 换成最强一档"
-                    : $"炸山洞时小怪 {Pct(v)} 换成强力怪（强壮巨怪/鱿鱼/面具小怪随机）",
+                    ? "巢穴中的怪物每波数量 +40%，并且 40% 概率血量 +1"
+                    : "巢穴中的怪物每波数量 +20%，并且 20% 概率血量 +1",
             };
         }
 
@@ -679,11 +749,14 @@ namespace KingdomRogue.Run
                 CrownKind.CoinVanish => $"拾金消失 {Pct(v)}",
                 CrownKind.AttackSpeed => $"攻速 −{Pct(v)}",
                 CrownKind.Price => $"价格 +{Mathf.RoundToInt(v)}",
-                CrownKind.EnemyHp => $"小怪血量 +{Mathf.RoundToInt(v)}",
+                CrownKind.EnemyHp => $"所有怪物血量 +{Mathf.RoundToInt(v)}",
                 CrownKind.FarmSpeed => $"农田产出 −{Pct(v)}",
                 CrownKind.UnitSpeed => $"单位移速 −{Pct(v)}",
                 CrownKind.WallHp => $"城墙血量/骑士钱袋 −{Pct(v)}",
-                _ => $"巢穴 强力怪 {Pct(v)}" + (tier >= 2 ? $"/最强 {Pct(DifficultyConfig.CaveTopChance.Value)}" : ""),
+                CrownKind.GuardCount => $"守门数量 +{Pct(v)}",
+                CrownKind.GuardCd => $"守门冷却 −{Pct(v)}",
+                CrownKind.GuardHp => $"守门厚皮 {Pct(v)}",
+                _ => tier >= 2 ? "巢穴 数量 +40% / 血量 40%+1" : "巢穴 数量 +20% / 血量 20%+1",
             };
         }
 
@@ -728,11 +801,11 @@ namespace KingdomRogue.Run
             var reignDay = -1;
             try { reignDay = dir != null ? dir.TotalDaysInReign : -1; } catch { }
             sb.Append($"[difficulty] crown={Level} effective={EffectiveLevel} ({why}): practice={Practice} active={Active} " +
-                      $"inForce={CrownInForce} (dawn {Run.DawnCount}, reign day {reignDay}, activates after dawn {ActivateAfterDay} = day {ActivateAfterDay + 1}) " +
+                      $"inForce={CrownInForce} scale={EffectScale:0.#} (dawn {Run.DawnCount}, reign day {reignDay}, half from day {ActivateAfterDay + 1}, full from day {ActivateAfterDay + 6}) " +
                       $"night={RunManager.IsNight} red={RunManager.IsRedMoon}");
             sb.Append($"\n[difficulty]   now: growth x{RampMult:0.00} (maxDay {GrowthMaxDay}) farmGold -{FarmGoldCut:0.##} coinVanish {CoinVanishChance:0.##} attackSpeed -{AttackSpeedCut:0.##} " +
                       $"price +{PriceAdd} hp +{HealthBonus} farmSpeed -{FarmSpeedCut:0.##} unitSpeed x{UnitSpeedMult:0.##} wallHp x{WallHpMult:0.##} " +
-                      $"cave strong {CaveStrongChance:0.##} top {CaveTopChance:0.##}");
+                      $"cave count +{CaveCountBonus:0.##} hpChance {CaveHpChance:0.##}");
             try
             {
                 var em = GameAccess.Mgr?.enemies;
@@ -745,6 +818,8 @@ namespace KingdomRogue.Run
             catch (Exception ex) { sb.Append("\n[difficulty]   (read failed: " + ex.Message + ")"); }
             sb.Append($"\n[difficulty]   blessing={Run.BlessingId} penalties=[{string.Join(",", ActivePenalties.Select(k => DifficultyRules.Def(k).Id))}] pool=[{string.Join(",", Run.PenaltyPool)}] terrainBonus x{TerrainBonus:0.#} locked={Run.CrownLocked}");
             sb.Append("\n[difficulty]   table: " + string.Join(" | ", new[] { 0, 5, 10, 15 }.Select(l => $"L{l}: {StepSummary(l)}")));
+            sb.Append("\n[difficulty]   gates: " + string.Join(" | ", new[] { 8, 11, 12 }.Select(l => $"L{l} {DifficultyRules.Rule(l).Text}")));
+            sb.Append("\n[season] calendar " + string.Join(" ", new[] { 0, 15, 16, 31, 32, 47, 48, 64 }.Select(d => $"{d}={Systems.Seasons.Name(Systems.Seasons.OfDay(d))}")));
             RogueLog.Info(sb.ToString());
             LogEffects(why);
             DifficultyHooks.DumpBloodMoons();
@@ -757,7 +832,9 @@ namespace KingdomRogue.Run
             if (Practice)
                 return "<color=#9E9E9E>练习</color>";
             if (Level > 0 && !CrownInForce)
-                return $"<color=#FFB74D>王冠 {Level}</color><color=#9E9E9E>（第 {ActivateAfterDay + 1} 天生效）</color>";
+                return $"<color=#FFB74D>王冠 {Level}</color><color=#9E9E9E>（第 {ActivateAfterDay + 1} 天起半效）</color>";
+            if (HalfCrown)
+                return $"<color=#FFB74D>王冠 {Level}</color><color=#9E9E9E>（半效）</color>";
             return $"<color=#FFB74D>王冠 {Level}</color>";
         }
 
@@ -774,9 +851,11 @@ namespace KingdomRogue.Run
                 return lines;
             }
             lines.Add($"<b><color=#FFB74D>王冠 {Level} 级</color></b>　已解锁到 {meta?.HighestCrown ?? 0} 级{(TestUnlockAll ? "<color=#FF80AB>（全部可选）</color>" : "")}　传承点加成 ×{CrownLevel.LegacyBonusTenths / 10f:0.0#}" + (run.CrownLocked ? "" : "（尚未选择）"));
-            lines.Add(CrownInForce
-                ? $"      <color=#FF9E40>已生效（第 {ActivateAfterDay} 个黎明起；当前第 {run.DawnCount} 个黎明）</color>"
-                : $"      <color=#7CE08A>尚未生效：前 {ActivateAfterDay} 天按 0 级（原版非常困难），第 {ActivateAfterDay + 1} 天黎明起生效（当前第 {run.DawnCount} 个黎明）；开局惩罚已生效</color>");
+            lines.Add(!CrownInForce
+                ? $"      <color=#7CE08A>尚未生效：前 {ActivateAfterDay} 天按 0 级（原版非常困难）。第 {ActivateAfterDay + 1}–{ActivateAfterDay + 5} 天按一半，第 {ActivateAfterDay + 6} 天起完全生效（当前第 {run.DawnCount} 个黎明）</color>"
+                : HalfCrown
+                    ? $"      <color=#FF9E40>半效（第 {ActivateAfterDay + 1}–{ActivateAfterDay + 5} 天；当前第 {run.DawnCount} 个黎明，第 {ActivateAfterDay + 6} 天起全额）</color>"
+                    : $"      <color=#FF9E40>已完全生效（第 {ActivateAfterDay + 5} 个黎明起；当前第 {run.DawnCount} 个黎明）</color>");
             lines.Add($"      <color=#9E9E9E>本级累计：{StepSummary(Level)}</color>");
             var now = DifficultyRules.Kinds.Select(d => TierShort(d.Kind, TierNow(d.Kind))).Where(t => t.Length > 0).ToList();
             lines.Add($"      <color=#9E9E9E>当前实际：怪物成长 ×{RampMult:0.00}　{(now.Count == 0 ? "无等级效果" : string.Join("　", now))}</color>");

@@ -1,0 +1,23 @@
+T9 C 独立验收，低档与第二档。新开 Save Slot 7 / ch0_c6。第 10 档没有打开。
+Debug.HarvestBondChance 为空。正式概率。
+农舍 @30，农田 6 块。
+
+解锁实测：
+- 丰收=6 时 harvest tier=1
+- 丰收=10 时仍是 tier=1
+- 丰收=12 时 丰收=12(Ⅰ✔Ⅱ✔)，随后 harvest tier=2
+
+代码解锁点是 5 点和 11 点。每张非王卡 2 点，所以 3 点凑不出来。用户已确认标准改成 5/11，玩法不变。
+
+第 1 档公式：
+[bond] harvest chance coins=6 armor=1.80% special=1.80% tier=1 boost=1
+[bond] harvest chance coins=7 armor=2.10% special=2.10% tier=1 boost=1
+
+第 2 档公式：
+[bond] harvest chance coins=6 armor=1.80% special=1.80% tier=2 boost=1
+[bond] harvest chance coins=7 armor=2.10% special=2.10% tier=2 boost=1
+
+0.3% × 6 = 1.80%，0.3% × 7 = 2.10%。两档公式相同，金币数不同时概率跟着变。
+截图 c-shots/c-t9-farmlands.png、c-shots/c-t9-watch.png。
+
+还没在 4 点（未解锁）的农田收获上确认没有 harvest chance 日志。

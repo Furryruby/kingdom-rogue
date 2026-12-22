@@ -1,0 +1,19 @@
+T13 C 独立验收。存档 ch0_c6。
+
+Picked king_eternal
+WallLifeMult=1.5 WallRegenPctPerSecond=0.05
+拿卡后一级墙 hp=38。25 × 1.5 = 38。
+
+白天 dawn 22 night=False：
+Debug: 9 walls set to 1 hp
+随后 dump 仍是 hp=1，没有 eternal regen。
+
+夜里 dawn 27 night=True：
+[wall] eternal regen night pct=0.05 walls=9 Wall1(Clone) max=38 hp 1->3 heal=2
+之后 dump hp=21，再往后 dump hp=38。满血后停在 38。
+
+拆墙：
+Debug: destroy wall Wall1(Clone)@1 ...
+Debug: destroy wall Wall1(Clone)@19 ...
+随后 [walls] n=7，@1 和 @19 不在名单里。
+Nightfall dawn 28 之后 dump 仍是 n=7，这两面墙没有回来。其余墙夜里回到 hp=38。

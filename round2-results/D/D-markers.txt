@@ -1,0 +1,23 @@
+# Batch D markers (v0.6.0 round 2)
+
+## G10
+[debug] set voy_fleet=0 → slots main archer=4 worker=3 farmer=0 pikeman=0 knight=3
+[debug] set voy_fleet=1 → archer=6
+[debug] set voy_fleet=2 → worker=4 farmer=1
+[debug] set voy_fleet=3 → knight=4
+[debug] set king_searuler=1 → archer=8 worker=5 farmer=2 knight=5 fleet mult 2.0
+Debug: launched boat at wharf x=-108
+Debug: rang boat bell at x=-108
+Debug: spawned 8 x Farmer/Worker/Pikeman/Knight/Archer
+
+## V1
+[toast] 血月升起了！
+Nightfall (dawn 5, redMoon=True)
+Red moon detected tonight
+Sail away with Knight=3 Worker=3 Archer=4
+Land changed 0 -> 1 (new=True, visited=[0,1])
+[moon] land=1 phase=day cleared RedMoonTonight reason=land-change (previous island does not count)
+Landing #1 (new=True) with Knight=3 Worker=3 Archer=4
+[stats] dawn=5 … land=1 night=False redMoon=False redMoons=0
+Nightfall (dawn 5, redMoon=False)  # new island, after clear
+# no "Red moon survived"

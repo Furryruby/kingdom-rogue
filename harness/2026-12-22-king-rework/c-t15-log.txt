@@ -1,0 +1,27 @@
+T15 C 独立验收。存档 ch0_c6 / Save Slot 7。第 10 档未打开。
+
+选卡前（land=1，尚无王朝传承）：
+[portal] destroyed lighthouse key=1:BeachPortal(Clone):228 count=2 dynastyAtkspd +0%
+[portal] destroyed regular key=1:Portal(Clone):-152 count=3 dynastyAtkspd +0%
+[portal] destroyed cliff key=1:Cliff Portal(Clone):-186 count=4 dynastyAtkspd +0%
+灯塔门、普通门、悬崖门都进了计数。当时 dynastyAtkspd +0%，因为还没拿卡。
+
+选卡当下：
+Picked king_dynasty (王权/进阶王卡)
+PortalAttackSpeed=True
+[morale] ... portals=4 portalAtk=+20%
+选卡前已摧毁的 4 座按 5%×4 计入。
+
+选卡后再拆一座还没计过的普通门（land=2）：
+[portal] live Portal(Clone) type=Regular x=-92 hp=160
+[portal] destroyed regular key=2:Portal(Clone):-92 count=5 dynastyAtkspd +25%
+Debug: destroy portal Portal(Clone)@-92 type=Regular hpWas=160 dead=True count=5
+
+随后又拆一座：
+[portal] destroyed regular key=2:Portal(Clone):108 count=6 dynastyAtkspd +30%
+Debug: destroy portal Portal(Clone)@108 type=Regular hpWas=160 dead=True count=6
+
+再拆一座：
+[portal] destroyed regular key=2:Portal(Clone):-196 count=7 dynastyAtkspd +35%
+Debug: destroy portal Portal(Clone)@-196 type=Regular hpWas=160 dead=True count=7
+每多一座再 +5%。已拆掉的 -92 不再出现在 live 名单里。

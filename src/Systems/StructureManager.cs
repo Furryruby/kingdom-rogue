@@ -161,6 +161,45 @@ namespace KingdomRogue.Systems
             _spawnedLand = int.MinValue;
         }
 
+        public static StructureRecord DebugPlaceBanner(float x)
+        {
+            var run = RunManager.Run;
+            if (run == null)
+                return null;
+            var record = new StructureRecord
+            {
+                Land = GameAccess.CurrentLand,
+                Kind = StructureKind.Banner.ToString(),
+                X = x,
+            };
+            run.Structures.Add(record);
+            Spawn(record);
+            return record;
+        }
+
+        public static void DebugRemoveStructure(StructureRecord record)
+        {
+            if (record == null)
+                return;
+            var run = RunManager.Run;
+            if (run?.Structures != null)
+                run.Structures.Remove(record);
+            for (var i = Live.Count - 1; i >= 0; i--)
+            {
+                var s = Live[i];
+                if (s == null)
+                {
+                    Live.RemoveAt(i);
+                    continue;
+                }
+                if (s.Record == record)
+                {
+                    UnityEngine.Object.Destroy(s.gameObject);
+                    Live.RemoveAt(i);
+                }
+            }
+        }
+
         public static void PlaceAtPlayer(StructureKind kind)
         {
             var player = GameAccess.MainPlayer();
@@ -514,7 +553,7 @@ namespace KingdomRogue.Systems
                 switch (s.StructureKind)
                 {
                     case StructureKind.Mint:
-                        var coins = Mathf.RoundToInt(2 * power) + stats.MintBonusCoins;
+                        var coins = Mathf.RoundToInt(6 * power) + stats.MintBonusCoins;
                         GameAccess.DropCoin(s.transform.position, coins);
                         mints += coins;
                         break;

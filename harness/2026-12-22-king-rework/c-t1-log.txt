@@ -1,0 +1,22 @@
+﻿[Info   :   BepInEx] Loading [KingdomRogue 0.8.0]
+[Info   :KingdomRogue] Run loaded for ch0_c6: picks=0 dawns=0 pending=1
+[Info   :KingdomRogue] [offer] OPEN kind=heirloom count=3 choiceCount=3 sea=False advisor=False cards=knight_volley,voy_stipend,siege_oil
+[Info   :KingdomRogue] Picked knight_volley (骑士/基础) via=keyboard unlocked=[build_bless_knight,struct_banner,knight_shieldwall,knight_promote]
+[Info   :KingdomRogue] [offer] OPEN kind=draft count=3 choiceCount=3 sea=False advisor=False cards=voy_stipend,build_stone,build_bless_knight
+[Info   :KingdomRogue] Picked build_stone (铁壁/基础) via=keyboard unlocked=[build_iron,build_bless_worker,fus_fortress,work_promote]
+[Info   :KingdomRogue] [offer] OPEN kind=draft count=3 choiceCount=3 sea=False advisor=False cards=siege_catapult,fus_fortress,knight_charge
+[Info   :KingdomRogue] Picked knight_charge (骑士/基础) via=keyboard unlocked=[]
+[Info   :KingdomRogue] [offer] OPEN kind=draft count=3 choiceCount=3 sea=False advisor=False cards=hunt_fur,war_knight,war_range
+[Info   :KingdomRogue] Picked hunt_fur (狩猎/基础) via=keyboard unlocked=[hunt_trophy,hunt_herd,hunt_snare,hunt_hound,fus_drive,hunt_promote]
+[Warning:KingdomRogue] OfferCards: unknown ids eco_morale
+[Info   :KingdomRogue] [offer] OPEN kind=draft count=2 choiceCount=3 sea=False advisor=False cards=fus_drive,fus_fortress
+[Info   :KingdomRogue] Picked fus_drive (狩猎+铁壁/融合) via=keyboard unlocked=[]
+[Info   :KingdomRogue] [draftsim] 200 offers, picks=5: wall_mend=31 war_wall=28 unit_militia=22 hunt_instinct=21 knight_squire=20 voy_tailwind=20 harvest_market=18 eco_harvest=17 hunt_quarry=16 hunt_hound=15 knight_charge=15 war_armor=15 build_bless_knight=15 voy_shipwright=15 knight_shieldwall=14 war_arrow=14 hunt_snare=14 build_fortify=14 hunt_migration=14 blood_frenzy=13 knight_volley=13 rnd_basic=12 harvest_lumber=12 struct_banner=12 hunt_fur=12 war_knight=11 war_siege=11 eco_refuge=11 war_range=11 build_bless_worker=10 war_rapid=10 voy_game=10 war_steed=10 hunt_trophy=9 hunt_herd=9 work_promote=9 siege_catapult=9 eco_dice=8 voy_stipend=7 blood_laststand=7 unit_merc=7 siege_works=6 eco_tax=6 fus_fortress=6 hunt_promote=5 knight_promote=5 eco_guild=4 siege_oil=4 build_iron=2 eco_gems=1
+[Info   :KingdomRogue] [draftsim] current map: biome=原版(橡树桦树) units=[Catapult,Ballista,Pikeman,Bomb]
+[Info   :KingdomRogue] [draftsim/biome] biome=0 原版(橡树桦树) units=Catapult, Ballista, Pikeman, Bomb: war_siege=10 siege_catapult=13 siege_ninja=0 siege_berserker=0 siege_works=9 fus_navygun=0 fus_pitchfork=0 fus_artillery=0
+[Info   :KingdomRogue] [draftsim/biome] biome=1 Shogun units=Catapult, Ballista, Bomb, Ninja: war_siege=12 siege_catapult=12 siege_ninja=3 siege_berserker=0 siege_works=8 fus_navygun=0 fus_pitchfork=0 fus_artillery=0
+[Info   :KingdomRogue] [draftsim/biome] biome=2 Dead Lands units=Catapult, Ballista, Pikeman, Bomb: war_siege=13 siege_catapult=8 siege_ninja=0 siege_berserker=0 siege_works=13 fus_navygun=0 fus_pitchfork=0 fus_artillery=0
+[Info   :KingdomRogue] [draftsim/biome] biome=3 Norse Lands units=Bomb, Berserker, Ghost: war_siege=0 siege_catapult=0 siege_ninja=0 siege_berserker=4 siege_works=0 fus_navygun=0 fus_pitchfork=0 fus_artillery=0
+[Info   :KingdomRogue] [draftsim/biome] biome=4 80s units=Catapult, Ballista, Pikeman, Bomb: war_siege=11 siege_catapult=11 siege_ninja=0 siege_berserker=0 siege_works=15 fus_navygun=0 fus_pitchfork=0 fus_artillery=0
+[Info   :KingdomRogue] [draftsim/biome] biome=5 Call of Olympus units=Catapult, Ballista, Ghost: war_siege=5 siege_catapult=15 siege_ninja=0 siege_berserker=0 siege_works=6 fus_navygun=0 fus_pitchfork=0 fus_artillery=0
+[Info   :KingdomRogue] [draftsim] guarded cards: eco_compound(needs eco_interest: missing, appeared 0); hunt_stag(needs hunt_herd: missing, appeared 0); build_iron(needs build_stone: owned, appeared 2); fus_crownsac(needs war_ward: missing, appeared 0); king_islandlog(needs voy_veterans: missing, appeared 0); king_goldtouch(needs king_empire: missing, appeared 0); king_granary(needs king_population: missing, appeared 0); king_totem(needs king_forest: missing, appeared 0); king_volley(needs king_iron: missing, appeared 0); king_eternal(needs king_architect: missing, appeared 0); king_excalibur(needs king_roundtable: missing, appeared 0); king_dynasty(needs king_destiny: missing, appeared 0); king_random_plus(needs king_random: missing, appeared 0)

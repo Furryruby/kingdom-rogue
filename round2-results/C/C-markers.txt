@@ -1,0 +1,3 @@
+Rabbit 60 hit=60 miss=0
+Deer aim=0
+Border@67 nopay; no Regular/Dock portal logs; campaign VeryHard; crown=0

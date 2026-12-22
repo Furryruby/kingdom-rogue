@@ -1,0 +1,28 @@
+﻿[Info   :KingdomRogue] [offer] OPEN kind=draft cards=war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty (game paused until picked: keys 1-5)
+[Info   :KingdomRogue] [offer] WAITING kind=draft for 20s cards=war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty
+[Info   :KingdomRogue] Picked war_trueaim (箭雨/进阶) via=keyboard unlocked=[]
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=build_bless_archer,blood_bounty,blood_bounty,blood_bounty (game paused until picked: keys 1-4)
+[Info   :KingdomRogue] Picked build_bless_archer (箭雨/进阶) via=keyboard unlocked=[king_iron]
+[Info   :KingdomRogue] [bless] Archer card=on statue=off stack=1.0
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=blood_bounty,blood_bounty,blood_bounty (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] Picked blood_bounty (血月/基础) via=keyboard unlocked=[blood_gift,blood_sacrifice,blood_pact,fus_harvestmoon,fus_arrownight]
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=blood_bounty,blood_bounty,blood_bounty (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] Picked blood_bounty (血月/基础) via=keyboard unlocked=[]
+[Info   :KingdomRogue] [offer] OPEN kind=draft cards=blood_bounty,blood_bounty,blood_bounty (game paused until picked: keys 1-3)
+[Info   :KingdomRogue] Picked blood_bounty (血月/基础) via=keyboard unlocked=[]
+[Info   :KingdomRogue] Debug: +3 gems
+[Info   :KingdomRogue] [stats] BeggarsPerDawn=1 BlessArcher=True PerfectAim=True NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] picks: eco_refuge,war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty
+[Info   :KingdomRogue] [stats] BeggarsPerDawn=1 BlessArcher=True PerfectAim=True NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] picks: eco_refuge,war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty
+[Info   :KingdomRogue] [stats] BeggarsPerDawn=1 BlessArcher=True PerfectAim=True NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] picks: eco_refuge,war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty
+[Info   :KingdomRogue] [stats] BeggarsPerDawn=1 BlessArcher=True PerfectAim=True NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] picks: eco_refuge,war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty
+[Info   :KingdomRogue] [stats] BeggarsPerDawn=1 BlessArcher=True PerfectAim=True NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] picks: eco_refuge,war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty
+[Info   :KingdomRogue] [bless] Archer card=on statue=on stack=1.5
+[Info   :KingdomRogue] [stats] BeggarsPerDawn=1 BlessArcher=True PerfectAim=True NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] picks: eco_refuge,war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty
+[Info   :KingdomRogue] [stats] BeggarsPerDawn=1 BlessArcher=True PerfectAim=True NightKillCoinChance=0.3 EconPoints=2
+[Info   :KingdomRogue] [stats] picks: eco_refuge,war_trueaim,build_bless_archer,blood_bounty,blood_bounty,blood_bounty

@@ -1,5 +1,6 @@
 bin/
 obj/
+src/game.props
 *.user
 *.suo
 .vs/
